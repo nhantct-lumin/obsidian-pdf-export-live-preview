@@ -4,6 +4,12 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-03
+
+### Changed
+- Releases are now built by GitHub Actions, and `main.js`, `manifest.json` and `styles.css` carry GitHub artifact attestations, so you can check they were built from this repository ([D-32](docs/DECISIONS.md#d-32)). No change to the plugin itself.
+- The README's Disclosures say that the PDF panel reads the vault's file list, on your device only.
+
 ## [0.1.3] - 2026-12-03
 
 ### Changed
@@ -52,7 +58,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.3...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.4...main
+[0.1.4]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.3...0.1.4
 [0.1.3]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3
 [0.1.2]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.2
 [0.1.1]: https://github.com/luminpdf/lumin-for-Obsidian/releases/tag/0.1.1

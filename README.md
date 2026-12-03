@@ -51,7 +51,7 @@ Uploading is optional and needs a Lumin account. It's the only feature that uses
 2. Choose **Upload** in the panel, run **Upload PDF**, or right-click a PDF and choose **Upload to Lumin**.
 3. Confirm. The confirmation shows the file, its size and where it goes (**Save to**: workspace documents, personal documents or a Space).
 
-A file is uploaded only when you choose **Upload** and confirm. There is no background sync and no vault scanning. Your originals are never overwritten.
+A file is uploaded only when you choose **Upload** and confirm. There is no background sync and no background uploading. Your originals are never overwritten.
 
 ### Does an edit on one side sync to the other?
 
@@ -93,6 +93,7 @@ The notes stay readable if you remove the plugin. Renaming or moving a PDF updat
 - **Which files are sent to Lumin, and when** (a copy is uploaded; the file in your vault stays as it is):
   - **Upload**: the one PDF you picked, after you confirm. You can turn this confirmation off in settings, except after an export, for a new version, and for a file that was uploaded before.
   - **Never sent**: your notes, tracking notes, other files and vault structure.
+- **File list.** To show every PDF in one panel, the plugin reads the list of files in your vault (names, sizes and dates, through `vault.getFiles()`) and keeps the PDFs. This stays on your device. It doesn't read the contents of your notes, and the list is never sent anywhere.
 - **No telemetry.** The plugin collects no usage data and does not update itself.
 - **Your API key** is stored in Obsidian's secret storage on this device. It is never written to your vault or to the plugin's `data.json`. **Disconnect account** removes it.
 
@@ -133,6 +134,8 @@ Architecture rules, enforced by lint and tests:
 - `src/local/` and `src/shared/` never import from `src/cloud/` and never use network APIs.
 - `src/cloud/luminClient.ts` is the only file that makes HTTP requests (through Obsidian's `requestUrl`).
 - Every upload needs a single-use ticket issued by `src/cloud/uploadGate.ts` after the user confirms.
+
+Releases are built by GitHub Actions: push a tag that matches the `manifest.json` version (for example `0.1.4`, no `v`). The workflow runs the checks, attests `main.js`, `manifest.json` and `styles.css` with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), and creates the release. Check a download with `gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview`.
 
 See [`docs/`](docs/README.md): PRD, information architecture, architecture, plan, decisions, research and testing. Contributors start with [`AGENTS.md`](AGENTS.md).
 

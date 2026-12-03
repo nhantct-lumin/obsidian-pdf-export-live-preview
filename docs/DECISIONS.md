@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-32**
+**Next ID: D-33**
 
 ## Index
 
@@ -306,3 +306,11 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - The README leads with the export features and puts Lumin upload after them.
 
 **Consequences.** The ID can't change after the plugin is in the directory. Anyone who installed a build with the old ID by hand must reinstall into `.obsidian/plugins/pdf-export-live-preview/`; their settings in the old folder aren't carried over, and hotkeys bound to the old command IDs must be set again. The API key is unaffected, because the secret ID `lumin-api-key` doesn't depend on the plugin ID (D-03). In-app labels (panel title "Lumin", the `lumin_*` properties and the `Lumin/Tracking/` folder) are unchanged.
+
+<a id="d-32"></a>
+## D-32 · Releases built and attested by GitHub Actions
+
+- **Date:** 2026-12-03 · **Status:** Accepted
+- **Context:** The community directory's scan flagged the 0.1.3 release with "Missing GitHub artifact attestations": its files were built on the maintainer's machine and uploaded by hand, so nothing showed they came from this source. The scan also lists Vault Enumeration, because the PDF panel calls `vault.getFiles()`.
+- **Decision:** `.github/workflows/release.yml` runs on a version tag. It runs lint, tests and the build, checks the tag matches `manifest.json`, attests `main.js`, `manifest.json` and `styles.css` with `actions/attest-build-provenance`, and creates the release. Releases are no longer uploaded by hand. The README's Disclosures say the panel reads the vault's file list on the device only, and "no vault scanning" now reads "no background uploading", since listing files is what the panel does.
+- **Consequences:** Earlier releases (0.1.0–0.1.3) have no attestations and can't get them now. The workflow needs `contents`, `id-token` and `attestations` write permissions, and attestations need the repository to be public.
