@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-31**
+**Next ID: D-32**
 
 ## Index
 
@@ -292,3 +292,17 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - **Decision:** The plugin is published from `nhantct-lumin/lumin-for-obsidian`, a public repository under the maintainer's own account, and claimed as an individual. The manifest `author` and the `LICENSE` holder are "Nhan Tran (Lumin)", and `authorUrl` is the maintainer's GitHub profile. The plugin `id` (`lumin`) and name are unchanged. `luminpdf/lumin-for-Obsidian` stays as the `upstream` remote.
 - **Consequences:** Releases from 0.1.2 on are made in the personal repository, because Obsidian downloads release files from the repository it has on record. Moving the listing to an organisation later means claiming it again from a repo the claimant owns.
 
+<a id="d-31"></a>
+## D-31 · Feature-first plugin name and new ID
+
+- **Date:** 2026-12-03 · **Status:** Accepted · Changes the `id` and name kept in [D-30](#d-30)
+
+**Context.** The plugin was named "Lumin" (ID `lumin`). People browsing the community plugins search for what a plugin does, and the main feature that works without an account is Export to PDF with a live preview. Obsidian also asks that plugin names and IDs don't contain "Obsidian".
+
+**Decision.** Before the first directory submission:
+- Name: **PDF Export with Live Preview**. Lumin is left out of the name to keep it short in the command palette and the directory, and so it doesn't suggest that exporting needs a Lumin account. Lumin still shows in the author ("Nhan Tran (Lumin)") and the description.
+- ID: `pdf-export-live-preview` (`advanced-pdf-export` is already taken by another plugin).
+- Repository: `nhantct-lumin/lumin-for-obsidian` is renamed to `nhantct-lumin/obsidian-pdf-export-live-preview` (D-30 keeps it under the maintainer's account).
+- The README leads with the export features and puts Lumin upload after them.
+
+**Consequences.** The ID can't change after the plugin is in the directory. Anyone who installed a build with the old ID by hand must reinstall into `.obsidian/plugins/pdf-export-live-preview/`; their settings in the old folder aren't carried over, and hotkeys bound to the old command IDs must be set again. The API key is unaffected, because the secret ID `lumin-api-key` doesn't depend on the plugin ID (D-03). In-app labels (panel title "Lumin", the `lumin_*` properties and the `Lumin/Tracking/` folder) are unchanged.

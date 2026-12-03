@@ -17,9 +17,9 @@ _Last updated: 2026-12-03 · branch `feat/lumin-plugin-mvp`_
 | Integration test on the real API | ⏳ Written, **not run yet** |
 | Manual checklist ([TESTING.md](TESTING.md)) | ⏳ Not run |
 | Open product/API questions | ⏳ 6 open ([PRD §10](PRD.md#10-open-questions)) |
-| Repository | ✅ Published from [nhantct-lumin/lumin-for-obsidian](https://github.com/nhantct-lumin/lumin-for-obsidian) (public). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
-| Release | ✅ [0.1.2](https://github.com/nhantct-lumin/lumin-for-obsidian/releases/tag/0.1.2) published 2026-12-03 (0.1.0 and 0.1.1 were released from the org repo) |
-| Directory submission | ⏳ Claim `nhantct-lumin/lumin-for-obsidian` on community.obsidian.md (Account → Plugins) |
+| Repository | ✅ Published from [nhantct-lumin/obsidian-pdf-export-live-preview](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview) (public, renamed from `nhantct-lumin/lumin-for-obsidian`). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
+| Release | ✅ [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
+| Directory submission | ⏳ Claim `nhantct-lumin/obsidian-pdf-export-live-preview` on community.obsidian.md (Account → Plugins) |
 
 ## Phases (done)
 
@@ -58,7 +58,7 @@ Full detail, files and tests for each step are in [UX_PLAN.md](UX_PLAN.md). Its 
 
 ### 2. Manual pass in Obsidian — owner: dev
 
-- [ ] Build (`npm run build`) and copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/lumin/`.
+- [ ] Build (`npm run build`) and copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/pdf-export-live-preview/`.
 - [ ] Run TESTING.md T-1.x, T-2.x, T-5.x, T-7.x, T-8.x and T-9.x on desktop. T-3.x and T-4.x (signing) are skipped while signing is off.
 - [ ] Mobile pass (T-5.7). Decide on `isDesktopOnly` ([D-11](DECISIONS.md#d-11)).
 - [ ] Take screenshots for the README and the directory listing.
