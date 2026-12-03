@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-30**
+**Next ID: D-31**
 
 ## Index
 
@@ -29,7 +29,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 | [D-14](#d-14) | Command named "Open document on the web" | Accepted |
 | [D-15](#d-15) | Unminified bundle | Accepted |
 | [D-16](#d-16) | Declarative settings with fallback | Accepted |
-| [D-17](#d-17) | Copyright holder and author "Lumin" | Accepted |
+| [D-17](#d-17) | Copyright holder and author "Lumin" | Superseded by D-30 |
 | [D-18](#d-18) | Integration test against a production test account | Accepted |
 | [D-19](#d-19) | Gate enforcement through single-use tickets | Accepted |
 | [D-20](#d-20) | Local zone talks to the vault through `VaultPort` | Accepted |
@@ -168,7 +168,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 <a id="d-17"></a>
 ## D-17 · Copyright holder
 
-- **Date:** 2026-11-30, settled 2026-12-03 · **Status:** Accepted
+- **Date:** 2026-11-30, settled 2026-12-03 · **Status:** Superseded by [D-30](#d-30)
 - **Decision:** `LICENSE` and the manifest `author` say "Lumin". On 2026-12-03 the maintainer decided to keep "Lumin" rather than a full legal entity name, which closes PRD Q5. The repository lives in the `luminpdf` GitHub organisation.
 
 <a id="d-18"></a>
@@ -283,4 +283,12 @@ Each entry records a choice that the code alone doesn't explain, especially wher
   - The label moves from a pill next to the name to the start of the line under it, so long names keep the full width. Dates follow the system locale ("Dec 2" or "2 Dec").
   - The user-visible verb is **Upload** everywhere. The command is **Upload PDF** (the directory lint forbids the plugin name in command names); its ID stays `share-to-workspace`.
 - **Consequences:** "Last" tells the user there may be earlier copies without the panel tracking them. Notes written before the date was recorded show **Uploaded** until the file is uploaded again or the date is backfilled from the Activity log. The duplicate warning relies on the per-device Activity log, so it is best effort.
+
+<a id="d-30"></a>
+## D-30 · Published from the maintainer's personal repository
+
+- **Date:** 2026-12-03 · **Status:** Accepted · Supersedes [D-17](#d-17)
+- **Context:** The Obsidian community directory lets you claim a repository only when it can verify through GitHub that you own it. The repo had moved to the `luminpdf` organisation, where the maintainer has write access but isn't an admin, and the claim was refused ("You do not own this repository").
+- **Decision:** The plugin is published from `nhantct-lumin/lumin-for-obsidian`, a public repository under the maintainer's own account, and claimed as an individual. The manifest `author` and the `LICENSE` holder are "Nhan Tran (Lumin)", and `authorUrl` is the maintainer's GitHub profile. The plugin `id` (`lumin`) and name are unchanged. `luminpdf/lumin-for-Obsidian` stays as the `upstream` remote.
+- **Consequences:** Releases from 0.1.2 on are made in the personal repository, because Obsidian downloads release files from the repository it has on record. Moving the listing to an organisation later means claiming it again from a repo the claimant owns.
 

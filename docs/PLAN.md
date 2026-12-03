@@ -17,9 +17,9 @@ _Last updated: 2026-12-03 · branch `feat/lumin-plugin-mvp`_
 | Integration test on the real API | ⏳ Written, **not run yet** |
 | Manual checklist ([TESTING.md](TESTING.md)) | ⏳ Not run |
 | Open product/API questions | ⏳ 6 open ([PRD §10](PRD.md#10-open-questions)) |
-| Repository | ✅ Moved to [luminpdf/lumin-for-Obsidian](https://github.com/luminpdf/lumin-for-Obsidian) (private) |
-| Release | ✅ [0.1.0](https://github.com/luminpdf/lumin-for-Obsidian/releases/tag/0.1.0) published 2026-12-03 |
-| Directory submission | ⏳ Blocked: the repo must be public (needs an org owner, or admin access for the maintainer) |
+| Repository | ✅ Published from [nhantct-lumin/lumin-for-obsidian](https://github.com/nhantct-lumin/lumin-for-obsidian) (public). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
+| Release | ✅ [0.1.2](https://github.com/nhantct-lumin/lumin-for-obsidian/releases/tag/0.1.2) published 2026-12-03 (0.1.0 and 0.1.1 were released from the org repo) |
+| Directory submission | ⏳ Claim `nhantct-lumin/lumin-for-obsidian` on community.obsidian.md (Account → Plugins) |
 
 ## Phases (done)
 

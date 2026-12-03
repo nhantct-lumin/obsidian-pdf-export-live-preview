@@ -13,8 +13,8 @@ npm run build     # type check + bundle
 `test/integration/lumin.integration.test.ts` runs the cloud flow against the real API. It is skipped unless `LUMIN_API_KEY` is set.
 
 ```bash
-git clone https://github.com/luminpdf/lumin-for-Obsidian.git
-cd lumin-for-Obsidian
+git clone https://github.com/nhantct-lumin/lumin-for-obsidian.git
+cd lumin-for-obsidian
 git checkout feat/lumin-plugin-mvp
 npm ci
 printf 'LUMIN_API_KEY=%s\n' '<key>' > .env.local   # gitignored; or export LUMIN_API_KEY
