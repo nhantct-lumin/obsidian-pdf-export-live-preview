@@ -95,6 +95,8 @@ Sizes: S is under half a day, M is about a day, L is two to three days. Each ite
 
 ### 5. Release 0.2.0 · Export fidelity — owner: dev
 
+> Version bumped to 0.2.0 on 2026-12-04 with all items below done, plus 6.8 (watermark) and 6.9 (option tabs) from step 6. Still to do: merge the release branch and push the `0.2.0` tag. T-6.10 has not been run by hand.
+
 Goal: a note that looks right in Obsidian's reading view looks right in the PDF. Today the export page has only its own CSS (`buildCss`), so anything Obsidian styles through app CSS or renders late is at risk.
 
 - [x] **5.1 Fidelity check (S).** Fixture in `test/fixtures/fidelity/`, checklist T-10.1–T-10.11 in [TESTING.md](TESTING.md#export-fidelity-desktop-roadmap-step-51), kept in step by `test/fidelityFixture.test.ts`. First run 2026-12-04: 3 pass, 4 partly, 3 fail, network check not run. The steps below are ordered and sized from that run.

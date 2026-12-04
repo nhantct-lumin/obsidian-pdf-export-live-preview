@@ -22,6 +22,7 @@ export default defineConfig(
 		'coverage',
 		'esbuild.config.mjs',
 		'version-bump.mjs',
+		'scripts',
 		'versions.json',
 		'main.js',
 		'package.json',

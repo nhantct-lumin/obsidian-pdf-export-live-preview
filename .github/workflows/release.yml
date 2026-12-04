@@ -34,6 +34,15 @@ jobs:
             exit 1
           fi
 
+      # Fails the release when CHANGELOG.md has no section for this version.
+      - name: Write the release notes from CHANGELOG.md
+        run: |
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > release-notes.md
+          {
+            echo
+            echo "Full history: [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md)"
+          } >> release-notes.md
+
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
@@ -47,4 +56,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css \
             --title "$GITHUB_REF_NAME" \
-            --notes "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md)."
+            --notes-file release-notes.md

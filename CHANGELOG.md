@@ -4,10 +4,15 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+Exported PDFs now look much closer to the note in Obsidian: bookmarks, code colours, callouts, Mermaid diagrams and math all print properly. New: a watermark, option tabs in the export window, and a faster preview for long notes. Exporting no longer contacts any website, even when the note has web images.
+
 ### Added
 - **Watermark**: text such as "Draft" printed large and faint across every page of an exported PDF.
 
 ### Changed
+- GitHub releases now carry their release notes (this section of the changelog) instead of only a link to it.
 - The options in the export window are split into three tabs: **Page**, **Text** and **Header and footer**. The watermark is on the **Page** tab.
 - The export preview draws only the pages in view and keeps its scroll position when an option changes, so long notes update faster.
 - Exported PDFs show tags as tags, keyboard keys as keys, and H4–H6 at decreasing sizes.
@@ -79,7 +84,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.4...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.2.0...main
+[0.2.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.4...0.2.0
 [0.1.4]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.3...0.1.4
 [0.1.3]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3
 [0.1.2]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.2
