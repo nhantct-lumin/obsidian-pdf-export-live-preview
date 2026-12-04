@@ -52,6 +52,8 @@ export interface LuminSettings {
 	pollMinutes: number;
 	/** Ask before "Share to workspace" uploads. Sending for signature always asks. */
 	confirmShareUploads: boolean;
+	/** Offer to upload a PDF right after it is exported. "Don't show this again" turns it off. */
+	askUploadAfterExport: boolean;
 	/** Default place for uploads in Lumin. The upload confirmation can change it for one upload. */
 	uploadLocation: UploadLocation;
 	/** The default Space, when `uploadLocation` is `space`. */
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: LuminSettings = {
 	signedFolder: 'Lumin/Signed',
 	pollMinutes: 2,
 	confirmShareUploads: true,
+	askUploadAfterExport: true,
 	uploadLocation: 'workspace',
 	defaultSpace: null,
 	workspace: null,
@@ -91,6 +94,7 @@ export function sanitizeSettings(raw: unknown): LuminSettings {
 		s.pollMinutes = Math.max(MIN_POLL_MINUTES, Math.round(r.pollMinutes));
 	}
 	if (typeof r.confirmShareUploads === 'boolean') s.confirmShareUploads = r.confirmShareUploads;
+	if (typeof r.askUploadAfterExport === 'boolean') s.askUploadAfterExport = r.askUploadAfterExport;
 	if (r.uploadLocation === 'workspace' || r.uploadLocation === 'personal' || r.uploadLocation === 'space') {
 		s.uploadLocation = r.uploadLocation;
 	}

@@ -4,6 +4,27 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Added
+- **Watermark**: text such as "Draft" printed large and faint across every page of an exported PDF.
+
+### Changed
+- The options in the export window are split into three tabs: **Page**, **Text** and **Header and footer**. The watermark is on the **Page** tab.
+- The export preview draws only the pages in view and keeps its scroll position when an option changes, so long notes update faster.
+- Exported PDFs show tags as tags, keyboard keys as keys, and H4–H6 at decreasing sizes.
+- The window that offers to upload after an export has a **Don't show this again** button, both before and after connecting to Lumin. Turn the offer back on with **Ask to upload after export** in settings ([D-33](docs/DECISIONS.md#d-33)).
+- Code blocks in exported PDFs have syntax colours.
+- Mermaid diagrams print as diagrams instead of their source code. A diagram that can't be drawn in time keeps its source, marked "[Diagram not rendered]".
+- Callouts print in their own colour, with their icon, as in Obsidian's default theme. Folded callouts print their content too.
+
+### Fixed
+- Exporting a note with a web image, or other content from the web such as an embedded video, no longer contacts that site. The export prints a short note in its place, as it already did for web images.
+- A whole-note embed no longer prints the note's name twice.
+- Math keeps its layout in exported PDFs: fractions, roots, sub- and superscripts and limits, with italic variables.
+- Exported PDFs now have bookmarks when **Bookmarks** is on. Chromium builds them from a tagged PDF, which the export didn't ask for, so the outline was always empty. With bookmarks on, the PDF is now also tagged, which helps screen readers.
+- Bookmarks list only the note's own headings. Headings inside embedded notes still print as headings but are no longer bookmarked, so an embedded note no longer takes over the outline.
+- A heading that starts a new page no longer has its bookmark text doubled ("Callouts Callouts").
+- Table columns aligned to the centre or right keep their alignment.
+
 ## [0.1.4] - 2026-12-03
 
 ### Changed

@@ -22,12 +22,13 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 | **Page breaks** | Type `///` on its own line, or start a new page before every level-1 heading |
 | **Header and footer** | Your own text, and page numbers with `{{current}}`, `{{total}}` and `{{title}}` |
 | **Bookmarks** | A PDF outline built from the headings |
+| **Watermark** | Text such as "Draft" printed large and faint across every page |
 
 The PDF is saved next to the note as `<note>.pdf` (or `<note> 2.pdf`; nothing is overwritten). The options you pick are remembered for the next export.
 
 Images stored in the vault are included. Images from the web are left out (shown as `[Image not included]`), because exporting doesn't use the network.
 
-After the export, a window asks whether to upload the PDF to Lumin now, or **Not now**. Exporting works without a Lumin account.
+After the export, a window asks whether to upload the PDF to Lumin now, or **Not now**. **Don't show this again** stops asking; turn it back on with **Ask to upload after export** in settings. Exporting works without a Lumin account.
 
 ## PDF panel
 

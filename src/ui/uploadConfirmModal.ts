@@ -1,6 +1,7 @@
 import { type App, Modal, Setting } from 'obsidian';
 import type { UploadPlan } from '../cloud/uploadGate';
 import { formatBytes } from '../shared/paths';
+import { NEVER_TEXT } from './confirmModal';
 import { type UploadDestination, destinationKey, destinationLabel } from '../settings';
 
 /**
@@ -16,13 +17,15 @@ export class UploadConfirmModal extends Modal {
 		app: App,
 		private readonly plan: Readonly<UploadPlan>,
 		private readonly resolve: (answer: boolean | UploadDestination) => void,
+		private readonly onNever?: () => void,
 	) {
 		super(app);
 		this.chosen = plan.destination;
 	}
 
-	static ask(app: App, plan: Readonly<UploadPlan>): Promise<boolean | UploadDestination> {
-		return new Promise((resolve) => new UploadConfirmModal(app, plan, resolve).open());
+	/** `onNever` adds a "Don't show this again" button (used only for the offer after an export). */
+	static ask(app: App, plan: Readonly<UploadPlan>, onNever?: () => void): Promise<boolean | UploadDestination> {
+		return new Promise((resolve) => new UploadConfirmModal(app, plan, resolve, onNever).open());
 	}
 
 	onOpen(): void {
@@ -101,7 +104,17 @@ export class UploadConfirmModal extends Modal {
 			}
 		}
 
-		new Setting(contentEl)
+		const buttons = new Setting(contentEl);
+		const onNever = afterExport ? this.onNever : undefined;
+		if (onNever) {
+			buttons.addButton((b) =>
+				b.setButtonText(NEVER_TEXT).onClick(() => {
+					onNever();
+					this.finish(false);
+				}),
+			);
+		}
+		buttons
 			.addButton((b) => b.setButtonText(afterExport ? 'Not now' : 'Cancel').onClick(() => this.finish(false)))
 			.addButton((b) =>
 				b

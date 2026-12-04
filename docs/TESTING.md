@@ -102,8 +102,60 @@ Use only `example.com` addresses you control, or a test inbox on the sandbox.
 - [ ] T-6.5 A note with an embedded vault image (`![[pic.png]]` and `![](pic.png)`) and a web image. The vault images appear; the web image shows "[Image not included]". With DevTools → Network open, no request is made during export.
 - [ ] T-6.6 **Export**. `<note>.pdf` appears next to the note; exporting again creates `<note> 2.pdf`. The PDF opens in Obsidian and has bookmarks.
 - [ ] T-6.7 After **Export**, an **Upload to Lumin?** window appears even with "Confirm before uploading" off. **Not now** uploads nothing; **Upload** uploads to the chosen **Save to**. When not connected it offers **Connect and upload**.
+- [ ] T-6.10 After an export, choose **Don't show this again** (once not connected, once connected). Nothing is uploaded, a notice names the setting, and the next export only shows "PDF saved". Turn **Ask to upload after export** back on in settings: the window comes back.
 - [ ] T-6.8 Close and reopen the window. The last options are preselected.
 - [ ] T-6.9 On mobile the command and menu item are not shown.
+- [x] T-6.11 **Long note (30+ pages).** Open the preview, scroll to page 20, then change the font size. The preview stays on the same part of page 20 and doesn't flash blank; pages further down are drawn as you scroll to them. Scrolling stays smooth. Passed 2026-12-04 with `Long note.md` (40 pages).
+- [x] T-6.12 **Watermark.** On the **Page** tab, type `Draft` in **Watermark**. The preview shows it large, faint and diagonal in the middle of every page, over code blocks and callouts too, and the text under it stays readable. Try a long text (it shrinks to fit) and landscape. Clear the field: the watermark is gone. The exported PDF matches the preview. Passed 2026-12-04 with `Fidelity 14.pdf` ("Type Watermarks" on all 6 pages).
+- [x] T-6.13 **Option tabs.** The export window shows **Page**, **Text** and **Header and footer** tabs; **Page** is open first. Each tab shows only its own options (watermark is under **Page**). Type a header, switch tabs and come back: the text is still there and the preview didn't reload. Left and right arrow keys move between tabs. A long tab scrolls under the tab bar. Passed 2026-12-04.
+
+### Export fidelity (desktop, roadmap step 5.1)
+
+Copy the three files in `test/fixtures/fidelity/` (`Fidelity.md`, `Fidelity embed.md`, `fidelity-image.svg`) into one folder of the test vault. Open `Fidelity.md` in reading view next to its export with the default options. Each T-10 number matches a numbered section of the note. Mark an item done when the PDF matches reading view, and write what differs after the item when it doesn't. The first run is recorded below the list. The results decide which of roadmap steps 5.2–5.8 are needed ([PLAN.md](PLAN.md#5-release-020--export-fidelity--owner-dev)).
+
+- [ ] T-10.1 **Code blocks.** TypeScript, Python and JSON blocks have syntax colours; long lines wrap; the block with no language prints as plain monospace.
+- [ ] T-10.2 **Math.** Inline and block formulas print as formulas with the right symbols and fonts, not as raw `$…$` or boxes.
+- [ ] T-10.3 **Mermaid.** Both diagrams print as drawn diagrams, with text and arrows, not as code or an empty space. Try the preview twice: they should appear on the first render too.
+- [ ] T-10.4 **Callouts.** Each type has its own colour and icon, the custom title shows, the folded callout prints its content, and the nested callout is inside its parent.
+- [ ] T-10.5 **Embeds.** The whole-note, heading and block embeds print their content (including the code block inside), and both forms of the vault image appear.
+- [ ] T-10.6 **Footnotes, highlights, tags, links.** Footnote markers link to notes at the end; the highlight has a background; tags are styled as tags; the internal link reads as a link; strikethrough and `kbd` keys are styled.
+- [ ] T-10.7 **Lists and tasks.** Four levels of bullets indent correctly; nested numbered lists restart; task checkboxes show checked, unchecked and the custom status.
+- [ ] T-10.8 **Tables.** Column alignment (left, centre, right) is kept; the wide table stays inside the page (wrapped or scaled), without text cut off at the right edge.
+- [ ] T-10.9 **Quotes, rules and HTML.** Nested blockquotes, the horizontal rule and the inline red text print; the `details` element prints its summary (record whether the hidden content shows).
+- [ ] T-10.10 **Page breaks and headings.** Section 10's headings start on a new page after `///`; headings 3–6 get smaller in order; the PDF bookmarks list every numbered section.
+- [x] T-10.11 **No network.** With DevTools → Network open (Preserve log on), the export makes no request, including for the external links. Passed 2026-12-04 after D-35.
+
+**First run, 2026-12-04** (Obsidian desktop on Windows, Chromium m150, default options; read from the exported PDF, 6 pages):
+
+| Item | Result | What differs from reading view |
+|------|--------|-------------------------------|
+| T-10.1 | ❌ Fails | Every code token prints in the body colour: no syntax colours. Long lines wrap and the plain block is fine. |
+| T-10.2 | ⚠️ Partly | The symbols print, in a fallback serif, but MathJax's layout doesn't: the fraction, the root and the integral limits come out as a run of characters. |
+| T-10.3 | ❌ Fails | Both diagrams print as their Mermaid source code. |
+| T-10.4 | ⚠️ Partly | The custom title and the nested callout are right. Every type has the same blue bar and no icon, and the folded callout prints only its title. |
+| T-10.5 | ✅ Passes | All three embeds and both images print. Minor: the whole-note embed shows the note name twice (embed title, then its H1). |
+| T-10.6 | ⚠️ Partly | Footnotes, highlight, strikethrough and links are right. Tags print as plain blue links, and `kbd` has no key style. |
+| T-10.7 | ✅ Passes | Bullets, numbered lists and tasks are right; `[-]` prints as a checked box. |
+| T-10.8 | ⚠️ Partly | Centre and right alignment are lost: `th, td { text-align: left }` in `buildCss` beats the cells' alignment. The wide table fits by wrapping. |
+| T-10.9 | ✅ Passes | `details` prints its summary only; the hidden content is left out. |
+| T-10.10 | ❌ Fails | The `///` break is right, but H4–H6 print at the same size and **the PDF has no bookmarks**: no `/Outlines` entry, and the PDF is untagged. |
+| T-10.11 | ✅ Pass (after fix) | Needs DevTools open during the export. Print stage checked on 2026-12-04, see below. |
+
+**Re-run after the bookmark fix, 2026-12-04** (`Fidelity 2.pdf`): the PDF now has bookmarks and is tagged, so the "no bookmarks" part of T-10.10 is fixed. Two problems remain in the outline: headings inside the embedded note become bookmarks too (its H1 becomes a second top-level entry and sections 6–10 are nested under it; "Second section" appears twice), and the headings that start a page appear doubled ("4. Callouts4. Callouts", "6. Footnotes…6. Footnotes…"). Both fixed in roadmap step 5.2b and confirmed with `Fidelity 3.pdf`: the outline lists sections 1–10 once each, headings 3–6 nested under 10, and nothing from the embedded note. **T-10.10 bookmarks: pass.** Still open in T-10.10: H4–H6 print at the same size.
+
+**Re-run after steps 5.3–5.5, 2026-12-04** (`Fidelity 4.pdf`): **T-10.1 pass** (keywords, strings, numbers, functions and comments each in their colour). **T-10.8 pass** (centre and right columns aligned). T-10.4: every type has its own colour and the folded callout prints its content, but the icons are blank (space is kept, nothing drawn) and the nested callout's background mixes into a grey-brown; both fixed afterwards, to confirm with the next export. `Fidelity 5.pdf`: the nested background is fixed; the icons are still blank, so giving the SVG a stroke was not the cause (see roadmap 5.5). `Fidelity 8.pdf`: every callout shows its icon. **T-10.4 pass.**
+
+**Re-run after step 5.6, 2026-12-04** (`Fidelity 9.pdf`): the flowchart and the sequence diagram print as diagrams. **T-10.3 pass.**
+
+**Re-run after step 5.7, 2026-12-04** (`Fidelity 10.pdf`): math has its layout (stacked fraction, limits, superscripts, root), but the bottom of each character is cut off. Cause: Obsidian runs MathJax 4, which clips each character to the box its TeX font measures, and the export page uses a fallback font. Fixed by turning the clip off; T-10.2 needs one more export. Large operators stay smaller than in the app (no TeX fonts).
+
+**Re-run after the clip fix, 2026-12-04** (`Fidelity 11.pdf`): every character prints whole; fraction, limits, superscripts and root are in place, variables italic. **T-10.2 pass**, with one known gap: ∑ and ∫ print smaller than in the app and the root bar sits a little loose, because the TeX fonts are not in the PDF.
+
+**Re-run after step 5.8, 2026-12-04** (`Fidelity 12.pdf`): tags print as pills, `kbd` as keys, H4–H6 at decreasing sizes (H6 muted), and the whole-note embed shows the note name once, as its heading.
+
+**T-10.11, print stage, 2026-12-04.** The export has two stages, and DevTools in Obsidian only shows the first (rendering the note in the app window). The second, the hidden print window, was checked outside Obsidian in Electron 45 with the plugin's own `buildDocument`, `printOptions` and the same window settings as `electronPdf.ts`. The page tried 18 kinds of network load that need no JavaScript (images, `srcset`, stylesheets, `@import`, fonts, CSS backgrounds, iframe, object, embed, video, audio, SVG image and `use`, preload, prefetch, script, meta refresh). Result: **0 requests** left the window. The same body in a bare page made all 18. The CSP stops 17 of them; meta refresh is a navigation, which the CSP doesn't cover, and is stopped by the `will-navigate` guard. Still to do in Obsidian: the DevTools check of the first stage.
+
+**T-10.11, render stage, 2026-12-04: failed, then fixed.** With `![web](https://example.com/t10-11.png)` added to the fixture, DevTools showed one request for that image during the export, started by Obsidian's renderer (`app.js`). The PDF itself was right (the image was replaced by text), but the request had already gone out. Fix: web resources are replaced in the Markdown before it is rendered ([D-35](DECISIONS.md#d-35)). Confirmed by a second DevTools run on 2026-12-04: no request. **T-10.11 pass.**
 
 ### Panel tabs and tracking README
 
