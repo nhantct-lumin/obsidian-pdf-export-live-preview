@@ -314,6 +314,17 @@
 }
 
 /* Export to PDF */
+
+/* Where a note is rendered for export: in the document (Mermaid needs layout to draw), but never seen. */
+.lumin-export-render-host {
+	position: fixed;
+	top: 0;
+	left: -10000px;
+	width: 720px;
+	visibility: hidden;
+	pointer-events: none;
+}
+
 .modal.lumin-export-modal {
 	width: min(1120px, 95vw);
 	max-width: 95vw;
@@ -336,8 +347,26 @@
 }
 
 .lumin-export-controls {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.lumin-export-tabs {
+	flex: none;
+	margin-bottom: var(--size-4-2);
+}
+
+.lumin-export-tabpanel {
+	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
 	padding-right: var(--size-4-2);
+}
+
+.lumin-export-tabpanel > .setting-item:first-child {
+	border-top: none;
+	padding-top: var(--size-4-1);
 }
 
 .lumin-export-preview-pane {

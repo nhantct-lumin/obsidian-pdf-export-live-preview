@@ -42,7 +42,7 @@ export default class LuminPlugin extends Plugin {
 			environment: () => this.settings.environment,
 		});
 		const gate = new UploadGate(
-			(plan) => UploadConfirmModal.ask(this.app, plan),
+			(plan) => UploadConfirmModal.ask(this.app, plan, plan.context === 'export' ? () => this.stopAskingAfterExport() : undefined),
 			() => ({ confirmShareUploads: this.settings.confirmShareUploads }),
 		);
 		this.cloud = new CloudService({
@@ -325,20 +325,31 @@ export default class LuminPlugin extends Plugin {
 		this.refreshViews();
 	}
 
-	/** After an export: ask whether to share the new PDF, in a modal. */
+	/** After an export: ask whether to share the new PDF, in a modal, unless the user turned that off. */
 	private async afterExport(path: string): Promise<void> {
+		if (!this.settings.askUploadAfterExport) {
+			new Notice(`PDF saved to ${path}.`);
+			return;
+		}
 		if (!this.cloud.isConnected()) {
 			const connect = await ConfirmModal.ask(
 				this.app,
 				'Upload to Lumin?',
 				`Your PDF was saved to ${path}. Connect your Lumin account to upload it, or upload it later from the Lumin panel.`,
 				'Connect and upload',
-				{ cancelText: 'Not now', cta: true },
+				{ cancelText: 'Not now', cta: true, onNever: () => this.stopAskingAfterExport() },
 			);
 			if (connect) this.openConnectModal(() => void this.share(path, { afterExport: true }));
 			return;
 		}
 		await this.share(path, { afterExport: true });
+	}
+
+	/** "Don't show this again" on the offer after an export. Undone in settings. */
+	private stopAskingAfterExport(): void {
+		this.settings.askUploadAfterExport = false;
+		void this.saveSettings();
+		new Notice('You won\'t be asked to upload after exporting. Turn it back on in settings: "Ask to upload after export".');
 	}
 
 	/** Upload from the panel: connect first if needed, then the usual confirmation. */

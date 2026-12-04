@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-33**
+**Next ID: D-36**
 
 ## Index
 
@@ -223,7 +223,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 
 - **Date:** 2026-12-03 · **Status:** Accepted
 - **Context:** Users write contracts as notes and want to turn them into PDFs to share or sign. Obsidian has no public "export to PDF" API, and its built-in command can't be driven or configured by plugins. Advanced PDF Export (GPL-3.0) was used as a feature reference only; no code was copied, because this repo is MIT.
-- **Decision:** Notes are rendered with the public `MarkdownRenderer.render`, wrapped in our own HTML and CSS, and printed with Chromium's `printToPDF` in a hidden `BrowserWindow` from `@electron/remote` (JavaScript off, navigation and pop-ups blocked, temp file removed afterwards). Vault images are inlined; the page has a CSP that blocks all network loads, so web images are left out. Header, footer and page numbers use Chromium's header/footer templates; bookmarks use `generateDocumentOutline`. The live preview renders the same PDF bytes with Obsidian's `loadPdfJs()`. The feature lives in `src/export/` with the Local-zone rules (no cloud or UI imports, no network). The result is saved next to the note with `availablePath`, and a **Share to Lumin?** modal follows (see D-25), which goes through the normal upload gate. Desktop only; hidden on mobile. Last-used options are saved in `data.json`.
+- **Decision:** Notes are rendered with the public `MarkdownRenderer.render`, wrapped in our own HTML and CSS, and printed with Chromium's `printToPDF` in a hidden `BrowserWindow` from `@electron/remote` (JavaScript off, navigation and pop-ups blocked, temp file removed afterwards). Vault images are inlined; the page has a CSP that blocks all network loads, so web images are left out. Header, footer and page numbers use Chromium's header/footer templates; bookmarks use `generateDocumentOutline` together with `generateTaggedPDF` (Chromium builds the outline from the tags; without them the outline is empty, found 2026-12-04). The live preview renders the same PDF bytes with Obsidian's `loadPdfJs()`. The feature lives in `src/export/` with the Local-zone rules (no cloud or UI imports, no network). The result is saved next to the note with `availablePath`, and a **Share to Lumin?** modal follows (see D-25), which goes through the normal upload gate. Desktop only; hidden on mobile. Last-used options are saved in `data.json`.
 - **Consequences:** Depends on `@electron/remote` being available in Obsidian desktop, like other export plugins. Fidelity is our CSS, not the user's theme. Mermaid and other async renderers get a short settle time and may need a follow-up. Scope for later is tracked in PLAN.md.
 
 <a id="d-25"></a>
@@ -314,3 +314,27 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - **Context:** The community directory's scan flagged the 0.1.3 release with "Missing GitHub artifact attestations": its files were built on the maintainer's machine and uploaded by hand, so nothing showed they came from this source. The scan also lists Vault Enumeration, because the PDF panel calls `vault.getFiles()`.
 - **Decision:** `.github/workflows/release.yml` runs on a version tag. It runs lint, tests and the build, checks the tag matches `manifest.json`, attests `main.js`, `manifest.json` and `styles.css` with `actions/attest-build-provenance`, and creates the release. Releases are no longer uploaded by hand. The README's Disclosures say the panel reads the vault's file list on the device only, and "no vault scanning" now reads "no background uploading", since listing files is what the panel does.
 - **Consequences:** Earlier releases (0.1.0–0.1.3) have no attestations and can't get them now. The workflow needs `contents`, `id-token` and `attestations` write permissions, and attestations need the repository to be public.
+
+<a id="d-33"></a>
+## D-33 · The offer to upload after an export can be turned off
+
+- **Date:** 2026-12-04 · **Status:** Accepted · Changes the "always shown" part of D-25 and FR-E6
+- **Context:** After every export a window offers to upload the PDF: **Connect and upload** when not connected, the upload confirmation when connected. Someone who only exports, or never uploads right away, sees it every time.
+- **Decision:** Both windows get a **Don't show this again** button. It sets `askUploadAfterExport` to `false` in `data.json`, closes the window without uploading, and a notice says where to turn it back on (**Ask to upload after export**, under Uploads in settings). When it is off, an export only shows a "PDF saved" notice.
+- **Consequences:** Uploading still needs an explicit command and the usual confirmation (invariants 1 and 5 unchanged); the setting only removes the offer. The button appears only on the offer after an export, never on other upload confirmations.
+
+<a id="d-34"></a>
+## D-34 · Watermarks are text, drawn over the page
+
+- **Date:** 2026-12-04 · **Status:** Accepted
+- **Context:** A watermark ("Draft", "Confidential") was asked for. The export page is printed with JavaScript off, so the watermark has to be plain HTML and CSS.
+- **Decision:** One option, `watermarkText` (up to 40 characters, empty for none). The page gets a single `position: fixed` element, which Chromium repeats on every printed page. It is centred, rotated 35°, grey at 9% opacity, and sized in `vw` from the text length so it fits any paper size. It is drawn over the content, not under it: under the content it would be hidden by code blocks, callouts, table headers and images.
+- **Consequences:** The watermark is real text in the PDF, so it can be selected, found by search, and removed by anyone with a PDF editor; it marks a document, it doesn't protect it. There are no image watermarks and no colour, angle or opacity settings yet.
+
+<a id="d-35"></a>
+## D-35 · Web resources are removed from the Markdown before it is rendered
+
+- **Date:** 2026-12-04 · **Status:** Accepted
+- **Context:** The export renders the note with Obsidian's own renderer in the app window, then replaces images that aren't in the vault with text. T-10.11 showed that this is too late: Chromium requests an image as soon as its element is created, so a note with `![](https://…)` contacted that site on every export and every preview refresh. The print window was never the problem (its CSP and navigation guard block everything). Nothing at DOM level runs early enough, and blocking requests for the whole app would need Electron's session API and would affect Obsidian itself.
+- **Decision:** Before rendering, `stripWebResources` replaces what would load from the web with a short note: Markdown images (inline and reference-style) with an `http`, `https`, `ftp` or `//` URL, HTML `img`, `iframe`, `video`, `audio`, `source`, `embed`, `object`, `track`, `link` and `input` tags with such a URL, `url()` in inline styles and style blocks, and `@import`. Code blocks and inline code are left alone; links are kept. An embedded note is read by Obsidian, not by the export, so it can't be cleaned: if it (or a note it embeds, up to five levels) would load from the web, the embed is replaced by "Embedded note not included, it loads content from the web".
+- **Consequences:** Web images and embedded videos don't appear in the PDF; the export has never included them. An embedded note with a single web image is left out whole, which is blunt; expanding embeds in the export itself would fix that and is not done. The check is on the Markdown source, so it doesn't cover a URL hidden behind HTML entities, an indented (unfenced) code block that contains an image is changed too, and content another plugin adds while rendering is outside it.

@@ -22,12 +22,13 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 | **Page breaks** | Type `///` on its own line, or start a new page before every level-1 heading |
 | **Header and footer** | Your own text, and page numbers with `{{current}}`, `{{total}}` and `{{title}}` |
 | **Bookmarks** | A PDF outline built from the headings |
+| **Watermark** | Text such as "Draft" printed large and faint across every page |
 
 The PDF is saved next to the note as `<note>.pdf` (or `<note> 2.pdf`; nothing is overwritten). The options you pick are remembered for the next export.
 
 Images stored in the vault are included. Images from the web are left out (shown as `[Image not included]`), because exporting doesn't use the network.
 
-After the export, a window asks whether to upload the PDF to Lumin now, or **Not now**. Exporting works without a Lumin account.
+After the export, a window asks whether to upload the PDF to Lumin now, or **Not now**. **Don't show this again** stops asking; turn it back on with **Ask to upload after export** in settings. Exporting works without a Lumin account.
 
 ## PDF panel
 
@@ -135,7 +136,7 @@ Architecture rules, enforced by lint and tests:
 - `src/cloud/luminClient.ts` is the only file that makes HTTP requests (through Obsidian's `requestUrl`).
 - Every upload needs a single-use ticket issued by `src/cloud/uploadGate.ts` after the user confirms.
 
-Releases are built by GitHub Actions: push a tag that matches the `manifest.json` version (for example `0.1.4`, no `v`). The workflow runs the checks, attests `main.js`, `manifest.json` and `styles.css` with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), and creates the release. Check a download with `gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview`.
+Releases are built by GitHub Actions: push a tag that matches the `manifest.json` version (for example `0.1.4`, no `v`). The workflow runs the checks, attests `main.js`, `manifest.json` and `styles.css` with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), and creates the release with that version's section of `CHANGELOG.md` as its release notes. A tag whose version has no section in the changelog fails, so add `## [x.y.z] - date` before tagging. Check a download with `gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview`.
 
 See [`docs/`](docs/README.md): PRD, information architecture, architecture, plan, decisions, research and testing. Contributors start with [`AGENTS.md`](AGENTS.md).
 

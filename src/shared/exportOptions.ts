@@ -45,8 +45,11 @@ export interface ExportOptions {
 	breakBeforeH1: boolean;
 	/** Add PDF bookmarks built from the headings. */
 	outline: boolean;
+	/** Text printed large and faint across every page, such as "Draft". Empty for none. */
+	watermarkText: string;
 }
 
+export const MAX_WATERMARK_LENGTH = 40;
 export const MIN_FONT_SIZE = 9;
 export const MAX_FONT_SIZE = 18;
 export const MAX_MARGIN_MM = 50;
@@ -67,6 +70,7 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	titleFromFileName: false,
 	breakBeforeH1: false,
 	outline: true,
+	watermarkText: '',
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -106,11 +110,17 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		titleFromFileName: bool(r.titleFromFileName, d.titleFromFileName),
 		breakBeforeH1: bool(r.breakBeforeH1, d.breakBeforeH1),
 		outline: bool(r.outline, d.outline),
+		watermarkText: text(r.watermarkText, d.watermarkText, MAX_WATERMARK_LENGTH).replace(/\s+/g, ' '),
 	};
 }
 
 export function hasHeader(o: ExportOptions): boolean {
 	return o.headerText.trim() !== '';
+}
+
+/** The watermark as printed: trimmed, or empty when there is none. */
+export function watermarkOf(o: ExportOptions): string {
+	return o.watermarkText.trim();
 }
 
 export function hasFooter(o: ExportOptions): boolean {

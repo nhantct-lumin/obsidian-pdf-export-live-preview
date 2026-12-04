@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXPORT_CSP, buildDocument, escapeHtml, pageNumberHtml, printOptions } from '../src/shared/exportHtml';
+import { CALLOUT_COLORS, EMBED_HEADING_CLASS, calloutIconIds, EXPORT_CSP, MATH_FONT_FALLBACK, buildDocument, buildCss, isRedundantEmbedTitle, mathCss, safeStyleText, escapeHtml, pageNumberHtml, printOptions } from '../src/shared/exportHtml';
 import { PAGE_BREAK_HTML, applyPageBreaks, prepareMarkdown, splitFrontmatter } from '../src/shared/exportMarkdown';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, effectiveMargins, sanitizeExportOptions } from '../src/shared/exportOptions';
 import { sanitizeSettings } from '../src/settings';
@@ -90,6 +90,48 @@ describe('print options', () => {
 		expect(effectiveMargins(opts({ pageNumbers: false, margins: { top: 5, right: 5, bottom: 5, left: 5 } })).top).toBe(5);
 	});
 
+	it('asks for a tagged PDF with bookmarks, because Chromium builds the outline from the tags', () => {
+		expect(printOptions(opts({ outline: true }))).toMatchObject({ generateDocumentOutline: true, generateTaggedPDF: true });
+		expect(printOptions(opts({ outline: false }))).toMatchObject({ generateDocumentOutline: false, generateTaggedPDF: false });
+	});
+
+	it('styles embedded headings like headings and stops page-top headings being tagged twice', () => {
+		const css = buildDocument('', 't', opts());
+		expect(css).toMatch(new RegExp(`h1, h2, h3, h4, h5, h6, \\.${EMBED_HEADING_CLASS} \\{[^}]*contain: paint;`));
+		for (const level of [1, 2, 3, 4, 5, 6]) expect(css).toContain(`.${EMBED_HEADING_CLASS}-${level}`);
+	});
+
+	it('keeps table column alignment', () => {
+		const css = buildDocument('', 't', opts());
+		expect(css).toContain('td[align=center] { text-align: center; }');
+		expect(css).toContain('td[align=right] { text-align: right; }');
+	});
+
+	it('colours code tokens', () => {
+		const css = buildDocument('', 't', opts());
+		for (const t of ['comment', 'keyword', 'string', 'number', 'function']) expect(css).toMatch(new RegExp(`\\.token\\.${t}[^{]*\\{ color: #`));
+	});
+
+	it('gives each callout type and alias its colour, shows the icon and prints folded content', () => {
+		const css = buildDocument('', 't', opts());
+		expect(css).toContain(`.callout[data-callout="warning"] { --lumin-callout: ${CALLOUT_COLORS.warning}; }`);
+		expect(css).toContain(`.callout[data-callout="caution"] { --lumin-callout: ${CALLOUT_COLORS.warning}; }`);
+		expect(css).toContain(`.callout { --lumin-callout: ${CALLOUT_COLORS.note};`);
+		expect(css).toContain('.callout-content { display: block !important;');
+		expect(css).not.toMatch(/\.callout-icon[^{]*\{ display: none/);
+		expect(css).toMatch(/\.callout-icon svg \{[^}]*stroke: currentColor;/);
+		expect(css).toContain('background: color-mix(in srgb, rgb(var(--lumin-callout)) 8%, #fff);');
+	});
+
+	it('picks the default icon for a callout type, its aliases and custom types', () => {
+		expect(calloutIconIds('note')).toEqual(['lucide-pencil']);
+		expect(calloutIconIds('Warning')[0]).toBe('lucide-triangle-alert');
+		expect(calloutIconIds('caution')).toEqual(calloutIconIds('warning'));
+		expect(calloutIconIds('warning').at(-1)).toBe('lucide-pencil');
+		expect(calloutIconIds('my-custom-type')).toEqual(['lucide-pencil']);
+		expect(calloutIconIds(null)).toEqual(['lucide-pencil']);
+	});
+
 	it('escapes HTML', () => {
 		expect(escapeHtml(`<a href="x">'&'</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
 	});
@@ -109,5 +151,58 @@ describe('export options', () => {
 	it('is part of the plugin settings', () => {
 		expect(sanitizeSettings({}).exportOptions).toEqual(DEFAULT_EXPORT_OPTIONS);
 		expect(sanitizeSettings({ exportOptions: { pageSize: 'Legal' } }).exportOptions.pageSize).toBe('Legal');
+	});
+
+	it('asks to upload after export until "Don\'t show this again" turns it off', () => {
+		expect(sanitizeSettings({}).askUploadAfterExport).toBe(true);
+		expect(sanitizeSettings({ askUploadAfterExport: false }).askUploadAfterExport).toBe(false);
+		expect(sanitizeSettings({ askUploadAfterExport: 'no' }).askUploadAfterExport).toBe(true);
+	});
+});
+
+describe('math styles', () => {
+	it('keeps MathJax layout rules, drops @font-face and adds the font fallback', () => {
+		const css = mathCss(['mjx-frac { display: inline-block; }', "@font-face { font-family: MJXTEX; src: url('app://x.woff'); }", ' @FONT-FACE { font-family: MJXZERO; }']);
+		expect(css).toContain('mjx-frac { display: inline-block; }');
+		expect(css).not.toMatch(/@font-face/i);
+		expect(css).toContain(MATH_FONT_FALLBACK);
+		expect(MATH_FONT_FALLBACK).toMatch(/\.TEX-I[^{]*\{ font-style: italic; \}/);
+		// MathJax 4 clips characters to TeX-font boxes; fallback glyphs would lose their bottoms.
+		expect(MATH_FONT_FALLBACK).toContain('mjx-container mjx-c { clip-path: none !important; }');
+	});
+
+	it('adds nothing when there are no MathJax rules', () => {
+		expect(mathCss([])).toBe('');
+	});
+
+	it('puts extra CSS in its own style element that cannot be closed early', () => {
+		expect(safeStyleText('a{}</style><script>x</script>')).toBe('a{}<\\/style><script>x</script>');
+		const page = buildDocument('<p>x</p>', 'T', opts(), 'mjx-frac { display: inline-block; }</STYLE>');
+		expect(page).toContain('<style>mjx-frac { display: inline-block; }<\\/STYLE></style>');
+		expect(page.match(/<style>/g)).toHaveLength(2);
+		expect(buildDocument('<p>x</p>', 'T', opts()).match(/<style>/g)).toHaveLength(1);
+	});
+});
+
+describe('small styles', () => {
+	it('prints tags as pills and kbd as keys', () => {
+		const css = buildCss(opts());
+		expect(css).toMatch(/a\.tag \{ text-decoration: none;[^}]*border-radius: 2em;/);
+		expect(css).toMatch(/kbd \{[^}]*border: 1px solid #d0d7de; border-bottom-width: 2px;/);
+	});
+
+	it('gives H4, H5 and H6 decreasing sizes', () => {
+		const size = (tag: string): number => Number(new RegExp(`${tag}, \\.lumin-embed-heading-\\d \\{ font-size: ([\\d.]+)em`).exec(buildCss(opts()))![1]);
+		expect(size('h3')).toBeGreaterThan(size('h4'));
+		expect(size('h4')).toBeGreaterThan(size('h5'));
+		expect(size('h5')).toBeGreaterThan(size('h6'));
+	});
+
+	it('drops an embed title that is empty or repeats the first heading', () => {
+		expect(isRedundantEmbedTitle('Fidelity embed', 'Fidelity  embed ')).toBe(true);
+		expect(isRedundantEmbedTitle('fidelity embed', 'Fidelity Embed')).toBe(true);
+		expect(isRedundantEmbedTitle('  ', 'Anything')).toBe(true);
+		expect(isRedundantEmbedTitle('Meeting notes', 'Agenda')).toBe(false);
+		expect(isRedundantEmbedTitle('Meeting notes', null)).toBe(false);
 	});
 });

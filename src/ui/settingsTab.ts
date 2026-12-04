@@ -13,7 +13,7 @@ import {
 	destinationLabel,
 } from '../settings';
 
-type Key = 'environment' | 'uploadLocation' | 'confirmShareUploads' | 'pollMinutes' | 'trackingFolder' | 'signedFolder';
+type Key = 'environment' | 'uploadLocation' | 'confirmShareUploads' | 'askUploadAfterExport' | 'pollMinutes' | 'trackingFolder' | 'signedFolder';
 
 const TEXT = {
 	server: { name: 'Server', desc: 'Use the sandbox only with a sandbox API key, for testing.' },
@@ -26,6 +26,10 @@ const TEXT = {
 		desc: FEATURES.signing
 			? 'Ask before uploading a file. Sending for signature always asks, because it emails other people.'
 			: 'Ask before uploading a file. Exports, new versions and files uploaded before always ask.',
+	},
+	afterExport: {
+		name: 'Ask to upload after export',
+		desc: 'After you export a note to PDF, offer to upload it to Lumin. When off, the PDF is saved and nothing is asked.',
 	},
 	poll: {
 		name: 'Status check interval',
@@ -75,6 +79,7 @@ export class LuminSettingTab extends PluginSettingTab {
 				items: [
 					{ ...TEXT.location, aliases: ['space', 'save uploads to'], render: (setting) => this.renderLocation(setting) },
 					{ ...TEXT.confirm, control: { type: 'toggle', key: 'confirmShareUploads' } },
+					{ ...TEXT.afterExport, control: { type: 'toggle', key: 'askUploadAfterExport' } },
 					// Status checks and signed copies belong to signing, which is off (D-28).
 					...(FEATURES.signing
 						? [{ ...TEXT.poll, control: { type: 'number' as const, key: 'pollMinutes', min: MIN_POLL_MINUTES, step: 1 } }]
@@ -122,6 +127,9 @@ export class LuminSettingTab extends PluginSettingTab {
 			}
 			case 'confirmShareUploads':
 				s.confirmShareUploads = value === true;
+				break;
+			case 'askUploadAfterExport':
+				s.askUploadAfterExport = value === true;
 				break;
 			case 'pollMinutes': {
 				const n = Number(value);
@@ -254,6 +262,10 @@ export class LuminSettingTab extends PluginSettingTab {
 			.setName(TEXT.confirm.name)
 			.setDesc(TEXT.confirm.desc)
 			.addToggle((t) => t.setValue(s.confirmShareUploads).onChange((v) => this.apply('confirmShareUploads', v)));
+		new Setting(containerEl)
+			.setName(TEXT.afterExport.name)
+			.setDesc(TEXT.afterExport.desc)
+			.addToggle((t) => t.setValue(s.askUploadAfterExport).onChange((v) => this.apply('askUploadAfterExport', v)));
 		if (FEATURES.signing) {
 			new Setting(containerEl)
 				.setName(TEXT.poll.name)

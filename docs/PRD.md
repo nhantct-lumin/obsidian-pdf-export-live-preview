@@ -157,7 +157,8 @@ Local zone, desktop only. Nothing is sent; the result is a new Local PDF ([D-24]
 | FR-E3 | Paper size, orientation, margins, style, font size, title from file name, hide properties | P1 | Done |
 | FR-E4 | Page breaks with `///` and optionally before every H1 | P1 | Done |
 | FR-E5 | Header, footer and page numbers (`{{current}}`, `{{total}}`, `{{title}}`), PDF bookmarks | P1 | Done |
-| FR-E6 | After export, an **Upload to Lumin?** modal (always shown, with **Save to**; offers to connect first) | P1 | Done |
+| FR-E6 | After export, an **Upload to Lumin?** modal (with **Save to**; offers to connect first). **Don't show this again** turns it off ([D-33](DECISIONS.md#d-33)) | P1 | Done |
+| FR-E8 | Text watermark across every page | P2 | Done |
 | FR-E7 | More styles, Mermaid, code themes, backgrounds, per-page orientation, printing | P3 | Not started |
 
 ## 7. Non-functional requirements
