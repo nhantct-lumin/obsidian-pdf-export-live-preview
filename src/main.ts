@@ -12,6 +12,7 @@ import { isPdfPath, listPdfs } from './local/pdfIndex';
 import { TrackingStore } from './local/trackingStore';
 import { type ActivityEntry, addActivity, lastUploadOf, renameInActivity } from './shared/activity';
 import { FEATURES } from './shared/features';
+import { type NoteExportOptions, optionsForNote } from './shared/noteExportOptions';
 import { STATE_LABEL, canCancel, canDownload, canRefresh, canSend, canShare } from './shared/state';
 import type { TrackingRecord } from './shared/types';
 import { type LuminSettings, sanitizeSettings } from './settings';
@@ -127,6 +128,17 @@ export default class LuminPlugin extends Plugin {
 				const f = this.app.workspace.getActiveFile();
 				if (!f || f.extension !== 'md' || !canExportPdf()) return false;
 				if (!checking) this.exportPdf(f);
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'export-to-pdf-last-options',
+			name: 'Export note to PDF with last options',
+			checkCallback: (checking) => {
+				const f = this.app.workspace.getActiveFile();
+				if (!f || f.extension !== 'md' || !canExportPdf()) return false;
+				if (!checking) void this.run(() => this.exportPdfNow(f));
 				return true;
 			},
 		});
@@ -302,20 +314,65 @@ export default class LuminPlugin extends Plugin {
 
 	/** Export to PDF (Local only). Afterwards, offers to share the new PDF to Lumin. */
 	exportPdf(file: TFile): void {
+		const start = this.exportOptionsFor(file);
 		new ExportPdfModal(
 			this.app,
 			file,
-			new PdfExporter(this.app),
-			this.settings.exportOptions,
+			this.pdfExporter(),
+			start.options,
 			(o) => {
 				this.settings.exportOptions = o;
 				void this.saveSettings();
 			},
-			(path) => {
-				this.logActivity({ at: new Date().toISOString(), kind: 'exported', path });
-				void this.afterExport(path);
+			(path) => this.exported(path),
+			{
+				exportFolder: this.settings.exportFolder,
+				noteProperties: start.used,
+				presets: {
+					list: () => this.settings.exportPresets,
+					set: (list) => {
+						this.settings.exportPresets = list;
+						void this.saveSettings();
+					},
+				},
 			},
 		).open();
+	}
+
+	/** Export without the window: the last options (and the note's own properties), the note's name, the export folder. */
+	private async exportPdfNow(file: TFile): Promise<void> {
+		const exporter = this.pdfExporter();
+		const notice = new Notice(`Exporting "${file.basename}" to PDF…`, 0);
+		try {
+			const bytes = await exporter.build(file, this.exportOptionsFor(file).options);
+			const path = await exporter.save(file, bytes, { folder: this.settings.exportFolder });
+			this.exported(path);
+		} finally {
+			notice.hide();
+		}
+	}
+
+	private pdfExporter(): PdfExporter {
+		return new PdfExporter(this.app, () => this.settings.exportCss);
+	}
+
+	/** The remembered options, changed by the note's own `pdf_` properties (D-37). */
+	private exportOptionsFor(file: TFile): NoteExportOptions {
+		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+		return optionsForNote(fm, this.settings.exportOptions, this.settings.exportPresets);
+	}
+
+	/** After a PDF is saved: log it, open it when asked to, and offer the upload. */
+	private exported(path: string): void {
+		this.logActivity({ at: new Date().toISOString(), kind: 'exported', path });
+		if (this.settings.openAfterExport) void this.run(() => this.openInNewTab(path));
+		void this.afterExport(path);
+	}
+
+	/** Opens a vault file in a new tab. Used for **Open after export**. */
+	private async openInNewTab(path: string): Promise<void> {
+		const file = this.app.vault.getFileByPath(path);
+		if (file) await this.app.workspace.getLeaf('tab').openFile(file);
 	}
 
 	/** Adds an Activity entry, saves it and redraws the panel. */

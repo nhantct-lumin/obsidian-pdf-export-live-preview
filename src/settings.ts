@@ -4,6 +4,8 @@
  */
 import { type ActivityEntry, sanitizeActivity } from './shared/activity';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, sanitizeExportOptions } from './shared/exportOptions';
+import { type ExportPreset, sanitizePresets } from './shared/exportPresets';
+import { cleanFolder } from './shared/paths';
 
 export type ApiEnvironment = 'production' | 'sandbox';
 export type UploadLocation = 'workspace' | 'personal' | 'space';
@@ -60,8 +62,16 @@ export interface LuminSettings {
 	defaultSpace: CachedSpace | null;
 	/** Workspace seen at the last connection test, shown in the upload confirmation. */
 	workspace: CachedWorkspace | null;
+	/** Folder for exported PDFs. Empty saves each PDF next to its note. */
+	exportFolder: string;
+	/** Open the PDF in a new tab right after it is exported. */
+	openAfterExport: boolean;
 	/** Last options used in Export to PDF, preselected next time. */
 	exportOptions: ExportOptions;
+	/** The user's own CSS, added to every exported PDF after the plugin's styles. */
+	exportCss: string;
+	/** Named sets of export options, picked in the export window. */
+	exportPresets: ExportPreset[];
 	/** Activity log for the panel, newest first. On this device only; no signer details. */
 	activity: ActivityEntry[];
 }
@@ -76,15 +86,21 @@ export const DEFAULT_SETTINGS: LuminSettings = {
 	uploadLocation: 'workspace',
 	defaultSpace: null,
 	workspace: null,
+	exportFolder: '',
+	openAfterExport: false,
 	exportOptions: DEFAULT_EXPORT_OPTIONS,
+	exportCss: '',
+	exportPresets: [],
 	activity: [],
 };
+
+export const MAX_EXPORT_CSS_LENGTH = 20000;
 
 export const MIN_POLL_MINUTES = 1;
 
 /** Merges stored data over defaults and drops unknown or invalid fields. */
 export function sanitizeSettings(raw: unknown): LuminSettings {
-	const s: LuminSettings = { ...DEFAULT_SETTINGS, exportOptions: sanitizeExportOptions(null), activity: [] };
+	const s: LuminSettings = { ...DEFAULT_SETTINGS, exportOptions: sanitizeExportOptions(null), exportPresets: [], activity: [] };
 	if (!raw || typeof raw !== 'object') return s;
 	const r = raw as Record<string, unknown>;
 	if (r.environment === 'production' || r.environment === 'sandbox') s.environment = r.environment;
@@ -103,7 +119,11 @@ export function sanitizeSettings(raw: unknown): LuminSettings {
 	if (s.uploadLocation === 'space' && !s.defaultSpace) s.uploadLocation = 'workspace';
 	const w = r.workspace as Record<string, unknown> | null | undefined;
 	if (w && typeof w.id === 'string' && typeof w.name === 'string') s.workspace = { id: w.id, name: w.name };
+	s.exportFolder = cleanFolder(r.exportFolder);
+	if (typeof r.openAfterExport === 'boolean') s.openAfterExport = r.openAfterExport;
 	s.exportOptions = sanitizeExportOptions(r.exportOptions);
+	if (typeof r.exportCss === 'string') s.exportCss = r.exportCss.slice(0, MAX_EXPORT_CSS_LENGTH);
+	s.exportPresets = sanitizePresets(r.exportPresets);
 	s.activity = sanitizeActivity(r.activity);
 	return s;
 }

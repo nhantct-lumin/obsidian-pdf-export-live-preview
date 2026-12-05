@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-36**
+**Next ID: D-38**
 
 ## Index
 
@@ -338,3 +338,19 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - **Context:** The export renders the note with Obsidian's own renderer in the app window, then replaces images that aren't in the vault with text. T-10.11 showed that this is too late: Chromium requests an image as soon as its element is created, so a note with `![](https://…)` contacted that site on every export and every preview refresh. The print window was never the problem (its CSP and navigation guard block everything). Nothing at DOM level runs early enough, and blocking requests for the whole app would need Electron's session API and would affect Obsidian itself.
 - **Decision:** Before rendering, `stripWebResources` replaces what would load from the web with a short note: Markdown images (inline and reference-style) with an `http`, `https`, `ftp` or `//` URL, HTML `img`, `iframe`, `video`, `audio`, `source`, `embed`, `object`, `track`, `link` and `input` tags with such a URL, `url()` in inline styles and style blocks, and `@import`. Code blocks and inline code are left alone; links are kept. An embedded note is read by Obsidian, not by the export, so it can't be cleaned: if it (or a note it embeds, up to five levels) would load from the web, the embed is replaced by "Embedded note not included, it loads content from the web".
 - **Consequences:** Web images and embedded videos don't appear in the PDF; the export has never included them. An embedded note with a single web image is left out whole, which is blunt; expanding embeds in the export itself would fix that and is not done. The check is on the Markdown source, so it doesn't cover a URL hidden behind HTML entities, an indented (unfenced) code block that contains an image is changed too, and content another plugin adds while rendering is outside it.
+
+<a id="d-36"></a>
+## D-36 · An export preset is a full copy of the options
+
+- **Date:** 2026-12-04 · **Status:** Accepted
+- **Context:** People export different kinds of notes (a contract, a handout) and want to switch between sets of options without setting each one again.
+- **Decision:** A preset is a name plus a complete `ExportOptions` object, stored in `data.json` under `exportPresets` and read through `sanitizeExportOptions`. Picking a preset replaces every option; changing any option afterwards doesn't change the preset, and the window then shows "No preset". Saving under an existing name (compared without case) replaces that preset. There are at most 20 presets, with names up to 40 characters. The file name, the export folder and **Open after export** are not options and are not part of a preset.
+- **Consequences:** A preset saved before a new option exists gets that option's default when it is read. There is no "partial" preset that changes only some options, and no built-in presets. The window shows which preset the options match by comparing all of them, so two presets with the same options show as the first one.
+
+<a id="d-37"></a>
+## D-37 · A note sets its own export options with `pdf_` properties
+
+- **Date:** 2026-12-04 · **Status:** Accepted
+- **Context:** Some notes always need the same export (a contract on Letter with a watermark). Picking the options again each time, or remembering to pick a preset, is easy to get wrong.
+- **Decision:** A note can set these properties: `pdf_preset`, `pdf_page_size`, `pdf_landscape`, `pdf_margins`, `pdf_style`, `pdf_font_size`, `pdf_header`, `pdf_footer`, `pdf_page_numbers`, `pdf_watermark`, `pdf_title`, `pdf_hide_properties`, `pdf_break_before_h1`, `pdf_bookmarks`. Names are snake case with a `pdf_` prefix, so they sort together in the properties list and don't clash with the tracking properties (`lumin_…`). The order is: the remembered options, replaced by `pdf_preset` when that preset exists, then each other property. A value that isn't valid is ignored without a message. The plugin only reads these properties; it never writes them. While a note has any that apply, the export window says which, and changes made there are not saved as the remembered options.
+- **Consequences:** The options of such a note can't leak into the next export of another note. The cost: a change made in the window for such a note is lost when the window closes, unless it is written into the properties by hand. Header and footer positions and the page number text have no property yet. The properties are read from Obsidian's metadata cache, so a note edited a moment ago may still show its old values.

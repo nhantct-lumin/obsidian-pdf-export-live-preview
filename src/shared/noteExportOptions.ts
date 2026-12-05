@@ -1,0 +1,120 @@
+/**
+ * Export options a note sets for itself in its properties (D-37). Pure parsing,
+ * no Obsidian imports. The properties override the remembered options when the
+ * note is exported; a value that isn't valid is ignored.
+ */
+import {
+	EXPORT_STYLES,
+	type ExportOptions,
+	type ExportStyle,
+	MARGIN_PRESETS,
+	MARGIN_SIDES,
+	type Margins,
+	PAGE_SIZES,
+	type PageSize,
+	sanitizeExportOptions,
+} from './exportOptions';
+import { type ExportPreset, findPreset } from './exportPresets';
+
+export const NOTE_PROPS = {
+	preset: 'pdf_preset',
+	pageSize: 'pdf_page_size',
+	landscape: 'pdf_landscape',
+	margins: 'pdf_margins',
+	style: 'pdf_style',
+	fontSize: 'pdf_font_size',
+	header: 'pdf_header',
+	footer: 'pdf_footer',
+	pageNumbers: 'pdf_page_numbers',
+	watermark: 'pdf_watermark',
+	title: 'pdf_title',
+	hideProperties: 'pdf_hide_properties',
+	breakBeforeH1: 'pdf_break_before_h1',
+	bookmarks: 'pdf_bookmarks',
+} as const;
+
+function readBool(v: unknown): boolean | null {
+	if (typeof v === 'boolean') return v;
+	if (typeof v !== 'string') return null;
+	const t = v.trim().toLowerCase();
+	if (t === 'true' || t === 'yes' || t === 'on') return true;
+	if (t === 'false' || t === 'no' || t === 'off') return false;
+	return null;
+}
+
+function readNumber(v: unknown): number | null {
+	const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(',', '.')) : NaN;
+	return Number.isFinite(n) ? n : null;
+}
+
+function readText(v: unknown): string | null {
+	if (typeof v === 'string') return v;
+	return typeof v === 'number' ? String(v) : null;
+}
+
+function readChoice<T extends string>(v: unknown, choices: readonly T[]): T | null {
+	if (typeof v !== 'string') return null;
+	const t = v.trim().toLowerCase();
+	return choices.find((c) => c.toLowerCase() === t) ?? null;
+}
+
+/** `narrow`, one number for every side, or four numbers: top, right, bottom, left (mm). */
+function readMargins(v: unknown): Margins | null {
+	if (typeof v === 'string' && MARGIN_PRESETS[v.trim().toLowerCase()]) return { ...MARGIN_PRESETS[v.trim().toLowerCase()]! };
+	if (Array.isArray(v)) {
+		const nums = (v as unknown[]).map(readNumber);
+		if (nums.length !== 4 || nums.some((n) => n === null || n < 0)) return null;
+		const m = {} as Margins;
+		MARGIN_SIDES.forEach((side, i) => (m[side] = nums[i]!));
+		return m;
+	}
+	const all = readNumber(v);
+	return all === null || all < 0 ? null : { top: all, right: all, bottom: all, left: all };
+}
+
+export interface NoteExportOptions {
+	options: ExportOptions;
+	/** The property names that were used, in the order above. Empty when the note sets nothing. */
+	used: string[];
+}
+
+/**
+ * The options for one note: `base` (the remembered options), replaced by the
+ * note's `pdf_preset` when that preset exists, then changed by each of the
+ * note's other `pdf_` properties.
+ */
+export function optionsForNote(
+	frontmatter: Record<string, unknown> | null | undefined,
+	base: ExportOptions,
+	presets: readonly ExportPreset[] = [],
+): NoteExportOptions {
+	const fm = frontmatter ?? {};
+	const used: string[] = [];
+	let o: ExportOptions = sanitizeExportOptions(base);
+	const set = <T>(prop: string, value: T | null, apply: (v: T) => Partial<ExportOptions>): void => {
+		if (value === null) return;
+		o = { ...o, ...apply(value) };
+		used.push(prop);
+	};
+
+	const presetName = readText(fm[NOTE_PROPS.preset]);
+	const preset = presetName === null ? undefined : findPreset(presets, presetName);
+	if (preset) {
+		o = sanitizeExportOptions(preset.options);
+		used.push(NOTE_PROPS.preset);
+	}
+	set(NOTE_PROPS.pageSize, readChoice<PageSize>(fm[NOTE_PROPS.pageSize], PAGE_SIZES), (pageSize) => ({ pageSize }));
+	set(NOTE_PROPS.landscape, readBool(fm[NOTE_PROPS.landscape]), (landscape) => ({ landscape }));
+	set(NOTE_PROPS.margins, readMargins(fm[NOTE_PROPS.margins]), (margins) => ({ margins }));
+	set(NOTE_PROPS.style, readChoice<ExportStyle>(fm[NOTE_PROPS.style], EXPORT_STYLES), (style) => ({ style }));
+	set(NOTE_PROPS.fontSize, readNumber(fm[NOTE_PROPS.fontSize]), (fontSize) => ({ fontSize }));
+	set(NOTE_PROPS.header, readText(fm[NOTE_PROPS.header]), (headerText) => ({ headerText }));
+	set(NOTE_PROPS.footer, readText(fm[NOTE_PROPS.footer]), (footerText) => ({ footerText }));
+	set(NOTE_PROPS.pageNumbers, readBool(fm[NOTE_PROPS.pageNumbers]), (pageNumbers) => ({ pageNumbers }));
+	set(NOTE_PROPS.watermark, readText(fm[NOTE_PROPS.watermark]), (watermarkText) => ({ watermarkText }));
+	set(NOTE_PROPS.title, readBool(fm[NOTE_PROPS.title]), (titleFromFileName) => ({ titleFromFileName }));
+	set(NOTE_PROPS.hideProperties, readBool(fm[NOTE_PROPS.hideProperties]), (hideFrontmatter) => ({ hideFrontmatter }));
+	set(NOTE_PROPS.breakBeforeH1, readBool(fm[NOTE_PROPS.breakBeforeH1]), (breakBeforeH1) => ({ breakBeforeH1 }));
+	set(NOTE_PROPS.bookmarks, readBool(fm[NOTE_PROPS.bookmarks]), (outline) => ({ outline }));
+	return { options: sanitizeExportOptions(o), used };
+}

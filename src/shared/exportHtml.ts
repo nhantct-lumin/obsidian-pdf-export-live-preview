@@ -1,5 +1,5 @@
 import { PAGE_BREAK_CLASS } from './exportMarkdown';
-import { type ExportOptions, type ExportStyle, effectiveMargins, hasFooter, hasHeader, watermarkOf } from './exportOptions';
+import { ALIGNMENTS, type Alignment, type ExportOptions, type ExportStyle, effectiveMargins, hasFooter, hasHeader, watermarkOf } from './exportOptions';
 
 /**
  * Builds the standalone HTML page that is printed to PDF, and the print
@@ -230,13 +230,13 @@ function watermarkHtml(o: ExportOptions): string {
 }
 
 /** Wraps rendered note HTML in a complete page that loads nothing from the network. */
-export function buildDocument(bodyHtml: string, title: string, o: ExportOptions, extraCss = ''): string {
+export function buildDocument(bodyHtml: string, title: string, o: ExportOptions, extraCss = '', customCss = ''): string {
 	return `<!doctype html>
 <html><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${EXPORT_CSP}">
 <title>${escapeHtml(title)}</title>
-<style>${buildCss(o)}</style>${extraCss.trim() ? `\n<style>${safeStyleText(extraCss)}</style>` : ''}
+<style>${buildCss(o)}</style>${extraCss.trim() ? `\n<style>${safeStyleText(extraCss)}</style>` : ''}${customCss.trim() ? `\n<style>${safeStyleText(customCss)}</style>` : ''}
 </head><body><div class="lumin-export">${bodyHtml}</div>${watermarkHtml(o)}</body></html>`;
 }
 
@@ -271,21 +271,52 @@ mjx-container .TEX-I, mjx-container .TEX-MI, mjx-container .TEX-BI, mjx-containe
 mjx-container .TEX-B, mjx-container .TEX-BI, mjx-container .TEX-SSB, mjx-container .TEX-CB, mjx-container .TEX-FRB, mjx-container .TEX-VB { font-weight: bold; }
 mjx-container mjx-c { clip-path: none !important; }`;
 
-/** Turns `{{current}}`, `{{total}}` and `{{title}}` into Chromium's header/footer placeholders. */
-export function pageNumberHtml(format: string): string {
+/** What the header and footer placeholders stand for in one export. */
+export interface PrintContext {
+	/** The note's name, for `{{file}}`. */
+	file?: string;
+	/** The export date as text, for `{{date}}`. */
+	date?: string;
+}
+
+/** A date as `2026-12-04`, in local time. */
+export function localDate(d: Date): string {
+	const two = (n: number): string => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/**
+ * Header or footer text as HTML. `{{current}}`, `{{total}}` and `{{title}}`
+ * become Chromium's own placeholders; `{{file}}` and `{{date}}` are filled in
+ * from `ctx`. Everything else is escaped.
+ */
+export function pageNumberHtml(format: string, ctx: PrintContext = {}): string {
 	return format
-		.split(/(\{\{(?:current|total|title)\}\})/)
+		.split(/(\{\{(?:current|total|title|file|date)\}\})/)
 		.map((part) => {
 			if (part === '{{current}}') return '<span class="pageNumber"></span>';
 			if (part === '{{total}}') return '<span class="totalPages"></span>';
 			if (part === '{{title}}') return '<span class="title"></span>';
+			if (part === '{{file}}') return ctx.file === undefined ? '<span class="title"></span>' : escapeHtml(ctx.file);
+			if (part === '{{date}}') return escapeHtml(ctx.date ?? '');
 			return escapeHtml(part);
 		})
 		.join('');
 }
 
-function band(content: string, marginLeftMm: number, marginRightMm: number): string {
-	return `<div style="width:100%;box-sizing:border-box;padding:0 ${marginRightMm}mm 0 ${marginLeftMm}mm;font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:8px;color:#57606a;display:flex;justify-content:space-between;align-items:center;">${content}</div>`;
+type Slots = Record<Alignment, string[]>;
+
+/**
+ * One line in the top or bottom margin with a left, centre and right slot.
+ * Without centre text the two sides share the whole width, so a long text
+ * isn't wrapped early; with it, the centre stays in the middle of the page.
+ */
+function band(slots: Slots, marginLeftMm: number, marginRightMm: number): string {
+	const cell = (a: Alignment): string => `<span style="text-align:${a};">${slots[a].join(' · ')}</span>`;
+	const layout = slots.center.length
+		? 'display:grid;grid-template-columns:1fr auto 1fr;column-gap:8px;'
+		: 'display:flex;justify-content:space-between;column-gap:8px;';
+	return `<div style="width:100%;box-sizing:border-box;padding:0 ${marginRightMm}mm 0 ${marginLeftMm}mm;font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:8px;color:#57606a;${layout}align-items:center;">${ALIGNMENTS.map(cell).join('')}</div>`;
 }
 
 export interface PrintOptions {
@@ -303,12 +334,15 @@ export interface PrintOptions {
 	generateTaggedPDF: boolean;
 }
 
-export function printOptions(o: ExportOptions): PrintOptions {
+export function printOptions(o: ExportOptions, ctx: PrintContext = {}): PrintOptions {
 	const m = effectiveMargins(o);
-	const header = hasHeader(o) ? band(`<span>${escapeHtml(o.headerText.trim())}</span>`, m.left, m.right) : '<span></span>';
-	const footerLeft = o.footerText.trim() ? `<span>${escapeHtml(o.footerText.trim())}</span>` : '<span></span>';
-	const footerRight = o.pageNumbers ? `<span>${pageNumberHtml(o.pageNumberFormat)}</span>` : '<span></span>';
-	const footer = hasFooter(o) ? band(`${footerLeft}${footerRight}`, m.left, m.right) : '<span></span>';
+	const top: Slots = { left: [], center: [], right: [] };
+	const bottom: Slots = { left: [], center: [], right: [] };
+	if (hasHeader(o)) top[o.headerAlign].push(pageNumberHtml(o.headerText.trim(), ctx));
+	if (o.footerText.trim()) bottom[o.footerAlign].push(pageNumberHtml(o.footerText.trim(), ctx));
+	if (o.pageNumbers) bottom[o.pageNumberAlign].push(pageNumberHtml(o.pageNumberFormat, ctx));
+	const header = hasHeader(o) ? band(top, m.left, m.right) : '<span></span>';
+	const footer = hasFooter(o) ? band(bottom, m.left, m.right) : '<span></span>';
 	return {
 		pageSize: o.pageSize,
 		landscape: o.landscape,

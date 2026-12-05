@@ -15,6 +15,11 @@ export const STYLE_LABELS: Record<ExportStyle, string> = {
 	compact: 'Compact (smaller, tighter)',
 };
 
+export const ALIGNMENTS = ['left', 'center', 'right'] as const;
+export type Alignment = (typeof ALIGNMENTS)[number];
+
+export const ALIGNMENT_LABELS: Record<Alignment, string> = { left: 'Left', center: 'Center', right: 'Right' };
+
 export interface Margins {
 	top: number;
 	right: number;
@@ -47,6 +52,42 @@ export interface ExportOptions {
 	outline: boolean;
 	/** Text printed large and faint across every page, such as "Draft". Empty for none. */
 	watermarkText: string;
+	/** Where the header text sits in the top margin. */
+	headerAlign: Alignment;
+	/** Where the footer text sits in the bottom margin. */
+	footerAlign: Alignment;
+	/** Where the page number sits in the bottom margin. */
+	pageNumberAlign: Alignment;
+}
+
+export const MARGIN_SIDES = ['top', 'right', 'bottom', 'left'] as const;
+export type MarginSide = (typeof MARGIN_SIDES)[number];
+
+/** The margin choices offered by name. Anything else is "custom". */
+export const MARGIN_PRESETS: Record<string, Margins> = {
+	normal: { top: 20, right: 18, bottom: 20, left: 18 },
+	narrow: { top: 12, right: 12, bottom: 12, left: 12 },
+	wide: { top: 30, right: 25, bottom: 30, left: 25 },
+};
+
+/** The name of the preset these margins match, or `custom`. */
+export function marginPreset(m: Margins): string {
+	for (const [name, preset] of Object.entries(MARGIN_PRESETS)) {
+		if (MARGIN_SIDES.every((side) => preset[side] === m[side])) return name;
+	}
+	return 'custom';
+}
+
+/**
+ * A margin typed into a field, in mm: a number from 0 to MAX_MARGIN_MM with
+ * one decimal (a comma works as the decimal mark). Null while the field is
+ * empty or not a number, so a half-typed value doesn't change the page.
+ */
+export function parseMarginInput(text: string): number | null {
+	const t = text.trim().replace(',', '.');
+	if (t === '' || !/^\d*\.?\d*$/.test(t) || t === '.') return null;
+	const v = Number(t);
+	return Number.isFinite(v) ? Math.min(MAX_MARGIN_MM, Math.max(0, Math.round(v * 10) / 10)) : null;
 }
 
 export const MAX_WATERMARK_LENGTH = 40;
@@ -71,6 +112,9 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	breakBeforeH1: false,
 	outline: true,
 	watermarkText: '',
+	headerAlign: 'left',
+	footerAlign: 'left',
+	pageNumberAlign: 'right',
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -80,6 +124,10 @@ function clamp(n: unknown, min: number, max: number, fallback: number): number {
 
 function text(v: unknown, fallback: string, max = 200): string {
 	return typeof v === 'string' ? v.slice(0, max) : fallback;
+}
+
+function align(v: unknown, fallback: Alignment): Alignment {
+	return (ALIGNMENTS as readonly unknown[]).includes(v) ? (v as Alignment) : fallback;
 }
 
 function bool(v: unknown, fallback: boolean): boolean {
@@ -111,6 +159,9 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		breakBeforeH1: bool(r.breakBeforeH1, d.breakBeforeH1),
 		outline: bool(r.outline, d.outline),
 		watermarkText: text(r.watermarkText, d.watermarkText, MAX_WATERMARK_LENGTH).replace(/\s+/g, ' '),
+		headerAlign: align(r.headerAlign, d.headerAlign),
+		footerAlign: align(r.footerAlign, d.footerAlign),
+		pageNumberAlign: align(r.pageNumberAlign, d.pageNumberAlign),
 	};
 }
 

@@ -74,7 +74,7 @@ Local zone like `src/local/`: it never imports `src/cloud/` or `src/ui/` and has
 |------|----------------|
 | `renderNote.ts` | `NoteRenderer`: `MarkdownRenderer.render` into a detached element, strips UI bits, inlines vault images as data: URLs, replaces other images with their alt text |
 | `electronPdf.ts` | `printHtmlToPdf`: writes a temp HTML file, loads it in a hidden `BrowserWindow` (via `@electron/remote`, JavaScript off, navigation blocked) and calls `printToPDF`. `canExportPdf()` is false on mobile |
-| `pdfExporter.ts` | `PdfExporter.build(file, options)` → PDF bytes; `save` writes `<note>.pdf` next to the note with `availablePath` |
+| `pdfExporter.ts` | `PdfExporter.build(file, options)` → PDF bytes; `save` writes `<name>.pdf` next to the note, or in the export folder from settings, with `availablePath` |
 
 The page carries a CSP (`default-src 'none'; img-src data:`), so printing can't load anything from the network. `ExportPdfModal` (`src/ui/`) shows the live preview by rendering the real PDF bytes with Obsidian's `loadPdfJs()`.
 
