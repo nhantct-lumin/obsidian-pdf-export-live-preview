@@ -3,9 +3,14 @@ import { describeError } from '../cloud/errors';
 import { BASE_URLS } from '../cloud/luminClient';
 import type LuminPlugin from '../main';
 import { FEATURES } from '../shared/features';
+import { MAX_PRESET_NAME_LENGTH, deletePreset, renamePreset } from '../shared/exportPresets';
+import { cleanFolder } from '../shared/paths';
+import { ConfirmModal } from './confirmModal';
+import { TextPromptModal } from './textPromptModal';
 import {
 	DEFAULT_SETTINGS,
 	type LuminSettings,
+	MAX_EXPORT_CSS_LENGTH,
 	MIN_POLL_MINUTES,
 	type UploadDestination,
 	defaultDestination,
@@ -13,7 +18,18 @@ import {
 	destinationLabel,
 } from '../settings';
 
-type Key = 'environment' | 'uploadLocation' | 'confirmShareUploads' | 'askUploadAfterExport' | 'pollMinutes' | 'trackingFolder' | 'signedFolder';
+type Key =
+	| 'environment'
+	| 'uploadLocation'
+	| 'confirmShareUploads'
+	| 'askUploadAfterExport'
+	| 'pollMinutes'
+	| 'trackingFolder'
+	| 'signedFolder'
+	| 'exportFolder'
+	| 'openAfterExport';
+
+const EXPORT_FOLDER_PLACEHOLDER = 'Next to the note';
 
 const TEXT = {
 	server: { name: 'Server', desc: 'Use the sandbox only with a sandbox API key, for testing.' },
@@ -30,6 +46,19 @@ const TEXT = {
 	afterExport: {
 		name: 'Ask to upload after export',
 		desc: 'After you export a note to PDF, offer to upload it to Lumin. When off, the PDF is saved and nothing is asked.',
+	},
+	exportFolder: {
+		name: 'Export folder',
+		desc: 'Exported PDFs are saved here. Leave empty to save each PDF next to its note. The folder is created when needed.',
+	},
+	openAfterExport: { name: 'Open after export', desc: 'Open the PDF in a new tab as soon as it is saved.' },
+	css: {
+		name: 'Custom CSS',
+		desc: 'Added to every exported PDF after the built-in styles. The note is inside .lumin-export. Nothing can be loaded from the web or from files.',
+	},
+	presets: {
+		name: 'Presets',
+		desc: 'Named sets of export options. To add one, use the save button next to Preset in the export window.',
 	},
 	poll: {
 		name: 'Status check interval',
@@ -71,6 +100,16 @@ export class LuminSettingTab extends PluginSettingTab {
 				items: [
 					{ name: 'Connection', aliases: ['API key', 'connect', 'disconnect'], render: (setting) => this.renderConnection(setting) },
 					{ ...TEXT.server, control: { type: 'dropdown', key: 'environment', options: SERVER_OPTIONS } },
+				],
+			},
+			{
+				type: 'group',
+				heading: 'Export to PDF',
+				items: [
+					{ ...TEXT.exportFolder, aliases: ['output folder', 'save PDF'], control: { type: 'folder', key: 'exportFolder', placeholder: EXPORT_FOLDER_PLACEHOLDER } },
+					{ ...TEXT.openAfterExport, control: { type: 'toggle', key: 'openAfterExport' } },
+					{ ...TEXT.presets, aliases: ['rename preset', 'delete preset'], render: (setting) => this.renderPresets(setting) },
+					{ ...TEXT.css, aliases: ['style', 'stylesheet'], render: (setting) => this.renderCss(setting) },
 				],
 			},
 			{
@@ -145,6 +184,12 @@ export class LuminSettingTab extends PluginSettingTab {
 				await this.plugin.reloadTracking();
 				return;
 			}
+			case 'exportFolder':
+				s.exportFolder = cleanFolder(asText(value));
+				break;
+			case 'openAfterExport':
+				s.openAfterExport = value === true;
+				break;
 			case 'signedFolder':
 				s.signedFolder = normalizePath(asText(value) || DEFAULT_SETTINGS.signedFolder);
 				break;
@@ -167,6 +212,87 @@ export class LuminSettingTab extends PluginSettingTab {
 	 * The default location row. Spaces are loaded only when the user clicks
 	 * "Load spaces" (or when an upload confirmation fetched them earlier).
 	 */
+	private renderCss(setting: Setting): void {
+		setting.settingEl.addClass('lumin-setting-css');
+		setting.addTextArea((t) => {
+			t.inputEl.rows = 6;
+			t.inputEl.maxLength = MAX_EXPORT_CSS_LENGTH;
+			t.inputEl.spellcheck = false;
+			t.inputEl.setAttr('aria-label', TEXT.css.name);
+			t.setPlaceholder('.lumin-export h1 { color: #1a5fb4; }')
+				.setValue(this.plugin.settings.exportCss)
+				.onChange(async (v) => {
+					this.plugin.settings.exportCss = v.slice(0, MAX_EXPORT_CSS_LENGTH);
+					await this.plugin.saveSettings();
+				});
+		});
+	}
+
+	/** Pick a saved export preset, then rename or delete it. */
+	private renderPresets(setting: Setting): void {
+		let selected = '';
+		const draw = (): void => {
+			setting.controlEl.empty();
+			const list = this.plugin.settings.exportPresets;
+			if (list.length === 0) {
+				setting.controlEl.createSpan({ cls: 'lumin-muted', text: 'No presets yet' });
+				return;
+			}
+			if (!list.some((p) => p.name === selected)) selected = list[0]!.name;
+			setting.addDropdown((d) => {
+				d.selectEl.setAttr('aria-label', 'Preset');
+				for (const p of list) d.addOption(p.name, p.name);
+				d.setValue(selected).onChange((v) => {
+					selected = v;
+				});
+			});
+			setting.addExtraButton((b) =>
+				b
+					.setIcon('pencil')
+					.setTooltip('Rename preset')
+					.onClick(async () => {
+						const typed = await TextPromptModal.ask(this.app, {
+							title: 'Rename preset',
+							label: 'Name',
+							value: selected,
+							maxLength: MAX_PRESET_NAME_LENGTH,
+							confirmText: 'Rename',
+						});
+						if (typed === null) return;
+						const next = renamePreset(this.plugin.settings.exportPresets, selected, typed);
+						if (!next) {
+							new Notice(typed.trim() === '' ? 'The preset needs a name.' : 'Another preset already has that name.');
+							return;
+						}
+						const index = this.plugin.settings.exportPresets.findIndex((p) => p.name === selected);
+						this.plugin.settings.exportPresets = next;
+						selected = next[index]?.name ?? '';
+						await this.plugin.saveSettings();
+						draw();
+					}),
+			);
+			setting.addExtraButton((b) =>
+				b
+					.setIcon('trash-2')
+					.setTooltip('Delete preset')
+					.onClick(async () => {
+						const ok = await ConfirmModal.ask(
+							this.app,
+							'Delete preset?',
+							`The preset "${selected}" will be deleted. PDFs you already exported are not changed.`,
+							'Delete',
+							{ cancelText: 'Cancel' },
+						);
+						if (!ok) return;
+						this.plugin.settings.exportPresets = deletePreset(this.plugin.settings.exportPresets, selected);
+						await this.plugin.saveSettings();
+						draw();
+					}),
+			);
+		};
+		draw();
+	}
+
 	private renderLocation(setting: Setting): void {
 		const draw = (): void => {
 			setting.controlEl.empty();
@@ -255,6 +381,18 @@ export class LuminSettingTab extends PluginSettingTab {
 			.setName(TEXT.server.name)
 			.setDesc(TEXT.server.desc)
 			.addDropdown((d) => d.addOptions(SERVER_OPTIONS).setValue(s.environment).onChange((v) => this.apply('environment', v)));
+
+		new Setting(containerEl).setName('Export to PDF').setHeading();
+		new Setting(containerEl)
+			.setName(TEXT.exportFolder.name)
+			.setDesc(TEXT.exportFolder.desc)
+			.addText((t) => t.setPlaceholder(EXPORT_FOLDER_PLACEHOLDER).setValue(s.exportFolder).onChange((v) => this.apply('exportFolder', v)));
+		new Setting(containerEl)
+			.setName(TEXT.openAfterExport.name)
+			.setDesc(TEXT.openAfterExport.desc)
+			.addToggle((t) => t.setValue(s.openAfterExport).onChange((v) => this.apply('openAfterExport', v)));
+		this.renderPresets(new Setting(containerEl).setName(TEXT.presets.name).setDesc(TEXT.presets.desc));
+		this.renderCss(new Setting(containerEl).setName(TEXT.css.name).setDesc(TEXT.css.desc));
 
 		new Setting(containerEl).setName('Uploads').setHeading();
 		this.renderLocation(new Setting(containerEl).setName(TEXT.location.name).setDesc(TEXT.location.desc));

@@ -1,19 +1,46 @@
-import { type App, Modal, Setting, type TFile, loadPdfJs } from 'obsidian';
+import { type App, type DropdownComponent, Modal, Notice, Setting, type TFile, loadPdfJs } from 'obsidian';
 import { describeError } from '../cloud/errors';
 import type { PdfExporter } from '../export/pdfExporter';
 import {
+	ALIGNMENTS,
+	ALIGNMENT_LABELS,
+	type Alignment,
 	DEFAULT_EXPORT_OPTIONS,
 	type ExportOptions,
 	type ExportStyle,
+	MARGIN_PRESETS,
+	MARGIN_SIDES,
 	MAX_FONT_SIZE,
+	MAX_MARGIN_MM,
 	MAX_WATERMARK_LENGTH,
 	MIN_FONT_SIZE,
+	type MarginSide,
 	PAGE_SIZES,
 	type PageSize,
 	STYLE_LABELS,
+	marginPreset,
+	parseMarginInput,
 	sanitizeExportOptions,
 } from '../shared/exportOptions';
+import { type ExportPreset, MAX_PRESETS, MAX_PRESET_NAME_LENGTH, cleanPresetName, findPreset, matchingPreset, savePreset } from '../shared/exportPresets';
+import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
+import { TextPromptModal } from './textPromptModal';
+
+/** Where the export window reads and writes the saved presets. */
+export interface PresetAccess {
+	list: () => ExportPreset[];
+	set: (list: ExportPreset[]) => void;
+}
+
+/** What the export window needs to know besides the options. */
+export interface ExportContext {
+	/** The export folder from settings. Empty saves next to the note. */
+	exportFolder?: string;
+	presets?: PresetAccess;
+	/** The note's own `pdf_` properties that set the starting options. With any, changes aren't remembered. */
+	noteProperties?: string[];
+}
 
 /**
  * Export to PDF: options on the left, a live preview of the real PDF pages on
@@ -21,12 +48,8 @@ import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared
  * pdf.js that ships with Obsidian.
  */
 
-const MARGIN_PRESETS: Record<string, ExportOptions['margins']> = {
-	normal: { top: 20, right: 18, bottom: 20, left: 18 },
-	narrow: { top: 12, right: 12, bottom: 12, left: 12 },
-	wide: { top: 30, right: 25, bottom: 30, left: 25 },
-};
 const MARGIN_LABELS: Record<string, string> = { normal: 'Normal', narrow: 'Narrow', wide: 'Wide', custom: 'Custom' };
+const MARGIN_SIDE_LABELS: Record<MarginSide, string> = { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' };
 
 /** The option tabs, in order. The watermark is on the Page tab (asked for 2026-12-04). */
 type TabId = 'page' | 'text' | 'marks';
@@ -62,13 +85,6 @@ interface PdfJs {
 	getDocument(src: { data: Uint8Array }): { promise: Promise<PdfJsDoc> };
 }
 
-function marginKey(m: ExportOptions['margins']): string {
-	for (const [k, v] of Object.entries(MARGIN_PRESETS)) {
-		if (v.top === m.top && v.right === m.right && v.bottom === m.bottom && v.left === m.left) return k;
-	}
-	return 'custom';
-}
-
 export class ExportPdfModal extends Modal {
 	private opts: ExportOptions;
 	private previewEl!: HTMLElement;
@@ -85,6 +101,13 @@ export class ExportPdfModal extends Modal {
 	private drawQueue: Promise<void> = Promise.resolve();
 	private scrollFrame: number | null = null;
 	private optionsTab: TabId = 'page';
+	/** The file name as typed. Belongs to this export only; it isn't remembered. */
+	private fileName: string;
+	private controlsEl!: HTMLElement;
+	private presetDropdown: DropdownComponent | null = null;
+	private readonly exportFolder: string;
+	private readonly presets: PresetAccess;
+	private readonly noteProperties: string[];
 
 	constructor(
 		app: App,
@@ -93,8 +116,13 @@ export class ExportPdfModal extends Modal {
 		initial: ExportOptions,
 		private readonly remember: (o: ExportOptions) => void,
 		private readonly onSaved: (path: string) => void,
+		ctx: ExportContext = {},
 	) {
 		super(app);
+		this.exportFolder = ctx.exportFolder ?? '';
+		this.presets = ctx.presets ?? { list: () => [], set: () => undefined };
+		this.noteProperties = ctx.noteProperties ?? [];
+		this.fileName = file.basename;
 		this.opts = sanitizeExportOptions(initial);
 	}
 
@@ -115,7 +143,8 @@ export class ExportPdfModal extends Modal {
 			});
 		});
 
-		this.renderControls(controls);
+		this.controlsEl = controls;
+		this.renderLeft();
 
 		new Setting(contentEl)
 			.setClass('lumin-export-actions')
@@ -140,8 +169,86 @@ export class ExportPdfModal extends Modal {
 
 	private change(patch: Partial<ExportOptions>): void {
 		this.opts = sanitizeExportOptions({ ...this.opts, ...patch });
-		this.remember(this.opts);
+		this.keep();
+		this.presetDropdown?.setValue(matchingPreset(this.presets.list(), this.opts) ?? '');
 		this.schedulePreview(PREVIEW_DELAY_MS);
+	}
+
+	/** Saves the options as the next export's defaults, unless they came from this note's own properties. */
+	private keep(): void {
+		if (this.noteProperties.length === 0) this.remember(this.opts);
+	}
+
+	/** The left side: preset, option tabs, file name. Built again when a preset replaces every option. */
+	private renderLeft(): void {
+		this.controlsEl.empty();
+		this.renderPresets(this.controlsEl);
+		this.renderControls(this.controlsEl);
+		this.renderFileName(this.controlsEl);
+	}
+
+	/**
+	 * Above the tabs: pick a saved preset, or save the current options as one.
+	 * The list shows the preset the options match, and "No preset" once they differ.
+	 */
+	private renderPresets(container: HTMLElement): void {
+		const list = this.presets.list();
+		new Setting(container)
+			.setClass('lumin-export-preset')
+			.setName('Preset')
+			.addDropdown((d) => {
+				this.presetDropdown = d;
+				d.addOption('', list.length === 0 ? 'No presets yet' : 'No preset');
+				for (const p of list) d.addOption(p.name, p.name);
+				d.setValue(matchingPreset(list, this.opts) ?? '').onChange((name) => {
+					const preset = findPreset(this.presets.list(), name);
+					if (!preset) {
+						d.setValue(matchingPreset(this.presets.list(), this.opts) ?? '');
+						return;
+					}
+					this.opts = sanitizeExportOptions(preset.options);
+					this.keep();
+					this.renderLeft();
+					this.schedulePreview(0);
+				});
+			})
+			.addExtraButton((b) =>
+				b
+					.setIcon('save')
+					.setTooltip('Save these options as a preset')
+					.onClick(() => void this.savePreset()),
+			);
+		if (this.noteProperties.length > 0) {
+			container.createDiv({
+				cls: 'lumin-export-note-props',
+				text: `Starting from this note's properties: ${this.noteProperties.join(', ')}. Changes you make here aren't remembered.`,
+			});
+		}
+	}
+
+	private async savePreset(): Promise<void> {
+		const typed = await TextPromptModal.ask(this.app, {
+			title: 'Save preset',
+			label: 'Name',
+			desc: 'A preset with the same name is replaced. Manage presets in the plugin settings.',
+			value: matchingPreset(this.presets.list(), this.opts) ?? '',
+			maxLength: MAX_PRESET_NAME_LENGTH,
+			confirmText: 'Save',
+		});
+		if (typed === null) return;
+		const name = cleanPresetName(typed);
+		if (name === '') {
+			new Notice('The preset needs a name.');
+			return;
+		}
+		const next = savePreset(this.presets.list(), name, this.opts);
+		if (!next) {
+			new Notice(`You can keep up to ${MAX_PRESETS} presets. Delete one in the plugin settings first.`);
+			return;
+		}
+		this.presets.set(next);
+		this.renderLeft();
+		new Notice(`Preset "${name}" saved.`);
 	}
 
 	/**
@@ -180,6 +287,31 @@ export class ExportPdfModal extends Modal {
 		return panels;
 	}
 
+	/** Below the tabs, always in view: the name the PDF is saved under, and where. */
+	private renderFileName(container: HTMLElement): void {
+		const folder = this.exporter.folderFor(this.file, this.exportFolder);
+		const where = folder === '' ? 'the vault root' : folder;
+		const row = new Setting(container)
+			.setClass('lumin-export-filename')
+			.setName('File name')
+			.setDesc(`Saved in ${where}. A file with the same name is never replaced: a number is added.`);
+		row.addText((t) => {
+			t.inputEl.maxLength = MAX_EXPORT_NAME_LENGTH;
+			t.inputEl.setAttr('aria-label', 'File name, without .pdf');
+			t.setPlaceholder(this.file.basename)
+				.setValue(this.fileName)
+				.onChange((v) => {
+					this.fileName = v;
+				});
+			// On leaving the field, show the name that will be used.
+			t.inputEl.addEventListener('blur', () => {
+				this.fileName = exportFileName(this.fileName, this.file.basename);
+				t.setValue(this.fileName);
+			});
+		});
+		row.controlEl.createSpan({ cls: 'lumin-export-filename-ext', text: '.pdf' });
+	}
+
 	private renderControls(container: HTMLElement): void {
 		const o = this.opts;
 		const panels = this.renderTabs(container);
@@ -194,14 +326,38 @@ export class ExportPdfModal extends Modal {
 				.setValue(o.landscape ? 'landscape' : 'portrait')
 				.onChange((v) => this.change({ landscape: v === 'landscape' })),
 		);
+		// Custom keeps the margins as they are and shows four fields to change them.
+		// The fields aren't rewritten while typing; a preset fills them in again.
+		const fields = {} as Record<MarginSide, HTMLInputElement>;
+		let custom: Setting | null = null;
 		new Setting(el).setName('Margins').addDropdown((d) => {
-			const current = marginKey(o.margins);
-			for (const [k, label] of Object.entries(MARGIN_LABELS)) if (k !== 'custom' || current === 'custom') d.addOption(k, label);
+			const current = marginPreset(o.margins);
+			for (const [k, label] of Object.entries(MARGIN_LABELS)) d.addOption(k, label);
 			d.setValue(current).onChange((v) => {
 				const m = MARGIN_PRESETS[v];
-				if (m) this.change({ margins: { ...m } });
+				if (m) {
+					this.change({ margins: { ...m } });
+					for (const side of MARGIN_SIDES) fields[side].value = String(m[side]);
+				}
+				custom?.settingEl.toggle(v === 'custom');
 			});
 		});
+		custom = new Setting(el).setName('Custom margins').setDesc(`In millimetres, 0 to ${MAX_MARGIN_MM}.`);
+		custom.settingEl.addClass('lumin-export-margins');
+		for (const side of MARGIN_SIDES) {
+			const label = custom.controlEl.createEl('label', { cls: 'lumin-export-margin' });
+			label.createSpan({ text: MARGIN_SIDE_LABELS[side] });
+			const input = label.createEl('input', { type: 'number', attr: { min: '0', max: String(MAX_MARGIN_MM), step: '1', inputmode: 'decimal' } });
+			input.value = String(o.margins[side]);
+			input.addEventListener('input', () => {
+				const value = parseMarginInput(input.value);
+				if (value !== null) this.change({ margins: { ...this.opts.margins, [side]: value } });
+			});
+			// On leaving the field, show the value actually used (clamped, or the old one if it was left empty).
+			input.addEventListener('blur', () => (input.value = String(this.opts.margins[side])));
+			fields[side] = input;
+		}
+		custom.settingEl.toggle(marginPreset(o.margins) === 'custom');
 		new Setting(el)
 			.setName('Watermark')
 			.setDesc('Text printed large and faint across every page, such as "Draft".')
@@ -243,21 +399,32 @@ export class ExportPdfModal extends Modal {
 			.addToggle((t) => t.setValue(o.outline).onChange((v) => this.change({ outline: v })));
 
 		el = panels.marks;
-		new Setting(el).setName('Header').addText((t) =>
-			t
-				.setPlaceholder('None')
-				.setValue(o.headerText)
-				.onChange((v) => this.change({ headerText: v })),
-		);
+		const position = (name: string, key: 'headerAlign' | 'footerAlign' | 'pageNumberAlign'): void => {
+			new Setting(el).setName(name).addDropdown((d) => {
+				for (const a of ALIGNMENTS) d.addOption(a, ALIGNMENT_LABELS[a]);
+				d.setValue(o[key]).onChange((v) => this.change({ [key]: v as Alignment }));
+			});
+		};
+		new Setting(el)
+			.setName('Header')
+			.setDesc('Header and footer can use {{file}}, {{date}}, {{current}} and {{total}}.')
+			.addText((t) =>
+				t
+					.setPlaceholder('None')
+					.setValue(o.headerText)
+					.onChange((v) => this.change({ headerText: v })),
+			);
+		position('Header position', 'headerAlign');
 		new Setting(el).setName('Footer').addText((t) =>
 			t
 				.setPlaceholder('None')
 				.setValue(o.footerText)
 				.onChange((v) => this.change({ footerText: v })),
 		);
+		position('Footer position', 'footerAlign');
 		const fmt = new Setting(el)
 			.setName('Page numbers')
-			.setDesc('Use {{current}}, {{total}} and {{title}}.')
+			.setDesc('Use {{current}} and {{total}}; {{file}} and {{date}} work too.')
 			.addText((t) =>
 				t
 					.setPlaceholder(DEFAULT_EXPORT_OPTIONS.pageNumberFormat)
@@ -266,6 +433,7 @@ export class ExportPdfModal extends Modal {
 			)
 			.addToggle((t) => t.setValue(o.pageNumbers).onChange((v) => this.change({ pageNumbers: v })));
 		fmt.controlEl.addClass('lumin-export-pagenum');
+		position('Page number position', 'pageNumberAlign');
 	}
 
 	private schedulePreview(delay: number): void {
@@ -390,7 +558,7 @@ export class ExportPdfModal extends Modal {
 		this.exportBtn?.setAttr('disabled', 'true');
 		try {
 			const bytes = await this.bytesFor(this.opts);
-			const path = await this.exporter.save(this.file, bytes);
+			const path = await this.exporter.save(this.file, bytes, { folder: this.exportFolder, name: this.fileName });
 			this.close();
 			this.onSaved(path);
 		} catch (e) {

@@ -17,14 +17,41 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 | Option | Choices |
 |--------|---------|
 | **Live preview** | The real pages on the right, updated as you change options |
-| **Page** | Paper size (A4, Letter, Legal, A5, A3), portrait or landscape, margins (normal, narrow, wide) |
+| **Page** | Paper size (A4, Letter, Legal, A5, A3), portrait or landscape, margins (normal, narrow, wide, or custom in mm) |
 | **Text** | Three styles (clean, formal serif, compact), font size, title from the file name, show or hide properties |
 | **Page breaks** | Type `///` on its own line, or start a new page before every level-1 heading |
-| **Header and footer** | Your own text, and page numbers with `{{current}}`, `{{total}}` and `{{title}}` |
+| **Header and footer** | Your own text and page numbers, each on the left, in the centre or on the right. `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` are filled in |
 | **Bookmarks** | A PDF outline built from the headings |
 | **Watermark** | Text such as "Draft" printed large and faint across every page |
+| **File name** | The name the PDF is saved under (the note's name unless you change it) |
+| **Presets** | Save the options under a name ("Contract", "Handout") and pick them again later; rename or delete them in settings |
+| **Custom CSS** | Your own CSS for every exported PDF, set in the plugin settings |
 
-The PDF is saved next to the note as `<note>.pdf` (or `<note> 2.pdf`; nothing is overwritten). The options you pick are remembered for the next export.
+The PDF is saved next to the note as `<note>.pdf` (or `<note> 2.pdf`; nothing is overwritten). To keep all exports in one place, set **Export folder** in the plugin settings; **Open after export** opens each PDF in a new tab. The options you pick are remembered for the next export; the file name is not.
+
+To export without the window, run **Export note to PDF with last options** (give it a hotkey under **Settings → Hotkeys**). It uses the options from your last export, the note's name and the export folder.
+
+#### Options in a note's properties
+
+A note can carry its own export options. They are applied when that note is exported, on top of the options from your last export. While a note has any of them, changes you make in the export window are not remembered.
+
+| Property | Value |
+|----------|-------|
+| `pdf_preset` | The name of a saved preset. The other properties below are applied after it |
+| `pdf_page_size` | `A4`, `Letter`, `Legal`, `A5` or `A3` |
+| `pdf_landscape` | `true` or `false` |
+| `pdf_margins` | `normal`, `narrow`, `wide`, one number in mm for every side, or a list of four: top, right, bottom, left |
+| `pdf_style` | `clean`, `formal` or `compact` |
+| `pdf_font_size` | 9 to 18 |
+| `pdf_header`, `pdf_footer` | Text. Leave the value as `""` for none |
+| `pdf_page_numbers` | `true` or `false` |
+| `pdf_watermark` | Text, such as `Draft` |
+| `pdf_title` | `true` to start the PDF with the file name as a heading |
+| `pdf_hide_properties` | `false` to print the properties as a code block |
+| `pdf_break_before_h1` | `true` to start a new page before each level-1 heading |
+| `pdf_bookmarks` | `true` or `false` |
+
+A value that isn't valid is ignored.
 
 Images stored in the vault are included. Images from the web are left out (shown as `[Image not included]`), because exporting doesn't use the network.
 
