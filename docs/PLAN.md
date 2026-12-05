@@ -2,14 +2,14 @@
 
 Where the project stands and what comes next. Update this file as work lands. Record decisions in [DECISIONS.md](DECISIONS.md) and user-visible changes in [CHANGELOG.md](../CHANGELOG.md).
 
-_Last updated: 2026-12-04 · branch `main`_
+_Last updated: 2026-12-05 · branch `main`_
 
 ## Status at a glance
 
 | Area | State |
 |------|-------|
 | MVP code (Phases 0–5) | ✅ Done |
-| Unit tests | ✅ 182 passing (`npm test`) |
+| Unit tests | ✅ 266 passing (`npm test`) |
 | Signing (send, status, cancel, signed copy) | ⏸ **Switched off** behind `FEATURES.signing` until there is a clearer plan; the API is on a paid quota ([D-28](DECISIONS.md#d-28)) |
 | UX review of the panel | ✅ Five steps built ([UX_PLAN.md](UX_PLAN.md), [D-29](DECISIONS.md#d-29)); manual pass T-9.x not run |
 | Lint (`eslint-plugin-obsidianmd`) | ✅ 0 errors, 0 warnings |
@@ -18,9 +18,9 @@ _Last updated: 2026-12-04 · branch `main`_
 | Manual checklist ([TESTING.md](TESTING.md)) | ✅ Closed 2026-12-04 (step 2) |
 | Open product/API questions | ✅ No longer gate the release (step 3 closed 2026-12-04). Unanswered ones stay listed in [PRD §10](PRD.md#10-open-questions) for the backlog |
 | Repository | ✅ Published from [nhantct-lumin/obsidian-pdf-export-live-preview](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview) (public, renamed from `nhantct-lumin/lumin-for-obsidian`). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
-| Release | ✅ [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
+| Release | ✅ [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
 | Directory submission | ✅ Submitted on community.obsidian.md (2026-12-04) |
-| Next | 📝 Export roadmap drafted: 0.2.0 fidelity, 0.3.0 control, 0.4.0 longer documents ([below](#roadmap-after-014)) |
+| Next | 📝 Run T-6.14 to T-6.20 and T-6.10 in Obsidian (0.3.0 shipped before the manual pass), then 0.4.0 longer documents ([below](#roadmap-after-014)) |
 
 ## Phases (done)
 
@@ -87,15 +87,15 @@ Closed as a step when the plugin was submitted. Questions without a recorded ans
 
 ## Roadmap after 0.1.4
 
-_Drafted 2026-12-04. Not started; order and scope are a proposal until product confirms._
+_Drafted 2026-12-04. Step 5 shipped as 0.2.0 the same day; the order and scope of steps 6 and 7 are a proposal until product confirms._
 
 The plugin is listed as an export plugin first ([D-31](DECISIONS.md#d-31)), and everything on the Lumin side beyond upload is blocked on the API or on the signing decision (0b). So the next three releases are about **Export to PDF**, which needs no one outside the team. Each release keeps the export rules of [D-24](DECISIONS.md#d-24): no network, no JavaScript in the print window, never overwrite a file.
 
 Sizes: S is under half a day, M is about a day, L is two to three days. Each item is one commit with code, tests, `CHANGELOG.md`, `README.md` and `TESTING.md`.
 
-### 5. Release 0.2.0 · Export fidelity — owner: dev
+### 5. Release 0.2.0 · Export fidelity — owner: dev · ✅ released 2026-12-04
 
-> Version bumped to 0.2.0 on 2026-12-04 with all items below done, plus 6.8 (watermark) and 6.9 (option tabs) from step 6. Still to do: merge the release branch and push the `0.2.0` tag. T-6.10 has not been run by hand.
+> ✅ Released as [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) on 2026-12-04, with all items below plus 6.8 (watermark) and 6.9 (option tabs) from step 6. T-6.10 (**Don't show this again**) has not been run by hand.
 
 Goal: a note that looks right in Obsidian's reading view looks right in the PDF. Today the export page has only its own CSS (`buildCss`), so anything Obsidian styles through app CSS or renders late is at risk.
 
@@ -116,17 +116,26 @@ Goal: a note that looks right in Obsidian's reading view looks right in the PDF.
 
 **Done when** the fidelity note exports with no item in T-10.x marked as broken, and `npm test && npm run lint && npm run build` pass.
 
-### 6. Release 0.3.0 · Export control — owner: dev
+### 6. Release 0.3.0 · Export control — owner: dev · ✅ released 2026-12-05
 
 Goal: fewer reasons to fall back to another export plugin.
 
+> ✅ Released as [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) on 2026-12-05. 6.1–6.7 shipped with unit tests and a print-harness check, but before the manual pass: T-6.14 to T-6.20 are still open, so their boxes stay unticked until they pass in Obsidian.
+
 - [ ] **6.1 Custom margins (S).** `ExportOptions.margins` and its validation already take any value; the modal only offers three presets. Add a **Custom** choice with four fields in mm.
+  - Done in code, waiting for an Obsidian check (T-6.14): **Custom** is always offered under **Margins** and shows four fields (top, right, bottom, left, in mm, 0–50, one decimal). Picking it keeps the current margins; a preset fills the fields in again.
 - [ ] **6.2 Where and how it is saved (M).** Today: always next to the note, named after it. Add a setting for an output folder (next to the note, or one fixed folder), a file name field in the modal, and **Open after export**. Still through `availablePath`.
+  - Done in code, waiting for an Obsidian check (T-6.15): settings **Export folder** (empty = next to the note) and **Open after export**; a **File name** field below the tabs in the export window. The name is for one export and is not remembered. Names and folders are cleaned in `src/shared/paths.ts` (`exportFileName`, `cleanFolder`).
 - [ ] **6.3 Presets (M).** Save the current options under a name ("Contract", "Handout"), pick one in the modal, manage them in settings. Stored in `data.json` through `sanitizeExportOptions`.
+  - Done in code, waiting for an Obsidian check (T-6.16): a **Preset** row above the tabs (pick one, or save the current options with the save button), and a **Presets** row in settings to rename or delete. Up to 20, names up to 40 characters, compared without case. Logic in `src/shared/exportPresets.ts`; see D-36.
 - [ ] **6.4 Per-note options in properties (M).** A note can set `pdf_preset`, `pdf_page_size`, `pdf_landscape` and similar; they override the remembered options when the modal opens. Parsing lives in `src/shared/` with tests. Needs a decision entry for the property names.
+  - Done in code, waiting for an Obsidian check (T-6.17): 14 `pdf_` properties, parsed in `src/shared/noteExportOptions.ts` (D-37). The export window says which properties it started from and doesn't remember changes for such a note.
 - [ ] **6.5 Header and footer (S).** Add `{{date}}` and `{{file}}` placeholders and a left / centre / right choice. Today the layout is fixed: text on the left, page number on the right.
+  - Done in code, waiting for an Obsidian check (T-6.18): `{{file}}` and `{{date}}` (as `2026-12-04`) in the header, footer and page number text; options `headerAlign`, `footerAlign`, `pageNumberAlign`. Checked in the print harness: centre and right land where they should.
 - [ ] **6.6 Custom CSS (S).** A text area in settings appended after `buildCss`. The CSP already blocks anything it tries to load.
+  - Done in code, waiting for an Obsidian check (T-6.19): setting `exportCss` (up to 20,000 characters), added as the last `<style>` of the print page only.
 - [ ] **6.7 Export without the modal (S).** A command **Export note to PDF with last options**, so it can get a hotkey.
+  - Done in code, waiting for an Obsidian check (T-6.20): command `export-to-pdf-last-options`, no default hotkey. Uses the note's `pdf_` properties too, and the same steps after saving as the window (activity, open after export, upload offer).
 - [x] **6.8 Watermark (S).** Asked for on 2026-12-04, done ahead of the rest of step 6. Text watermark across every page ([D-34](DECISIONS.md#d-34)).
   - Done, confirmed in Obsidian with `Fidelity 14.pdf` (T-6.12 pass): `watermarkText` option, a **Watermark** field in the export window, one fixed element in the page. Checked in a test print on A4 portrait and Letter landscape. Not done: image watermarks, and a choice of colour, angle or opacity.
 - [x] **6.9 Option tabs in the export window (S).** Asked for on 2026-12-04. The options are split into **Page**, **Text** and **Header and footer** tabs; all panels are built once and shown or hidden, so switching tabs keeps typed text and doesn't rebuild the preview.

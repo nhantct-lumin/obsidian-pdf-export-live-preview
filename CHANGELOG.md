@@ -4,6 +4,21 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
+More control over each export: custom margins, a file name and an export folder, presets, options set in a note's own properties, header and footer placeholders and positions, custom CSS, and a command that exports without opening the window.
+
+### Added
+- **Custom margins**: choose **Custom** under **Margins** and set the top, right, bottom and left margins in millimetres.
+- **File name**: the export window has a **File name** field, so a PDF can be saved under another name than the note.
+- **Export folder** (in settings): save every exported PDF in one folder instead of next to its note. The folder is created when needed.
+- **Open after export** (in settings): open the PDF in a new tab as soon as it is saved.
+- **Presets**: save the current export options under a name such as "Contract" with the save button next to **Preset** in the export window, and pick it again later. Rename or delete presets in settings.
+- **Options in a note's properties**: a note can set its own export options with properties such as `pdf_preset`, `pdf_page_size`, `pdf_landscape` and `pdf_watermark`. They are used when that note is exported; the README lists them all.
+- **Header and footer**: `{{file}}` (the note's name) and `{{date}}` (the export date) work in the header, the footer and the page number text. Each of the three can sit on the left, in the centre or on the right.
+- **Custom CSS** (in settings): your own CSS, added to every exported PDF after the built-in styles.
+- **Export note to PDF with last options**: a command that exports without opening the window, so it can have a hotkey.
+
 ## [0.2.0] - 2026-12-04
 
 Exported PDFs now look much closer to the note in Obsidian: bookmarks, code colours, callouts, Mermaid diagrams and math all print properly. New: a watermark, option tabs in the export window, and a faster preview for long notes. Exporting no longer contacts any website, even when the note has web images.
