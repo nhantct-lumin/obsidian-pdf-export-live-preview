@@ -3,13 +3,24 @@ import type { ExportOptions } from './exportOptions';
 /**
  * Prepares a note's Markdown for PDF export. Pure string work, no Obsidian.
  *
- * - `///` alone on a line (outside code blocks) becomes a page break.
+ * - `///` alone on a line (outside code blocks) becomes a page break;
+ *   `/// landscape` and `/// portrait` start pages in that orientation.
  * - Optional page break before every level-1 heading except the first.
  * - Frontmatter is removed, or kept as a YAML code block.
  * - Optional title from the file name.
  */
 
 export const PAGE_BREAK_CLASS = 'lumin-page-break';
+
+export type Orientation = 'landscape' | 'portrait';
+export const ORIENT_CLASS = 'lumin-orient';
+
+/** What `/// landscape` or `/// portrait` leaves in the Markdown. The renderer turns it into a run of pages. */
+export function orientationMarker(o: Orientation): string {
+	return `<div class="${ORIENT_CLASS} ${ORIENT_CLASS}-${o}"></div>`;
+}
+
+const ORIENT_LINE = /^\/\/\/[ \t]*(landscape|portrait)$/i;
 export const PAGE_BREAK_HTML = `<div class="${PAGE_BREAK_CLASS}"></div>`;
 
 const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
@@ -43,6 +54,11 @@ export function applyPageBreaks(body: string, breakBeforeH1: boolean): string {
 		}
 		if (line.trim() === '///') {
 			out.push('', PAGE_BREAK_HTML, '');
+			continue;
+		}
+		const orient = ORIENT_LINE.exec(line.trim());
+		if (orient) {
+			out.push('', orientationMarker(orient[1]!.toLowerCase() as Orientation), '');
 			continue;
 		}
 		if (H1.test(line)) {

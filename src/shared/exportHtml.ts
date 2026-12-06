@@ -1,5 +1,10 @@
 import { PAGE_BREAK_CLASS } from './exportMarkdown';
-import { ALIGNMENTS, type Alignment, type ExportOptions, type ExportStyle, effectiveMargins, hasFooter, hasHeader, watermarkOf } from './exportOptions';
+import { COVER_CLASS, TOC_CLASS } from './documentParts';
+import { ORIENT_CLASS } from './exportMarkdown';
+import { type Alignment, type ExportOptions, type ExportStyle, effectiveMargins, hasHeader, paperOf, watermarkOf } from './exportOptions';
+import { escapeHtml } from './html';
+
+export { escapeHtml };
 
 /**
  * Builds the standalone HTML page that is printed to PDF, and the print
@@ -114,10 +119,6 @@ const TOKEN_CSS = [
 	'.token.bold { font-weight: bold; } .token.italic { font-style: italic; }',
 ].join('\n');
 
-export function escapeHtml(s: string): string {
-	return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
-
 interface StyleSpec {
 	font: string;
 	headingFont: string;
@@ -127,6 +128,8 @@ interface StyleSpec {
 	accent: string;
 	justify: boolean;
 	headingScale: number;
+	/** Multiplies the font size option. */
+	fontScale: number;
 }
 
 const STYLES: Record<ExportStyle, StyleSpec> = {
@@ -139,6 +142,7 @@ const STYLES: Record<ExportStyle, StyleSpec> = {
 		accent: '#2f5bd3',
 		justify: false,
 		headingScale: 1,
+		fontScale: 1,
 	},
 	formal: {
 		font: "Georgia, 'Times New Roman', Times, serif",
@@ -149,6 +153,7 @@ const STYLES: Record<ExportStyle, StyleSpec> = {
 		accent: '#111111',
 		justify: true,
 		headingScale: 0.9,
+		fontScale: 1,
 	},
 	compact: {
 		font: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif",
@@ -159,16 +164,45 @@ const STYLES: Record<ExportStyle, StyleSpec> = {
 		accent: '#2f5bd3',
 		justify: false,
 		headingScale: 0.85,
+		fontScale: 1,
+	},
+	report: {
+		font: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif",
+		headingFont: "Georgia, 'Times New Roman', Times, serif",
+		lineHeight: 1.6,
+		paragraphGap: '0.75em',
+		text: '#1f2328',
+		accent: '#1d4e89',
+		justify: false,
+		headingScale: 1.05,
+		fontScale: 1,
+	},
+	large: {
+		font: "Verdana, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
+		headingFont: "Verdana, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
+		lineHeight: 1.75,
+		paragraphGap: '1em',
+		text: '#000000',
+		accent: '#0b4fae',
+		justify: false,
+		headingScale: 0.95,
+		fontScale: 1.35,
 	},
 };
 
-export function buildCss(o: ExportOptions): string {
+/** Report: a rule under level-1 and level-2 headings, in the accent colour. */
+function styleExtras(style: ExportStyle, accent: string): string {
+	if (style !== 'report') return '';
+	return `h1, h2 { color: ${accent}; border-bottom: 1px solid color-mix(in srgb, ${accent} 35%, #fff); padding-bottom: 0.2em; }`;
+}
+
+export function buildCss(o: ExportOptions, ctx: PrintContext = {}): string {
 	const s = STYLES[o.style];
 	const h = (em: number): string => `${(em * s.headingScale).toFixed(2)}em`;
 	return `
-@page { size: ${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}; }
+${pageCss(o, ctx)}
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; font-family: ${s.font}; font-size: ${o.fontSize}px; line-height: ${s.lineHeight}; color: ${s.text}; background: #fff; overflow-wrap: break-word; }
+body { margin: 0; font-family: ${s.font}; font-size: ${Math.round(o.fontSize * s.fontScale * 10) / 10}px; line-height: ${s.lineHeight}; color: ${s.text}; background: #fff; overflow-wrap: break-word; }
 p, ul, ol, blockquote, table, pre, .callout { margin: 0 0 ${s.paragraphGap}; }
 p { text-align: ${s.justify ? 'justify' : 'left'}; orphans: 3; widows: 3; }
 h1, h2, h3, h4, h5, h6, .${EMBED_HEADING_CLASS} { font-family: ${s.headingFont}; font-weight: bold; line-height: 1.25; margin: 1.2em 0 0.5em; break-after: avoid; page-break-after: avoid; contain: paint; }
@@ -197,6 +231,8 @@ ${calloutTypeCss()}
 .callout-fold { display: none; }
 .callout-content { display: block !important; color: ${s.text}; }.lumin-missing-image { font-style: italic; color: #57606a; }
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
+${styleExtras(o.style, s.accent)}
+${documentCss(o, s)}
 ${watermarkCss(o)}`;
 }
 
@@ -230,13 +266,13 @@ function watermarkHtml(o: ExportOptions): string {
 }
 
 /** Wraps rendered note HTML in a complete page that loads nothing from the network. */
-export function buildDocument(bodyHtml: string, title: string, o: ExportOptions, extraCss = '', customCss = ''): string {
+export function buildDocument(bodyHtml: string, title: string, o: ExportOptions, extraCss = '', customCss = '', ctx: PrintContext = {}): string {
 	return `<!doctype html>
 <html><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${EXPORT_CSP}">
 <title>${escapeHtml(title)}</title>
-<style>${buildCss(o)}</style>${extraCss.trim() ? `\n<style>${safeStyleText(extraCss)}</style>` : ''}${customCss.trim() ? `\n<style>${safeStyleText(customCss)}</style>` : ''}
+<style>${buildCss(o, { title, ...ctx })}</style>${extraCss.trim() ? `\n<style>${safeStyleText(extraCss)}</style>` : ''}${customCss.trim() ? `\n<style>${safeStyleText(customCss)}</style>` : ''}
 </head><body><div class="lumin-export">${bodyHtml}</div>${watermarkHtml(o)}</body></html>`;
 }
 
@@ -273,7 +309,9 @@ mjx-container mjx-c { clip-path: none !important; }`;
 
 /** What the header and footer placeholders stand for in one export. */
 export interface PrintContext {
-	/** The note's name, for `{{file}}`. */
+	/** The document title, for `{{title}}`. Defaults to `file`. */
+	title?: string;
+	/** The note's name, for `{{file}}`. Defaults to `title`. */
 	file?: string;
 	/** The export date as text, for `{{date}}`. */
 	date?: string;
@@ -286,37 +324,89 @@ export function localDate(d: Date): string {
 }
 
 /**
- * Header or footer text as HTML. `{{current}}`, `{{total}}` and `{{title}}`
- * become Chromium's own placeholders; `{{file}}` and `{{date}}` are filled in
- * from `ctx`. Everything else is escaped.
+ * A CSS string literal that is safe inside a <style> element: quotes and
+ * backslashes escaped, line breaks turned into spaces, and `<` written as
+ * `\3C ` so the text can't close the element.
  */
-export function pageNumberHtml(format: string, ctx: PrintContext = {}): string {
+export function cssString(s: string): string {
+	return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n\f]+/g, ' ').replace(/</g, '\\3C ')}"`;
+}
+
+/**
+ * Header or footer text as a CSS `content` value for a page margin box.
+ * `{{current}}` and `{{total}}` become the page counters; `{{title}}`,
+ * `{{file}}` and `{{date}}` are filled in from `ctx`.
+ */
+export function marginContent(format: string, ctx: PrintContext = {}): string {
+	const title = ctx.title ?? ctx.file ?? '';
+	const file = ctx.file ?? ctx.title ?? '';
 	return format
 		.split(/(\{\{(?:current|total|title|file|date)\}\})/)
 		.map((part) => {
-			if (part === '{{current}}') return '<span class="pageNumber"></span>';
-			if (part === '{{total}}') return '<span class="totalPages"></span>';
-			if (part === '{{title}}') return '<span class="title"></span>';
-			if (part === '{{file}}') return ctx.file === undefined ? '<span class="title"></span>' : escapeHtml(ctx.file);
-			if (part === '{{date}}') return escapeHtml(ctx.date ?? '');
-			return escapeHtml(part);
+			if (part === '{{current}}') return 'counter(page)';
+			if (part === '{{total}}') return 'counter(pages)';
+			if (part === '{{title}}') return cssString(title);
+			if (part === '{{file}}') return cssString(file);
+			if (part === '{{date}}') return cssString(ctx.date ?? '');
+			return part === '' ? '' : cssString(part);
 		})
-		.join('');
+		.filter((p) => p !== '')
+		.join(' ');
 }
 
-type Slots = Record<Alignment, string[]>;
+const MARGIN_BOX_STYLE = "font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 8px; color: #57606a;";
+const BOXES = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const;
 
 /**
- * One line in the top or bottom margin with a left, centre and right slot.
- * Without centre text the two sides share the whole width, so a long text
- * isn't wrapped early; with it, the centre stays in the middle of the page.
+ * Page size, margins, header and footer as CSS `@page` rules (D-38). The
+ * header and footer are page margin boxes, so a page can turn them off (the
+ * title page) or change orientation (`/// landscape`) and keep them. When the
+ * footer text and the page number share a side they are joined with " · ".
  */
-function band(slots: Slots, marginLeftMm: number, marginRightMm: number): string {
-	const cell = (a: Alignment): string => `<span style="text-align:${a};">${slots[a].join(' · ')}</span>`;
-	const layout = slots.center.length
-		? 'display:grid;grid-template-columns:1fr auto 1fr;column-gap:8px;'
-		: 'display:flex;justify-content:space-between;column-gap:8px;';
-	return `<div style="width:100%;box-sizing:border-box;padding:0 ${marginRightMm}mm 0 ${marginLeftMm}mm;font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:8px;color:#57606a;${layout}align-items:center;">${ALIGNMENTS.map(cell).join('')}</div>`;
+export function pageCss(o: ExportOptions, ctx: PrintContext = {}): string {
+	const m = effectiveMargins(o);
+	const slots: Record<string, string[]> = {};
+	const put = (edge: 'top' | 'bottom', a: Alignment, content: string): void => {
+		const key = `${edge}-${a === 'center' ? 'center' : a}`;
+		(slots[key] ??= []).push(content);
+	};
+	if (hasHeader(o)) put('top', o.headerAlign, marginContent(o.headerText.trim(), ctx));
+	if (o.footerText.trim()) put('bottom', o.footerAlign, marginContent(o.footerText.trim(), ctx));
+	if (o.pageNumbers) put('bottom', o.pageNumberAlign, marginContent(o.pageNumberFormat, ctx));
+	const boxes = BOXES.filter((b) => slots[b])
+		.map((b) => `@${b} { content: ${slots[b]!.join(' " · " ')}; ${MARGIN_BOX_STYLE} }`)
+		.join(' ');
+	const size = o.pageSize;
+	const none = BOXES.map((b) => `@${b} { content: none; }`).join(' ');
+	return [
+		`@page { size: ${size} ${o.landscape ? 'landscape' : 'portrait'}; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;${boxes ? ` ${boxes}` : ''} }`,
+		`@page lumin-landscape { size: ${size} landscape; }`,
+		`@page lumin-portrait { size: ${size} portrait; }`,
+		`@page lumin-cover { margin: 0; ${none} }`,
+	].join('\n');
+}
+
+/** Title page, contents page and orientation runs. */
+function documentCss(o: ExportOptions, s: StyleSpec): string {
+	const paper = paperOf(o);
+	return [
+		// The title page has no margins, so it pads itself; 1 mm short of the paper so it never spills onto a second page.
+		`.${COVER_CLASS} { page: lumin-cover; box-sizing: border-box; height: ${paper.height - 1}mm; padding: 0 ${Math.max(o.margins.left, 20)}mm; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; break-after: page; }`,
+		`.${COVER_CLASS}-title { font-family: ${s.headingFont}; font-size: 2.6em; font-weight: bold; line-height: 1.2; color: ${s.text}; }`,
+		`.${COVER_CLASS}-subtitle { font-size: 1.35em; color: #57606a; margin-top: 0.6em; }`,
+		`.${COVER_CLASS}-author { font-size: 1.1em; margin-top: 3em; }`,
+		`.${COVER_CLASS}-date { font-size: 1em; color: #57606a; margin-top: 0.5em; }`,
+		`.${TOC_CLASS} { break-after: page; }`,
+		`.${TOC_CLASS}-title { font-family: ${s.headingFont}; font-size: 1.6em; font-weight: bold; margin-bottom: 0.8em; }`,
+		`.${TOC_CLASS} ol { list-style: none; margin: 0; padding-left: 0; }`,
+		`.${TOC_CLASS} ol ol { padding-left: 1.4em; }`,
+		`.${TOC_CLASS} li { margin: 0.3em 0; }`,
+		`.${TOC_CLASS} > ol > li > a { font-weight: 600; }`,
+		`.${TOC_CLASS} a { color: ${s.text}; text-decoration: none; }`,
+		`.lumin-landscape { page: lumin-landscape; }`,
+		`.lumin-portrait { page: lumin-portrait; }`,
+		`.${ORIENT_CLASS} { display: none; }`,
+	].join('\n');
 }
 
 export interface PrintOptions {
@@ -334,15 +424,13 @@ export interface PrintOptions {
 	generateTaggedPDF: boolean;
 }
 
-export function printOptions(o: ExportOptions, ctx: PrintContext = {}): PrintOptions {
+/**
+ * Options for Electron's printToPDF. Size, margins, header and footer all come
+ * from the page's own `@page` rules (see pageCss), which Chromium follows over
+ * these margins; Chromium's header and footer templates are not used (D-38).
+ */
+export function printOptions(o: ExportOptions): PrintOptions {
 	const m = effectiveMargins(o);
-	const top: Slots = { left: [], center: [], right: [] };
-	const bottom: Slots = { left: [], center: [], right: [] };
-	if (hasHeader(o)) top[o.headerAlign].push(pageNumberHtml(o.headerText.trim(), ctx));
-	if (o.footerText.trim()) bottom[o.footerAlign].push(pageNumberHtml(o.footerText.trim(), ctx));
-	if (o.pageNumbers) bottom[o.pageNumberAlign].push(pageNumberHtml(o.pageNumberFormat, ctx));
-	const header = hasHeader(o) ? band(top, m.left, m.right) : '<span></span>';
-	const footer = hasFooter(o) ? band(bottom, m.left, m.right) : '<span></span>';
 	return {
 		pageSize: o.pageSize,
 		landscape: o.landscape,
@@ -353,10 +441,10 @@ export function printOptions(o: ExportOptions, ctx: PrintContext = {}): PrintOpt
 			left: m.left / MM_PER_INCH,
 			right: m.right / MM_PER_INCH,
 		},
-		displayHeaderFooter: hasHeader(o) || hasFooter(o),
-		headerTemplate: header,
-		footerTemplate: footer,
-		preferCSSPageSize: false,
+		displayHeaderFooter: false,
+		headerTemplate: '<span></span>',
+		footerTemplate: '<span></span>',
+		preferCSSPageSize: true,
 		generateDocumentOutline: o.outline,
 		generateTaggedPDF: o.outline,
 	};

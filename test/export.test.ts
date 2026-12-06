@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CALLOUT_COLORS, EMBED_HEADING_CLASS, calloutIconIds, EXPORT_CSP, MATH_FONT_FALLBACK, buildDocument, buildCss, isRedundantEmbedTitle, mathCss, safeStyleText, escapeHtml, pageNumberHtml, printOptions } from '../src/shared/exportHtml';
+import { CALLOUT_COLORS, EMBED_HEADING_CLASS, calloutIconIds, EXPORT_CSP, MATH_FONT_FALLBACK, buildDocument, buildCss, isRedundantEmbedTitle, mathCss, safeStyleText, escapeHtml, marginContent, pageCss, printOptions } from '../src/shared/exportHtml';
 import { PAGE_BREAK_HTML, applyPageBreaks, prepareMarkdown, splitFrontmatter } from '../src/shared/exportMarkdown';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, effectiveMargins, sanitizeExportOptions } from '../src/shared/exportOptions';
 import { sanitizeSettings } from '../src/settings';
@@ -57,30 +57,28 @@ describe('HTML page', () => {
 
 	it('sets the paper size and style in CSS', () => {
 		const html = buildDocument('', 't', opts({ pageSize: 'Letter', landscape: true, style: 'formal', fontSize: 14 }));
-		expect(html).toContain('@page { size: Letter landscape; }');
+		expect(html).toContain('@page { size: Letter landscape; margin: ');
 		expect(html).toContain('font-size: 14px');
 		expect(html).toContain('Georgia');
 	});
 });
 
 describe('print options', () => {
-	it('converts millimetres to inches and passes size and orientation', () => {
-		const p = printOptions(opts({ pageNumbers: false, margins: { top: 25.4, right: 12.7, bottom: 25.4, left: 12.7 } }));
+	it('lets the page CSS set size and margins, and never uses Chromium\'s header templates (D-38)', () => {
+		const o = opts({ headerText: 'H', margins: { top: 25.4, right: 12.7, bottom: 25.4, left: 12.7 } });
+		const p = printOptions(o);
 		expect(p.margins).toEqual({ top: 1, right: 0.5, bottom: 1, left: 0.5 });
-		expect(p.pageSize).toBe('A4');
-		expect(p.displayHeaderFooter).toBe(false);
-		expect(p.printBackground).toBe(true);
+		expect(p).toMatchObject({ pageSize: 'A4', displayHeaderFooter: false, preferCSSPageSize: true, printBackground: true });
+		expect(pageCss(o)).toContain('@page { size: A4 portrait; margin: 25.4mm 12.7mm 25.4mm 12.7mm;');
 	});
 
-	it('builds page numbers from the format, escaping the rest', () => {
-		expect(pageNumberHtml('<b>{{title}}</b> {{current}}/{{total}}')).toBe(
-			'&lt;b&gt;<span class="title"></span>&lt;/b&gt; <span class="pageNumber"></span>/<span class="totalPages"></span>',
-		);
-		const p = printOptions(opts({ headerText: 'Confidential <draft>', footerText: 'Acme' }));
-		expect(p.displayHeaderFooter).toBe(true);
-		expect(p.headerTemplate).toContain('Confidential &lt;draft&gt;');
-		expect(p.footerTemplate).toContain('Acme');
-		expect(p.footerTemplate).toContain('class="pageNumber"');
+	it('builds page numbers from the format, as CSS that cannot break out of the style', () => {
+		expect(marginContent('<b>{{title}}</b> {{current}}/{{total}}', { title: 'T' })).toBe('"\\3C b>" "T" "\\3C /b> " counter(page) "/" counter(pages)');
+		const css = pageCss(opts({ headerText: 'Confidential "draft"', footerText: 'Acme' }));
+		expect(css).toContain('@top-left { content: "Confidential \\"draft\\"";');
+		expect(css).toContain('@bottom-left { content: "Acme";');
+		expect(css).toContain('@bottom-right { content: "Page " counter(page) " of " counter(pages);');
+		expect(css).not.toContain('<');
 	});
 
 	it('makes room in the margin for a header or footer', () => {

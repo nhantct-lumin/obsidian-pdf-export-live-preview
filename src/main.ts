@@ -1,4 +1,4 @@
-import { Notice, Plugin, TAbstractFile, TFile, type WorkspaceLeaf } from 'obsidian';
+import { Notice, Plugin, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
 import { CloudService } from './cloud/cloudService';
 import { SecretStorageCredentials } from './cloud/credentials';
 import { describeError } from './cloud/errors';
@@ -12,10 +12,12 @@ import { isPdfPath, listPdfs } from './local/pdfIndex';
 import { TrackingStore } from './local/trackingStore';
 import { type ActivityEntry, addActivity, lastUploadOf, renameInActivity } from './shared/activity';
 import { FEATURES } from './shared/features';
+import { sortForExport } from './shared/documentParts';
 import { type NoteExportOptions, optionsForNote } from './shared/noteExportOptions';
 import { STATE_LABEL, canCancel, canDownload, canRefresh, canSend, canShare } from './shared/state';
 import type { TrackingRecord } from './shared/types';
 import { type LuminSettings, sanitizeSettings } from './settings';
+import { BatchExportModal } from './ui/batchExportModal';
 import { ConfirmModal } from './ui/confirmModal';
 import { ConnectModal } from './ui/connectModal';
 import { ExportPdfModal } from './ui/exportPdfModal';
@@ -235,7 +237,31 @@ export default class LuminPlugin extends Plugin {
 
 	private registerFileMenu(): void {
 		this.registerEvent(
+			this.app.workspace.on('files-menu', (menu, files) => {
+				const notes = files.filter((f): f is TFile => f instanceof TFile && f.extension === 'md');
+				if (notes.length < 2 || !canExportPdf()) return;
+				menu.addItem((i) =>
+					i
+						.setTitle(`Export ${notes.length} notes to PDF`)
+						.setIcon('file-output')
+						.onClick(() => this.exportPdfMany(sortForExport(notes), null)),
+				);
+			}),
+		);
+
+		this.registerEvent(
 			this.app.workspace.on('file-menu', (menu, file) => {
+				if (file instanceof TFolder && canExportPdf()) {
+					const notes = this.notesIn(file);
+					if (notes.length === 0) return;
+					menu.addItem((i) =>
+						i
+							.setTitle('Export folder to PDF')
+							.setIcon('file-output')
+							.onClick(() => this.exportPdfMany(notes, file.isRoot() ? this.app.vault.getName() : file.name)),
+					);
+					return;
+				}
 				if (file instanceof TFile && file.extension === 'md' && canExportPdf()) {
 					menu.addItem((i) =>
 						i
@@ -337,6 +363,36 @@ export default class LuminPlugin extends Plugin {
 				},
 			},
 		).open();
+	}
+
+	/** The notes in a folder and its subfolders, in file explorer order. Read only when the user picks the folder. */
+	private notesIn(folder: TFolder): TFile[] {
+		const out: TFile[] = [];
+		const walk = (f: TFolder): void => {
+			for (const child of f.children) {
+				if (child instanceof TFolder) walk(child);
+				else if (child instanceof TFile && child.extension === 'md') out.push(child);
+			}
+		};
+		walk(folder);
+		return sortForExport(out);
+	}
+
+	/** Export several notes, from a folder or a selection in the file explorer. */
+	exportPdfMany(files: TFile[], sourceName: string | null): void {
+		new BatchExportModal(this.app, files, sourceName, this.pdfExporter(), {
+			optionsFor: (f) => this.exportOptionsFor(f).options,
+			lastOptions: () => this.settings.exportOptions,
+			exportFolder: this.settings.exportFolder,
+			onDone: (paths, mode, failed) => {
+				const at = new Date().toISOString();
+				for (const path of paths) this.logActivity({ at, kind: 'exported', path });
+				if (mode === 'combined' && paths[0] && this.settings.openAfterExport) void this.run(() => this.openInNewTab(paths[0]!));
+				const saved = paths.length === 1 ? `PDF saved to ${paths[0]}.` : `${paths.length} PDFs saved.`;
+				const problems = failed.length ? ` ${failed.length} could not be exported: ${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '…' : ''}` : '';
+				new Notice(paths.length === 0 && failed.length === 0 ? 'Export stopped. Nothing was saved.' : `${saved}${problems}`, failed.length ? 0 : undefined);
+			},
+		}).open();
 	}
 
 	/** Export without the window: the last options (and the note's own properties), the note's name, the export folder. */

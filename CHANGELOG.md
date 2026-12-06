@@ -4,6 +4,22 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+For longer documents: a table of contents, a title page, landscape pages inside a portrait PDF, exporting a whole folder or several notes at once, and two new styles.
+
+### Added
+- **Table of contents**: a page of links to the headings, after the title page, with a depth setting (on the new **Document** tab). It has no page numbers; each entry jumps to its heading.
+- **Title page**: a first page with the title, subtitle, author and date from the note's properties (`title`, `subtitle`, `author`, `date`), without header or footer.
+- **Landscape pages in a portrait PDF**: `/// landscape` on its own line turns the pages that follow, `/// portrait` turns them back.
+- **Export several notes**: right-click a folder, or select several notes in the file explorer, to export one PDF per note or one PDF with all of them.
+- **Two styles**: **Report** (serif headings with a rule under them) and **Large print** (bigger text, more space).
+- Properties `pdf_title_page`, `pdf_toc` and `pdf_toc_depth`.
+
+### Changed
+- The header, footer and page numbers are now drawn by the page itself (CSS page margin boxes) instead of Chromium's header templates. They look the same; the change lets the title page leave them out and turned pages keep them.
+- **New page before each H1** and **Bookmarks** moved to the **Document** tab.
+
 ## [0.3.0] - 2026-12-05
 
 More control over each export: custom margins, a file name and an export folder, presets, options set in a note's own properties, header and footer placeholders and positions, custom CSS, and a command that exports without opening the window.
@@ -99,7 +115,9 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.2.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.0...main
+[0.4.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.3.0...0.4.0
+[0.3.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.4...0.2.0
 [0.1.4]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.3...0.1.4
 [0.1.3]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3

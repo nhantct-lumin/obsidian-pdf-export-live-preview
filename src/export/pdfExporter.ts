@@ -1,4 +1,5 @@
 import { type App, type TFile, TFolder, getLinkpath } from 'obsidian';
+import { type RenderedPart, type TitlePageInfo, assembleBody, titlePageInfo } from '../shared/documentParts';
 import { buildDocument, localDate, printOptions } from '../shared/exportHtml';
 import { prepareMarkdown } from '../shared/exportMarkdown';
 import type { ExportOptions } from '../shared/exportOptions';
@@ -26,12 +27,49 @@ export class PdfExporter {
 	}
 
 	async build(file: TFile, o: ExportOptions): Promise<ArrayBuffer> {
+		const part = await this.renderPart(file, o, '');
+		const cover = o.titlePage ? titlePageInfo(this.frontmatter(file), file.basename) : null;
+		return this.print([part], o, file.basename, cover);
+	}
+
+	/**
+	 * Several notes in one PDF, in the order given, each starting on a new page.
+	 * `headingPerNote` starts each note with its name as a heading, so the
+	 * bookmarks and the contents list the notes. Returns null when stopped.
+	 */
+	async buildCombined(
+		files: readonly TFile[],
+		o: ExportOptions,
+		title: string,
+		run: { headingPerNote: boolean; onProgress?: (done: number, total: number) => void; stopped?: () => boolean },
+	): Promise<ArrayBuffer | null> {
+		const parts: RenderedPart[] = [];
+		const partOptions: ExportOptions = { ...o, titleFromFileName: run.headingPerNote };
+		for (const [i, file] of files.entries()) {
+			if (run.stopped?.()) return null;
+			run.onProgress?.(i, files.length);
+			parts.push(await this.renderPart(file, partOptions, `n${i + 1}-`));
+		}
+		if (run.stopped?.()) return null;
+		run.onProgress?.(files.length, files.length);
+		return this.print(parts, o, title, o.titlePage ? { title } : null);
+	}
+
+	private async renderPart(file: TFile, o: ExportOptions, idPrefix: string): Promise<RenderedPart> {
 		const md = await this.app.vault.cachedRead(file);
 		// Nothing that loads from the web may reach Obsidian's renderer: it would be fetched while rendering.
 		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o)), await this.embedsThatLoadFromWeb(file));
-		const { html, css } = await this.renderer.render(offline, file.path);
-		const page = buildDocument(html, file.basename, o, css, this.customCss());
-		return printHtmlToPdf(page, printOptions(o, { file: file.basename, date: localDate(new Date()) }));
+		return this.renderer.render(offline, file.path, idPrefix);
+	}
+
+	private print(parts: RenderedPart[], o: ExportOptions, title: string, cover: TitlePageInfo | null): Promise<ArrayBuffer> {
+		const body = assembleBody(parts, o, cover);
+		const page = buildDocument(body.html, title, o, body.css, this.customCss(), { file: title, date: localDate(new Date()) });
+		return printHtmlToPdf(page, printOptions(o));
+	}
+
+	private frontmatter(file: TFile): Record<string, unknown> | undefined {
+		return this.app.metadataCache.getFileCache(file)?.frontmatter;
 	}
 
 	/**
@@ -88,10 +126,14 @@ export class PdfExporter {
 	 * `to.folder` the export folder from settings (default: next to the note).
 	 */
 	async save(file: TFile, bytes: ArrayBuffer, to: { folder?: string; name?: string } = {}): Promise<string> {
-		const folder = this.folderFor(file, to.folder);
-		await this.ensureFolder(folder);
-		const base = exportFileName(to.name ?? '', file.basename);
-		const path = availablePath(folder, base, 'pdf', (p) => this.app.vault.getAbstractFileByPath(p) !== null);
+		return this.saveAs(this.folderFor(file, to.folder), exportFileName(to.name ?? '', file.basename), bytes);
+	}
+
+	/** Saves `<base>.pdf` in `folder` (created when missing), or `<base> 2.pdf`... Never overwrites. */
+	async saveAs(folder: string, base: string, bytes: ArrayBuffer): Promise<string> {
+		const f = cleanFolder(folder);
+		await this.ensureFolder(f);
+		const path = availablePath(f, exportFileName(base, 'Export'), 'pdf', (p) => this.app.vault.getAbstractFileByPath(p) !== null);
 		await this.app.vault.createBinary(path, bytes);
 		return path;
 	}

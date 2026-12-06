@@ -380,6 +380,11 @@
 	max-width: 14em;
 }
 
+.lumin-batch-list,
+.lumin-batch-status {
+	color: var(--text-muted);
+}
+
 .lumin-export-note-props {
 	flex: none;
 	margin-bottom: var(--size-4-2);
