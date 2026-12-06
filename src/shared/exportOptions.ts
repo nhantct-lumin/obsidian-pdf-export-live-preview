@@ -6,13 +6,15 @@
 export const PAGE_SIZES = ['A4', 'Letter', 'Legal', 'A5', 'A3'] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
 
-export const EXPORT_STYLES = ['clean', 'formal', 'compact'] as const;
+export const EXPORT_STYLES = ['clean', 'formal', 'compact', 'report', 'large'] as const;
 export type ExportStyle = (typeof EXPORT_STYLES)[number];
 
 export const STYLE_LABELS: Record<ExportStyle, string> = {
 	clean: 'Clean (sans-serif)',
 	formal: 'Formal (serif, for contracts)',
 	compact: 'Compact (smaller, tighter)',
+	report: 'Report (serif headings, numbered look)',
+	large: 'Large print (bigger text, more space)',
 };
 
 export const ALIGNMENTS = ['left', 'center', 'right'] as const;
@@ -58,6 +60,12 @@ export interface ExportOptions {
 	footerAlign: Alignment;
 	/** Where the page number sits in the bottom margin. */
 	pageNumberAlign: Alignment;
+	/** Start with a title page from the note's properties, with no header or footer. */
+	titlePage: boolean;
+	/** Add a contents page with links to the headings. */
+	toc: boolean;
+	/** Deepest heading level listed in the contents. */
+	tocDepth: number;
 }
 
 export const MARGIN_SIDES = ['top', 'right', 'bottom', 'left'] as const;
@@ -115,6 +123,9 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	headerAlign: 'left',
 	footerAlign: 'left',
 	pageNumberAlign: 'right',
+	titlePage: false,
+	toc: false,
+	tocDepth: 3,
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -162,7 +173,25 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		headerAlign: align(r.headerAlign, d.headerAlign),
 		footerAlign: align(r.footerAlign, d.footerAlign),
 		pageNumberAlign: align(r.pageNumberAlign, d.pageNumberAlign),
+		titlePage: bool(r.titlePage, d.titlePage),
+		toc: bool(r.toc, d.toc),
+		tocDepth: Math.round(clamp(r.tocDepth, 1, 6, d.tocDepth)),
 	};
+}
+
+/** Paper sizes in mm, portrait. */
+export const PAPER_MM: Record<PageSize, { width: number; height: number }> = {
+	A4: { width: 210, height: 297 },
+	Letter: { width: 215.9, height: 279.4 },
+	Legal: { width: 215.9, height: 355.6 },
+	A5: { width: 148, height: 210 },
+	A3: { width: 297, height: 420 },
+};
+
+/** The paper as printed, turned for landscape. */
+export function paperOf(o: Pick<ExportOptions, 'pageSize' | 'landscape'>): { width: number; height: number } {
+	const p = PAPER_MM[o.pageSize];
+	return o.landscape ? { width: p.height, height: p.width } : { ...p };
 }
 
 export function hasHeader(o: ExportOptions): boolean {

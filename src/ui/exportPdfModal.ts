@@ -52,10 +52,11 @@ const MARGIN_LABELS: Record<string, string> = { normal: 'Normal', narrow: 'Narro
 const MARGIN_SIDE_LABELS: Record<MarginSide, string> = { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' };
 
 /** The option tabs, in order. The watermark is on the Page tab (asked for 2026-12-04). */
-type TabId = 'page' | 'text' | 'marks';
+type TabId = 'page' | 'text' | 'doc' | 'marks';
 const TABS: ReadonlyArray<readonly [TabId, string]> = [
 	['page', 'Page'],
 	['text', 'Text'],
+	['doc', 'Document'],
 	['marks', 'Header and footer'],
 ];
 
@@ -389,9 +390,30 @@ export class ExportPdfModal extends Modal {
 			.setName('Hide properties')
 			.setDesc('Leave out the frontmatter. When off, it is printed as a code block.')
 			.addToggle((t) => t.setValue(o.hideFrontmatter).onChange((v) => this.change({ hideFrontmatter: v })));
+
+		el = panels.doc;
+		new Setting(el)
+			.setName('Title page')
+			.setDesc('A first page with the title, subtitle, author and date from the note\'s properties. It has no header or footer.')
+			.addToggle((t) => t.setValue(o.titlePage).onChange((v) => this.change({ titlePage: v })));
+		let depth: Setting | null = null;
+		new Setting(el)
+			.setName('Table of contents')
+			.setDesc('A page of links to the headings, after the title page.')
+			.addToggle((t) =>
+				t.setValue(o.toc).onChange((v) => {
+					this.change({ toc: v });
+					depth?.settingEl.toggle(v);
+				}),
+			);
+		depth = new Setting(el).setName('Contents depth').addDropdown((d) => {
+			for (let i = 1; i <= 6; i++) d.addOption(String(i), i === 1 ? 'Level 1 headings' : `Levels 1 to ${i}`);
+			d.setValue(String(o.tocDepth)).onChange((v) => this.change({ tocDepth: Number(v) }));
+		});
+		depth.settingEl.toggle(o.toc);
 		new Setting(el)
 			.setName('New page before each H1')
-			.setDesc('Type /// on its own line for a manual page break.')
+			.setDesc('Type /// on its own line for a page break, or /// landscape and /// portrait to turn the pages that follow.')
 			.addToggle((t) => t.setValue(o.breakBeforeH1).onChange((v) => this.change({ breakBeforeH1: v })));
 		new Setting(el)
 			.setName('Bookmarks')

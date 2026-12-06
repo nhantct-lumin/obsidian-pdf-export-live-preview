@@ -18,10 +18,10 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 |--------|---------|
 | **Live preview** | The real pages on the right, updated as you change options |
 | **Page** | Paper size (A4, Letter, Legal, A5, A3), portrait or landscape, margins (normal, narrow, wide, or custom in mm) |
-| **Text** | Three styles (clean, formal serif, compact), font size, title from the file name, show or hide properties |
-| **Page breaks** | Type `///` on its own line, or start a new page before every level-1 heading |
+| **Text** | Five styles (clean, formal serif, compact, report, large print), font size, title from the file name, show or hide properties |
+| **Document** | A title page from the note's `title`, `subtitle`, `author` and `date` properties, a table of contents with links to the headings, a new page before every level-1 heading, bookmarks |
+| **Page breaks** | Type `///` on its own line. `/// landscape` turns the pages that follow, `/// portrait` turns them back |
 | **Header and footer** | Your own text and page numbers, each on the left, in the centre or on the right. `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` are filled in |
-| **Bookmarks** | A PDF outline built from the headings |
 | **Watermark** | Text such as "Draft" printed large and faint across every page |
 | **File name** | The name the PDF is saved under (the note's name unless you change it) |
 | **Presets** | Save the options under a name ("Contract", "Handout") and pick them again later; rename or delete them in settings |
@@ -30,6 +30,8 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 The PDF is saved next to the note as `<note>.pdf` (or `<note> 2.pdf`; nothing is overwritten). To keep all exports in one place, set **Export folder** in the plugin settings; **Open after export** opens each PDF in a new tab. The options you pick are remembered for the next export; the file name is not.
 
 To export without the window, run **Export note to PDF with last options** (give it a hotkey under **Settings → Hotkeys**). It uses the options from your last export, the note's name and the export folder.
+
+To export several notes, right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. Make one PDF per note (each with its own `pdf_` properties) or one PDF with all of them, in file order, each note on a new page. You can stop between notes.
 
 #### Options in a note's properties
 
@@ -41,7 +43,7 @@ A note can carry its own export options. They are applied when that note is expo
 | `pdf_page_size` | `A4`, `Letter`, `Legal`, `A5` or `A3` |
 | `pdf_landscape` | `true` or `false` |
 | `pdf_margins` | `normal`, `narrow`, `wide`, one number in mm for every side, or a list of four: top, right, bottom, left |
-| `pdf_style` | `clean`, `formal` or `compact` |
+| `pdf_style` | `clean`, `formal`, `compact`, `report` or `large` |
 | `pdf_font_size` | 9 to 18 |
 | `pdf_header`, `pdf_footer` | Text. Leave the value as `""` for none |
 | `pdf_page_numbers` | `true` or `false` |
@@ -50,6 +52,9 @@ A note can carry its own export options. They are applied when that note is expo
 | `pdf_hide_properties` | `false` to print the properties as a code block |
 | `pdf_break_before_h1` | `true` to start a new page before each level-1 heading |
 | `pdf_bookmarks` | `true` or `false` |
+| `pdf_title_page` | `true` to start with a title page |
+| `pdf_toc` | `true` to add a table of contents |
+| `pdf_toc_depth` | 1 to 6: the deepest heading level in the contents |
 
 A value that isn't valid is ignored.
 

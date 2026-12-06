@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-38**
+**Next ID: D-39**
 
 ## Index
 
@@ -354,3 +354,11 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - **Context:** Some notes always need the same export (a contract on Letter with a watermark). Picking the options again each time, or remembering to pick a preset, is easy to get wrong.
 - **Decision:** A note can set these properties: `pdf_preset`, `pdf_page_size`, `pdf_landscape`, `pdf_margins`, `pdf_style`, `pdf_font_size`, `pdf_header`, `pdf_footer`, `pdf_page_numbers`, `pdf_watermark`, `pdf_title`, `pdf_hide_properties`, `pdf_break_before_h1`, `pdf_bookmarks`. Names are snake case with a `pdf_` prefix, so they sort together in the properties list and don't clash with the tracking properties (`lumin_…`). The order is: the remembered options, replaced by `pdf_preset` when that preset exists, then each other property. A value that isn't valid is ignored without a message. The plugin only reads these properties; it never writes them. While a note has any that apply, the export window says which, and changes made there are not saved as the remembered options.
 - **Consequences:** The options of such a note can't leak into the next export of another note. The cost: a change made in the window for such a note is lost when the window closes, unless it is written into the properties by hand. Header and footer positions and the page number text have no property yet. The properties are read from Obsidian's metadata cache, so a note edited a moment ago may still show its old values.
+
+<a id="d-38"></a>
+## D-38 · Header, footer and page setup move to CSS `@page`; the contents page has no page numbers
+
+- **Date:** 2026-12-05 · **Status:** Accepted · Changes how 6.5 is drawn
+- **Context:** 0.4.0 needs a title page without header or footer, and single pages in landscape. Chromium's header and footer templates are the same on every page and can't be turned off for one page. A spike on 2026-12-05 (Electron's Chromium) showed that CSS page margin boxes (`@page { @top-left { … } }`) work, that `@page` margins win over printToPDF's margins, that named pages can have their own `size`, and that in-page `#id` links become PDF links.
+- **Decision:** Page size, margins, header, footer and page numbers are CSS `@page` rules built by `pageCss`; printToPDF gets `displayHeaderFooter: false` and `preferCSSPageSize: true`. `{{current}}` and `{{total}}` become `counter(page)` and `counter(pages)`; text is written as CSS strings with `<` escaped. The title page is a named page `lumin-cover` with no margins and no margin boxes; `/// landscape` and `/// portrait` wrap the following blocks in named pages `lumin-landscape` and `lumin-portrait`. The title page reads the `title`, `subtitle`, `author` (or `authors`) and `date` properties. The table of contents lists links only: Chromium doesn't support `target-counter()`, and a second print pass to find page numbers was judged too fragile for now.
+- **Consequences:** Header and footer look as before and can now differ per page. The title page counts as page 1. A watermark is a fixed element sized for the first page, so on a turned page it sits off centre. Contents page numbers would need a second pass (print, find each heading's page with pdf.js, print again) and are left for later.

@@ -11,7 +11,7 @@
  * Pure string work, no Obsidian.
  */
 
-import { escapeHtml } from './exportHtml';
+import { escapeHtml } from './html';
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const INLINE_CODE = /(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_EXPORT_CSS_LENGTH, sanitizeSettings } from '../src/settings';
-import { EXPORT_CSP, buildDocument, localDate, pageNumberHtml, printOptions } from '../src/shared/exportHtml';
+import { EXPORT_CSP, buildDocument, cssString, localDate, marginContent, pageCss } from '../src/shared/exportHtml';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, MARGIN_PRESETS, sanitizeExportOptions } from '../src/shared/exportOptions';
 import type { ExportPreset } from '../src/shared/exportPresets';
 import { NOTE_PROPS, optionsForNote } from '../src/shared/noteExportOptions';
@@ -8,25 +8,27 @@ import { NOTE_PROPS, optionsForNote } from '../src/shared/noteExportOptions';
 const opts = (over: Partial<ExportOptions> = {}): ExportOptions => ({ ...DEFAULT_EXPORT_OPTIONS, ...over });
 const ctx = { file: 'My <note>', date: '2026-12-04' };
 
-/** The text of the left, centre and right slot of a header or footer template. */
-function slots(template: string): string[] {
-	return [...template.matchAll(/<span style="text-align:(?:left|center|right);">(.*?)<\/span>(?=<span style|<\/div>)/g)].map((m) => m[1]!);
+/** The margin boxes in the page CSS, as box name → content. */
+function boxes(css: string): Record<string, string> {
+	const first = css.split('\n')[0]!;
+	return Object.fromEntries([...first.matchAll(/@((?:top|bottom)-(?:left|center|right)) \{ content: (.*?); font-family/g)].map((m) => [m[1]!, m[2]!]));
 }
 
 describe('header and footer placeholders (6.5)', () => {
-	it('fills in {{file}} and {{date}}, escaped', () => {
-		expect(pageNumberHtml('{{file}} · {{date}}', ctx)).toBe('My &lt;note&gt; · 2026-12-04');
-		expect(pageNumberHtml('{{current}}/{{total}}', ctx)).toBe('<span class="pageNumber"></span>/<span class="totalPages"></span>');
-		expect(pageNumberHtml('{{file}}')).toBe('<span class="title"></span>');
-		expect(pageNumberHtml('{{date}}')).toBe('');
-		expect(pageNumberHtml('{{nope}} <b>')).toBe('{{nope}} &lt;b&gt;');
+	it('fills in {{file}} and {{date}}, escaped for CSS', () => {
+		expect(marginContent('{{file}} · {{date}}', ctx)).toBe('"My \\3C note>" " · " "2026-12-04"');
+		expect(marginContent('{{current}}/{{total}}', ctx)).toBe('counter(page) "/" counter(pages)');
+		expect(marginContent('{{file}}', { title: 'T' })).toBe('"T"');
+		expect(marginContent('{{date}}')).toBe('""');
+		expect(marginContent('{{nope}}')).toBe('"{{nope}}"');
+		expect(cssString('a\\b "c"\nd')).toBe('"a\\\\b \\"c\\" d"');
 	});
 
 	it('works in the header, the footer and the page number text', () => {
-		const p = printOptions(opts({ headerText: '{{file}}', footerText: 'Printed {{date}}', pageNumberFormat: '{{current}} of {{total}} · {{file}}' }), ctx);
-		expect(p.headerTemplate).toContain('My &lt;note&gt;');
-		expect(p.footerTemplate).toContain('Printed 2026-12-04');
-		expect(p.footerTemplate).toContain('<span class="totalPages"></span> · My &lt;note&gt;');
+		const b = boxes(pageCss(opts({ headerText: '{{file}}', footerText: 'Printed {{date}}', pageNumberFormat: '{{current}} of {{total}} · {{file}}' }), ctx));
+		expect(b['top-left']).toBe('"My \\3C note>"');
+		expect(b['bottom-left']).toBe('"Printed " "2026-12-04"');
+		expect(b['bottom-right']).toBe('counter(page) " of " counter(pages) " · " "My \\3C note>"');
 	});
 
 	it('formats the date in local time', () => {
@@ -38,23 +40,20 @@ describe('header and footer placeholders (6.5)', () => {
 describe('header and footer position (6.5)', () => {
 	it('keeps the old layout by default: text left, page number right', () => {
 		expect(DEFAULT_EXPORT_OPTIONS).toMatchObject({ headerAlign: 'left', footerAlign: 'left', pageNumberAlign: 'right' });
-		const p = printOptions(opts({ headerText: 'H', footerText: 'F', pageNumberFormat: 'N' }));
-		expect(slots(p.headerTemplate)).toEqual(['H', '', '']);
-		expect(slots(p.footerTemplate)).toEqual(['F', '', 'N']);
-		expect(p.footerTemplate).toContain('justify-content:space-between');
+		expect(boxes(pageCss(opts({ headerText: 'H', footerText: 'F', pageNumberFormat: 'N' })))).toEqual({ 'top-left': '"H"', 'bottom-left': '"F"', 'bottom-right': '"N"' });
 	});
 
-	it('puts each piece in its slot and centres with a three-column grid', () => {
-		const p = printOptions(opts({ headerText: 'H', headerAlign: 'right', footerText: 'F', footerAlign: 'right', pageNumberFormat: 'N', pageNumberAlign: 'center' }));
-		expect(slots(p.headerTemplate)).toEqual(['', '', 'H']);
-		expect(slots(p.footerTemplate)).toEqual(['', 'N', 'F']);
-		expect(p.footerTemplate).toContain('grid-template-columns:1fr auto 1fr');
-		expect(p.headerTemplate).not.toContain('grid-template-columns');
+	it('puts each piece in its margin box', () => {
+		const css = pageCss(opts({ headerText: 'H', headerAlign: 'right', footerText: 'F', footerAlign: 'right', pageNumberFormat: 'N', pageNumberAlign: 'center' }));
+		expect(boxes(css)).toEqual({ 'top-right': '"H"', 'bottom-center': '"N"', 'bottom-right': '"F"' });
 	});
 
-	it('joins the footer text and the page number when they share a slot', () => {
-		const p = printOptions(opts({ footerText: 'F', footerAlign: 'center', pageNumberFormat: 'N', pageNumberAlign: 'center' }));
-		expect(slots(p.footerTemplate)).toEqual(['', 'F · N', '']);
+	it('joins the footer text and the page number when they share a box', () => {
+		expect(boxes(pageCss(opts({ footerText: 'F', footerAlign: 'center', pageNumberFormat: 'N', pageNumberAlign: 'center' })))).toEqual({ 'bottom-center': '"F" " · " "N"' });
+	});
+
+	it('has no margin boxes when there is no header, footer or page number', () => {
+		expect(boxes(pageCss(opts({ pageNumbers: false })))).toEqual({});
 	});
 
 	it('round-trips through sanitizeExportOptions and drops bad values', () => {

@@ -31,6 +31,9 @@ export const NOTE_PROPS = {
 	hideProperties: 'pdf_hide_properties',
 	breakBeforeH1: 'pdf_break_before_h1',
 	bookmarks: 'pdf_bookmarks',
+	titlePage: 'pdf_title_page',
+	toc: 'pdf_toc',
+	tocDepth: 'pdf_toc_depth',
 } as const;
 
 function readBool(v: unknown): boolean | null {
@@ -116,5 +119,8 @@ export function optionsForNote(
 	set(NOTE_PROPS.hideProperties, readBool(fm[NOTE_PROPS.hideProperties]), (hideFrontmatter) => ({ hideFrontmatter }));
 	set(NOTE_PROPS.breakBeforeH1, readBool(fm[NOTE_PROPS.breakBeforeH1]), (breakBeforeH1) => ({ breakBeforeH1 }));
 	set(NOTE_PROPS.bookmarks, readBool(fm[NOTE_PROPS.bookmarks]), (outline) => ({ outline }));
+	set(NOTE_PROPS.titlePage, readBool(fm[NOTE_PROPS.titlePage]), (titlePage) => ({ titlePage }));
+	set(NOTE_PROPS.toc, readBool(fm[NOTE_PROPS.toc]), (toc) => ({ toc }));
+	set(NOTE_PROPS.tocDepth, readNumber(fm[NOTE_PROPS.tocDepth]), (tocDepth) => ({ tocDepth }));
 	return { options: sanitizeExportOptions(o), used };
 }

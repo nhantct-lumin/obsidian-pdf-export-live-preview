@@ -1,5 +1,7 @@
 import { type App, Component, FileSystemAdapter, MarkdownRenderer, type TFile, arrayBufferToBase64, finishRenderMath, getIcon } from 'obsidian';
+import { type RenderedPart, type TocHeading, headingId, orientationRuns } from '../shared/documentParts';
 import { EMBED_HEADING_CLASS, calloutIconIds, isRedundantEmbedTitle, mathCss } from '../shared/exportHtml';
+import { ORIENT_CLASS, type Orientation } from '../shared/exportMarkdown';
 
 /**
  * Renders Markdown to standalone HTML with Obsidian's own renderer.
@@ -47,10 +49,12 @@ export class NoteRenderer {
 	constructor(private readonly app: App) {}
 
 	/**
-	 * Renders `markdown` as if it were in `sourcePath`. Returns body HTML, and
-	 * the extra CSS that HTML needs (MathJax's layout rules, when there is math).
+	 * Renders `markdown` as if it were in `sourcePath`. Returns body HTML, the
+	 * extra CSS that HTML needs (MathJax's layout rules, when there is math), and
+	 * the headings with the ids given to them for the contents page. `idPrefix`
+	 * keeps ids apart when several notes go into one PDF.
 	 */
-	async render(markdown: string, sourcePath: string): Promise<{ html: string; css: string }> {
+	async render(markdown: string, sourcePath: string, idPrefix = ''): Promise<RenderedPart> {
 		// Rendered inside the document, off screen: Mermaid measures text while it
 		// draws, which it can't do in a detached element (diagrams printed as code).
 		const host = activeDocument.body.createDiv({ cls: 'lumin-export-render-host' });
@@ -65,17 +69,60 @@ export class NoteRenderer {
 			this.dropEmbedTitles(el);
 			this.flattenEmbedHeadings(el);
 			this.fillCalloutIcons(el);
+			this.applyOrientation(el);
+			const headings = this.nameHeadings(el, idPrefix);
 			await this.inlineImages(el, sourcePath);
 			const css = el.querySelector('mjx-container') ? await this.mathStyles() : '';
 			const xs = new XMLSerializer();
 			const html = Array.from(el.childNodes)
 				.map((n) => xs.serializeToString(n))
 				.join('');
-			return { html, css };
+			return { html, css, headings };
 		} finally {
 			component.unload();
 			host.remove();
 		}
+	}
+
+	/**
+	 * Gives the note's own headings ids, so the contents page can link to them,
+	 * and lists them. Headings in callouts and tables are left out; headings in
+	 * embeds are no longer headings (see flattenEmbedHeadings).
+	 */
+	private nameHeadings(el: HTMLElement, idPrefix: string): TocHeading[] {
+		const used = new Set<string>();
+		const out: TocHeading[] = [];
+		for (const h of Array.from(el.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))) {
+			if (h.closest('.callout, table')) continue;
+			const text = (h.textContent ?? '').replace(/\s+/g, ' ').trim();
+			const id = headingId(text, used, idPrefix);
+			h.id = id;
+			out.push({ level: Number(h.tagName.slice(1)), text, id });
+		}
+		return out;
+	}
+
+	/**
+	 * `/// landscape` and `/// portrait` leave a marker block. Everything after a
+	 * marker, up to the next one, is wrapped in a block printed on pages of that
+	 * orientation (a CSS named page, see pageCss).
+	 */
+	private applyOrientation(el: HTMLElement): void {
+		const blocks = Array.from(el.children);
+		const markers = blocks.map((b): Orientation | null => {
+			const m = b.classList.contains(ORIENT_CLASS) ? b : b.querySelector(`.${ORIENT_CLASS}`);
+			if (!m) return null;
+			return m.classList.contains(`${ORIENT_CLASS}-landscape`) ? 'landscape' : 'portrait';
+		});
+		if (!markers.some((m) => m !== null)) return;
+		for (const run of orientationRuns(markers)) {
+			const wrap = createDiv({ cls: `lumin-${run.orientation}` });
+			blocks[run.from]!.before(wrap);
+			wrap.append(...blocks.slice(run.from, run.to));
+		}
+		blocks.forEach((b, i) => {
+			if (markers[i] !== null) b.remove();
+		});
 	}
 
 	/** Gives embeds a moment to render, images a moment to load and diagrams time to draw. */
