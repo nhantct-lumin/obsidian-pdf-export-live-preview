@@ -9,7 +9,7 @@ _Last updated: 2026-12-05 · branch `main`_
 | Area | State |
 |------|-------|
 | MVP code (Phases 0–5) | ✅ Done |
-| Unit tests | ✅ 266 passing (`npm test`) |
+| Unit tests | ✅ 287 passing (`npm test`) |
 | Signing (send, status, cancel, signed copy) | ⏸ **Switched off** behind `FEATURES.signing` until there is a clearer plan; the API is on a paid quota ([D-28](DECISIONS.md#d-28)) |
 | UX review of the panel | ✅ Five steps built ([UX_PLAN.md](UX_PLAN.md), [D-29](DECISIONS.md#d-29)); manual pass T-9.x not run |
 | Lint (`eslint-plugin-obsidianmd`) | ✅ 0 errors, 0 warnings |
@@ -18,9 +18,9 @@ _Last updated: 2026-12-05 · branch `main`_
 | Manual checklist ([TESTING.md](TESTING.md)) | ✅ Closed 2026-12-04 (step 2) |
 | Open product/API questions | ✅ No longer gate the release (step 3 closed 2026-12-04). Unanswered ones stay listed in [PRD §10](PRD.md#10-open-questions) for the backlog |
 | Repository | ✅ Published from [nhantct-lumin/obsidian-pdf-export-live-preview](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview) (public, renamed from `nhantct-lumin/lumin-for-obsidian`). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
-| Release | ✅ [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
+| Release | ✅ [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
 | Directory submission | ✅ Submitted on community.obsidian.md (2026-12-04) |
-| Next | 📝 Run T-6.14 to T-6.20 and T-6.10 in Obsidian (0.3.0 shipped before the manual pass), then 0.4.0 longer documents ([below](#roadmap-after-014)) |
+| Next | 📝 Run T-7.1 to T-7.6, T-6.14 to T-6.20 and T-6.10 in Obsidian (0.3.0 and 0.4.0 shipped before the manual pass) |
 
 ## Phases (done)
 
@@ -143,13 +143,20 @@ Goal: fewer reasons to fall back to another export plugin.
 
 **Done when** each option round-trips through `sanitizeExportOptions` with a test, and the README option table lists it.
 
-### 7. Release 0.4.0 · Longer documents — owner: dev
+### 7. Release 0.4.0 · Longer documents — owner: dev · ✅ released 2026-12-06
+
+> ✅ Released as [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) on 2026-12-06. 7.1–7.5 shipped with unit tests and a print-harness check, but before the manual pass: T-7.1 to T-7.6 are still open, so their boxes stay unticked until they pass in Obsidian.
 
 - [ ] **7.1 Table of contents (M).** A generated contents page from the headings, with a depth setting. Page numbers in it need a second print pass; ship links without numbers first if that proves fragile.
+  - Done in code, waiting for an Obsidian check (T-7.1): option `toc` and `tocDepth` on a new **Document** tab; links without page numbers (Chromium has no `target-counter`, D-38). Checked in the print harness: links land on the right pages.
 - [ ] **7.2 Title page (S–M).** Title, optional subtitle, author and date from properties, on its own page without header or footer.
+  - Done in code, waiting for an Obsidian check (T-7.2): option `titlePage`; a named page `lumin-cover` with no margins and every margin box set to `none`. Needed the header and footer to move from Chromium templates to CSS margin boxes (D-38).
 - [ ] **7.3 Landscape for single pages (M, spike first).** `/// landscape` and `/// portrait`, from FR-E7. Needs CSS named pages and `preferCSSPageSize`, which changes how margins and the header band are set, so check it against 6.1 and 6.5.
+  - Spike done 2026-12-05: Chromium honours CSS named pages with their own `size`, keeps `@page` margins over printToPDF's, and draws margin boxes on turned pages. Done in code, waiting for an Obsidian check (T-7.3). Known gap: the watermark is placed for the first page's size, so on a turned page it sits off centre.
 - [ ] **7.4 Export several notes (L).** Select notes or a folder in the file explorer → one PDF per note, or one combined PDF in file order with a page break between notes. Needs a progress notice and a cancel.
+  - Done in code, waiting for an Obsidian check (T-7.4): folder menu **Export folder to PDF**, multi-select **Export N notes to PDF**; one PDF per note or one combined; progress, stop between notes, up to 200 notes. No upload offer after a batch.
 - [ ] **7.5 More styles (S each).** For example a report style and a large-print style. Driven by requests after listing.
+  - Done in code (T-7.5): **Report** and **Large print** (font size × 1.35).
 
 ### 8. After listing: keep the directory entry healthy — owner: dev, ongoing
 
