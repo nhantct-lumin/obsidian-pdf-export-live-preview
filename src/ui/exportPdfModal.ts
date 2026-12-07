@@ -150,7 +150,8 @@ export class ExportPdfModal extends Modal {
 		private readonly exporter: PdfExporter,
 		initial: ExportOptions,
 		private readonly remember: (o: ExportOptions) => void,
-		private readonly onSaved: (path: string) => void,
+		/** After saving: the PDF's path, the options and the file name used. */
+		private readonly onSaved: (path: string, used: { options: ExportOptions; name: string; selection: boolean }) => void,
 		ctx: ExportContext = {},
 	) {
 		super(app);
@@ -825,7 +826,7 @@ export class ExportPdfModal extends Modal {
 			if (this.closed) return;
 			const path = await this.exporter.save(this.file, bytes, { folder: this.exportFolder, name: this.fileName });
 			this.close();
-			this.onSaved(path);
+			this.onSaved(path, { options: { ...this.opts }, name: exportFileName(this.fileName, this.defaultName), selection: this.selection !== null });
 		} catch (e) {
 			if (this.closed || e instanceof ExportStoppedError) return;
 			this.statusEl.setText(`Export failed: ${describeError(e)}`);

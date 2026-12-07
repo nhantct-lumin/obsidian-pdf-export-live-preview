@@ -53,6 +53,7 @@ Import rules. They're enforced by `eslint.config.mts` (`no-restricted-imports`, 
 | `signatureForm.ts` | Signature form model, defaults (due date in 14 days), `validateForm` |
 | `panelItems.ts` | `buildPanelItems` (zones `local` / `uploaded`, upload date with an Activity-log fallback), `filterItems`, `countByZone`, `describeItem` (the line under a file), `zoneLabel`, `zoneTooltip`, `viewHint` |
 | `changes.ts` | `changedSinceUpload` (size / mtime against the note's snapshot), `changeSinceUpload` (`none` / `edited` / `unknown` for notes without a snapshot), `sha256Hex`, `snapshotOf` |
+| `exportLinks.ts` | Which notes each exported PDF came from and the options used ([D-42](DECISIONS.md#d-42)): `addExportLink` (cap 200), `renameInExportLinks` (files and folders), `dropExportLinks`, `serializeExportLinks` (options stored as changes from the defaults), `sanitizeExportLinks`, `againPlan` (what **Export again** does) |
 | `activity.ts` | Activity log entries: `addActivity` (cap 200), `sanitizeActivity`, `renameInActivity`, `describeActivity`, `groupByDay`, `lastUploadOf` (duplicate-upload warning, upload-date fallback). Never holds signer details |
 
 ### `src/local/` (vault, no network)
@@ -85,7 +86,7 @@ The page carries a CSP (`default-src 'none'; img-src data:`), so printing can't 
 | `luminClient.ts` | **The only HTTP client.** `call()` adds `X-API-Key`, sets `throw: false`, retries 429/503 up to 2 times (honours `Retry-After`, capped at 30 s), and maps errors. Endpoints: `getUserInfo`, `getWorkspaceInfo`, `testKey`, `uploadDocument`*, `sendSignatureRequest`*, `getSignatureRequest`, `cancelSignatureRequest`, `downloadSignedFile`. *Requires a gate ticket. |
 | `multipart.ts` | `flattenFields` (bracket notation) and `buildMultipart` into an `ArrayBuffer` |
 | `gateTicket.ts` | Opaque single-use tickets: `issueTicket`, `consumeTicket` (checks file name, size, recipients, and remaining uses) |
-| `uploadGate.ts` | `UploadGate.approve(plan)`: validates the plan, asks the user (always for `sign`, optionally for `share`), issues a ticket |
+| `uploadGate.ts` | `UploadGate.approve(plan)`: validates the plan, asks the user (always for `sign`, optionally for `share`), issues a ticket. `approveMany(plan)`: several Local PDFs after one confirmation that is always shown, one ticket per file ([D-43](DECISIONS.md#d-43)) |
 | `cloudService.ts` | Use cases: `connect`, `testConnection`, `disconnect`, `share`, `sendForSignature`, `cancel`, `refresh`, `refreshAll`, `pendingRecords`, `downloadSigned`, `uploadNewVersion`. Records the upload snapshot, and reports each action to the optional `log` dependency (Activity) |
 | `statusPoller.ts` | Interval polling with the run conditions (panel open, connected, something pending) and suspension on auth errors |
 | `credentials.ts` | `SecretStorageCredentials` (ID `lumin-api-key`; clearing writes `''`) |

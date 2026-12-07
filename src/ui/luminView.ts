@@ -1,16 +1,20 @@
 import { ItemView, Menu, type WorkspaceLeaf, debounce, setIcon } from 'obsidian';
 import type { TrackingStore } from '../local/trackingStore';
 import type { VaultFileInfo } from '../local/vaultPort';
+import { type ExportLink, canExportAgain } from '../shared/exportLinks';
 import {
 	type PanelItem,
 	type ZoneFilter,
 	buildPanelItems,
+	canSelectForUpload,
 	countByZone,
 	describeItem,
 	filterItems,
+	selectedForUpload,
 	viewHint,
 	zoneTooltip,
 } from '../shared/panelItems';
+import { basename } from '../shared/paths';
 import { ACTIVITY_ICON, type ActivityEntry, describeActivity, groupByDay, lastUploadOf } from '../shared/activity';
 import { canCancel, canDownload, canRefresh, canSend } from '../shared/state';
 import type { TrackingRecord } from '../shared/types';
@@ -22,6 +26,10 @@ export interface ViewActions {
 	openFile(path: string): void;
 	/** Upload a Local PDF (asks to connect first if needed). */
 	upload?(path: string): void;
+	/** Upload several Local PDFs after one confirmation (D-43). */
+	uploadMany?(paths: string[]): void;
+	/** Export the PDF's notes again with the options it was made with, as a new copy (D-42). */
+	exportAgain?(pdfPath: string): void;
 	/** Open the uploaded document in Lumin on the web. */
 	view?(record: TrackingRecord): void;
 	/** Upload the edited local file as a new Lumin document. */
@@ -37,6 +45,8 @@ export interface ViewHost {
 	store: TrackingStore;
 	listPdfs(): VaultFileInfo[];
 	isConnected(): boolean;
+	/** The notes and options a PDF was exported from on this device, or null (D-42). */
+	exportLink(path: string): ExportLink | null;
 	/** Activity log, newest first. */
 	activity(): readonly ActivityEntry[];
 	clearActivity(): void;
@@ -49,8 +59,14 @@ export interface ViewHost {
 
 type Tab = 'files' | 'activity';
 
-const FILTERS: ZoneFilter[] = ['all', 'local', 'uploaded'];
-const FILTER_LABEL: Record<ZoneFilter, string> = { all: 'All', local: 'Local', uploaded: 'Uploaded' };
+const FILTERS: ZoneFilter[] = ['all', 'local', 'uploaded', 'exported'];
+const FILTER_LABEL: Record<ZoneFilter, string> = { all: 'All', local: 'Local', uploaded: 'Uploaded', exported: 'Exported' };
+const FILTER_TIP: Record<ZoneFilter, string> = {
+	all: 'Every PDF in this vault',
+	local: 'Only in this vault: never uploaded',
+	uploaded: 'Uploaded to Lumin at some point',
+	exported: 'Exported from a note with this plugin, on this device',
+};
 
 /**
  * The Lumin panel, in two tabs:
@@ -62,6 +78,10 @@ export class LuminView extends ItemView {
 	private tab: Tab = 'files';
 	private zone: ZoneFilter = 'all';
 	private query = '';
+	/** Picking Local PDFs to upload together (D-43). */
+	private selecting = false;
+	private readonly picked = new Set<string>();
+	private selectBarEl!: HTMLElement;
 	private tabsEl!: HTMLElement;
 	private filesEl!: HTMLElement;
 	private activityEl!: HTMLElement;
@@ -106,6 +126,7 @@ export class LuminView extends ItemView {
 		});
 		this.toolbarEl = this.filesEl.createDiv({ cls: 'lumin-toolbar' });
 		this.listEl = this.filesEl.createDiv({ cls: 'lumin-list', attr: { role: 'list' } });
+		this.selectBarEl = this.filesEl.createDiv({ cls: 'lumin-select-bar' });
 		this.cleanups.push(this.host.store.onChange(() => this.requestRender()));
 		this.cleanups.push(this.host.onVaultChange(() => this.requestRender()));
 		this.render();
@@ -124,7 +145,12 @@ export class LuminView extends ItemView {
 
 	private items(): PanelItem[] {
 		const log = this.host.activity();
-		return buildPanelItems(this.host.listPdfs(), this.host.store.all(), (path) => lastUploadOf(log, path));
+		return buildPanelItems(
+			this.host.listPdfs(),
+			this.host.store.all(),
+			(path) => lastUploadOf(log, path),
+			(path) => this.host.exportLink(path),
+		);
 	}
 
 	private render(): void {
@@ -213,10 +239,12 @@ export class LuminView extends ItemView {
 		const counts = countByZone(this.items());
 		const chips = bar.createDiv({ cls: 'lumin-filters', attr: { role: 'tablist', 'aria-label': 'Filter by status' } });
 		for (const f of FILTERS) {
+			// Shown once there is something to filter, or while it is the filter in use.
+			if (f === 'exported' && counts.exported === 0 && this.zone !== 'exported') continue;
 			const b = chips.createEl('button', {
 				cls: 'lumin-filter',
 				text: `${FILTER_LABEL[f]} ${counts[f]}`,
-				attr: { role: 'tab', 'aria-selected': String(this.zone === f) },
+				attr: { role: 'tab', 'aria-selected': String(this.zone === f), title: FILTER_TIP[f] },
 			});
 			b.toggleClass('is-active', this.zone === f);
 			b.addEventListener('click', () => {
@@ -225,8 +253,18 @@ export class LuminView extends ItemView {
 			});
 		}
 		const a = this.host.actions;
+		const tools = bar.createDiv({ cls: 'lumin-row-actions' });
+		if (a.uploadMany && !this.selecting && this.items().some(canSelectForUpload)) {
+			const s = tools.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': 'Select PDFs to upload' } });
+			setIcon(s, 'list-checks');
+			s.addEventListener('click', () => {
+				this.selecting = true;
+				this.picked.clear();
+				this.render();
+			});
+		}
 		if (this.host.isConnected() && a.refreshAll) {
-			const r = bar.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': 'Refresh status' } });
+			const r = tools.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': 'Refresh status' } });
 			setIcon(r, 'refresh-cw');
 			r.addEventListener('click', () => a.refreshAll?.());
 		}
@@ -237,6 +275,7 @@ export class LuminView extends ItemView {
 		list.empty();
 		const all = this.items();
 		const items = filterItems(all, this.zone, this.query);
+		this.renderSelectBar(all, items);
 		if (!this.host.isConnected()) {
 			list.createDiv({ cls: 'lumin-hint', text: 'Local files stay on this device. Upload asks you to connect your Lumin account first.' });
 		}
@@ -248,7 +287,9 @@ export class LuminView extends ItemView {
 						? 'No matching PDFs.'
 						: this.zone === 'uploaded'
 							? 'Nothing uploaded yet. Upload a PDF to see it here.'
-							: 'Every PDF has been uploaded to Lumin.';
+							: this.zone === 'exported'
+								? 'No PDFs exported on this device yet, or they were moved out of the vault.'
+								: 'Every PDF has been uploaded to Lumin.';
 			list.createDiv({ cls: 'lumin-empty', text: empty });
 			return;
 		}
@@ -256,11 +297,58 @@ export class LuminView extends ItemView {
 		for (const item of items) this.renderRow(list, item, now);
 	}
 
+	/** The bar under the list while picking PDFs to upload: how many, select all, cancel, upload. */
+	private renderSelectBar(all: readonly PanelItem[], shown: readonly PanelItem[]): void {
+		const bar = this.selectBarEl;
+		bar.empty();
+		bar.toggle(this.selecting);
+		if (!this.selecting) return;
+		// Drop picks that were uploaded, moved or deleted meanwhile.
+		const still = new Set(selectedForUpload(all, this.picked));
+		for (const p of [...this.picked]) if (!still.has(p)) this.picked.delete(p);
+		const n = this.picked.size;
+		bar.createSpan({ cls: 'lumin-select-count', text: n === 0 ? 'Pick Local PDFs to upload' : `${n} selected` });
+		const buttons = bar.createDiv({ cls: 'lumin-row-actions' });
+		const selectable = shown.filter(canSelectForUpload);
+		const allPicked = selectable.length > 0 && selectable.every((i) => this.picked.has(i.path));
+		const toggleAll = buttons.createEl('button', { cls: 'lumin-primary', text: allPicked ? 'Clear' : 'Select all' });
+		toggleAll.setAttr('aria-label', allPicked ? 'Clear the selection' : 'Select every Local PDF shown');
+		if (selectable.length === 0) toggleAll.setAttr('disabled', 'true');
+		toggleAll.addEventListener('click', () => {
+			for (const i of selectable) {
+				if (allPicked) this.picked.delete(i.path);
+				else this.picked.add(i.path);
+			}
+			this.render();
+		});
+		const cancel = buttons.createEl('button', { cls: 'lumin-primary', text: 'Cancel' });
+		cancel.addEventListener('click', () => this.stopSelecting());
+		const go = buttons.createEl('button', { cls: 'lumin-primary mod-cta', text: n > 1 ? `Upload ${n}` : 'Upload' });
+		go.setAttr('aria-label', n === 1 ? 'Upload 1 PDF to Lumin' : `Upload ${n} PDFs to Lumin`);
+		if (n === 0) go.setAttr('disabled', 'true');
+		go.addEventListener('click', () => {
+			const paths = selectedForUpload(this.items(), this.picked);
+			if (paths.length === 0) return;
+			this.stopSelecting();
+			this.host.actions.uploadMany?.(paths);
+		});
+	}
+
+	private stopSelecting(): void {
+		this.selecting = false;
+		this.picked.clear();
+		this.render();
+	}
+
 	private renderRow(list: HTMLElement, item: PanelItem, now: number): void {
 		const a = this.host.actions;
 		const r = item.record;
 		const row = list.createDiv({ cls: `lumin-row is-${item.zone}`, attr: { role: 'listitem' } });
 		row.toggleClass('is-missing', item.missing);
+		if (this.selecting) {
+			this.renderPickRow(row, item, now);
+			return;
+		}
 
 		const main = row.createDiv({ cls: 'lumin-row-main', attr: { role: 'button', tabindex: '0', 'aria-label': `Open ${item.name}` } });
 		main.createDiv({ cls: 'lumin-row-title', text: item.name });
@@ -305,6 +393,29 @@ export class LuminView extends ItemView {
 		});
 	}
 
+	/** A row while picking PDFs to upload: a check box, the name and its line; no actions. */
+	private renderPickRow(row: HTMLElement, item: PanelItem, now: number): void {
+		const can = canSelectForUpload(item);
+		row.addClass('is-picking');
+		row.toggleClass('is-disabled', !can);
+		const box = row.createEl('input', { type: 'checkbox', cls: 'lumin-row-check' });
+		box.checked = this.picked.has(item.path);
+		box.disabled = !can;
+		box.setAttr('aria-label', can ? `Select ${item.name}` : `${item.name} can't be selected: it was already uploaded`);
+		const main = row.createDiv({ cls: 'lumin-row-main' });
+		main.createDiv({ cls: 'lumin-row-title', text: item.name });
+		const line = main.createDiv({ cls: `lumin-row-sub lumin-zone-${item.zone}` });
+		line.createSpan({ cls: 'lumin-row-subtext', text: can ? describeItem(item, now) : `${describeItem(item, now)} · Use Upload new version` });
+		if (!can) return;
+		const toggle = (): void => {
+			if (this.picked.has(item.path)) this.picked.delete(item.path);
+			else this.picked.add(item.path);
+			this.render();
+		};
+		box.addEventListener('change', toggle);
+		main.addEventListener('click', toggle);
+	}
+
 	private menu(item: PanelItem): Menu {
 		const a = this.host.actions;
 		const r = item.record;
@@ -313,6 +424,15 @@ export class LuminView extends ItemView {
 			m.addItem((i) => i.setTitle(title).setIcon(icon).onClick(fn));
 		};
 		if (!item.missing) add('Open PDF', 'file', () => a.openFile(item.path));
+		const link = item.exported;
+		if (link && !item.missing) {
+			const notes = link.notes.slice(0, 5);
+			for (const n of notes) {
+				const name = basename(n).replace(/\.md$/i, '');
+				add(link.notes.length === 1 ? 'Open note' : `Open note: ${name}`, 'file-text', () => a.openFile(n));
+			}
+			if (a.exportAgain && canExportAgain(link)) add('Export again', 'file-output', () => a.exportAgain?.(item.path));
+		}
 		if (a.send && !item.missing && canSend(item.state)) add('Send for signature', 'pen-line', () => a.send?.(item.path));
 		if (r) {
 			if (a.newVersion && !item.missing) {

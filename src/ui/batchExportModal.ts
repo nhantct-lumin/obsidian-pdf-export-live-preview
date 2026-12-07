@@ -2,6 +2,7 @@ import { type App, Modal, Setting, type TFile } from 'obsidian';
 import { describeError } from '../cloud/errors';
 import type { PdfExporter } from '../export/pdfExporter';
 import { MAX_BATCH_NOTES } from '../shared/documentParts';
+import type { NewExportLink } from '../shared/exportLinks';
 import type { ExportOptions } from '../shared/exportOptions';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 
@@ -14,8 +15,8 @@ export interface BatchExportHost {
 	lastOptions: () => ExportOptions;
 	/** The export folder from settings. Empty saves next to each note (or the first note, for one PDF). */
 	exportFolder: string;
-	/** Called with every saved PDF when the export ends, stopped or not. */
-	onDone: (paths: string[], mode: Mode, failed: string[]) => void;
+	/** Called with every saved PDF, and what it was made from, when the export ends, stopped or not. */
+	onDone: (saved: NewExportLink[], mode: Mode, failed: string[]) => void;
 }
 
 /**
@@ -142,7 +143,7 @@ export class BatchExportModal extends Modal {
 		this.stopRequested = false;
 		this.exportBtn?.setAttr('disabled', 'true');
 		this.cancelBtn?.setText('Stop');
-		const saved: string[] = [];
+		const saved: NewExportLink[] = [];
 		const failed: string[] = [];
 		const total = this.files.length;
 		try {
@@ -151,8 +152,10 @@ export class BatchExportModal extends Modal {
 					if (this.stopRequested) break;
 					this.statusEl.setText(`Exporting ${i + 1} of ${total}: ${file.basename}…`);
 					try {
-						const bytes = await this.exporter.build(file, this.host.optionsFor(file));
-						saved.push(await this.exporter.save(file, bytes, { folder: this.host.exportFolder }));
+						const options = this.host.optionsFor(file);
+						const bytes = await this.exporter.build(file, options);
+						const pdf = await this.exporter.save(file, bytes, { folder: this.host.exportFolder });
+						saved.push({ pdf, notes: [file.path], options, name: file.basename });
 					} catch (e) {
 						failed.push(`${file.basename}: ${describeError(e)}`);
 					}
@@ -160,13 +163,17 @@ export class BatchExportModal extends Modal {
 			} else {
 				const first = this.files[0]!;
 				const name = exportFileName(this.combinedName, this.sourceName ?? first.basename);
-				const bytes = await this.exporter.buildCombined(this.files, { ...this.host.lastOptions(), toc: this.contents }, name, {
+				const options: ExportOptions = { ...this.host.lastOptions(), toc: this.contents };
+				const bytes = await this.exporter.buildCombined(this.files, options, name, {
 					headingPerNote: this.headingPerNote,
 					stopped: () => this.stopRequested,
 					onProgress: (done, all) =>
 						this.statusEl.setText(done < all ? `Rendering ${done + 1} of ${all}: ${this.files[done]!.basename}…` : 'Printing the PDF…'),
 				});
-				if (bytes) saved.push(await this.exporter.saveAs(this.exporter.folderFor(first, this.host.exportFolder), name, bytes));
+				if (bytes) {
+					const pdf = await this.exporter.saveAs(this.exporter.folderFor(first, this.host.exportFolder), name, bytes);
+					saved.push({ pdf, notes: this.files.map((f) => f.path), options, name, headingPerNote: this.headingPerNote });
+				}
 			}
 		} catch (e) {
 			failed.push(describeError(e));

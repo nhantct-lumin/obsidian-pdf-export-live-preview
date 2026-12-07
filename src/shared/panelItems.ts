@@ -1,4 +1,5 @@
 import { changeSinceUpload, type ChangeState } from './changes';
+import { type ExportLink, sourceLabel } from './exportLinks';
 import { basename } from './paths';
 import { STATE_LABEL } from './state';
 import type { DocState, TrackingRecord } from './types';
@@ -15,7 +16,8 @@ import type { DocState, TrackingRecord } from './types';
  */
 
 export type Zone = 'local' | 'uploaded';
-export type ZoneFilter = 'all' | Zone;
+/** The filters above the list. `exported`: PDFs this plugin exported on this device (D-42). */
+export type ZoneFilter = 'all' | Zone | 'exported';
 
 export interface PdfFile {
 	path: string;
@@ -39,6 +41,8 @@ export interface PanelItem {
 	change: ChangeState;
 	/** When the file was last uploaded (epoch ms), or null when not recorded. */
 	uploadedAt: number | null;
+	/** The notes and options the PDF was exported from, when this plugin made it on this device. */
+	exported: ExportLink | null;
 }
 
 export const ZONE_LABEL: Record<Zone, string> = { local: 'Local', uploaded: 'Uploaded' };
@@ -70,6 +74,7 @@ export function buildPanelItems(
 	pdfs: readonly PdfFile[],
 	records: readonly TrackingRecord[],
 	lookupUpload: UploadDateLookup = () => null,
+	linkOf: (path: string) => ExportLink | null = () => null,
 ): PanelItem[] {
 	const bySource = new Map(records.map((r) => [r.sourcePath, r]));
 	const uploadedAt = (r: TrackingRecord): number | null => parseMs(r.uploadedAt) ?? parseMs(lookupUpload(r.sourcePath));
@@ -87,6 +92,7 @@ export function buildPanelItems(
 			missing: false,
 			change: changeSinceUpload(r, f),
 			uploadedAt: r ? uploadedAt(r) : null,
+			exported: linkOf(f.path),
 		};
 	});
 	const present = new Set(pdfs.map((f) => f.path));
@@ -104,6 +110,7 @@ export function buildPanelItems(
 			missing: true,
 			change: 'none',
 			uploadedAt: uploadedAt(r),
+			exported: null,
 		});
 	}
 	return items.sort((a, b) => activity(b) - activity(a) || a.name.localeCompare(b.name));
@@ -113,14 +120,25 @@ export function filterItems(items: readonly PanelItem[], zone: ZoneFilter, query
 	const q = query.trim().toLowerCase();
 	return items.filter(
 		(i) =>
-			(zone === 'all' || i.zone === zone) &&
+			(zone === 'all' || (zone === 'exported' ? i.exported !== null : i.zone === zone)) &&
 			(q === '' || i.path.toLowerCase().includes(q) || (i.record?.title ?? '').toLowerCase().includes(q)),
 	);
 }
 
 export function countByZone(items: readonly PanelItem[]): Record<ZoneFilter, number> {
 	const uploaded = items.filter((i) => i.zone === 'uploaded').length;
-	return { all: items.length, uploaded, local: items.length - uploaded };
+	const exported = items.filter((i) => i.exported !== null).length;
+	return { all: items.length, uploaded, local: items.length - uploaded, exported };
+}
+
+/** Only Local PDFs that are in the vault can be picked for an upload of several (D-43). */
+export function canSelectForUpload(i: PanelItem): boolean {
+	return i.zone === 'local' && !i.missing;
+}
+
+/** The picked paths that can still be uploaded, in list order. */
+export function selectedForUpload(items: readonly PanelItem[], picked: ReadonlySet<string>): string[] {
+	return items.filter((i) => canSelectForUpload(i) && picked.has(i.path)).map((i) => i.path);
 }
 
 /** "2 Dec", or "2 Dec 2025" when not this year. */
@@ -150,7 +168,7 @@ export function describeItem(i: PanelItem, now: number): string {
 	const parts = [zoneLabel(i, now)];
 	const r = i.record;
 	if (!r) {
-		parts.push(i.folder || 'Vault root');
+		parts.push(i.exported ? `Exported from ${sourceLabel(i.exported)}` : i.folder || 'Vault root');
 		return parts.join(' · ');
 	}
 	if (r.status !== 'shared') parts.push(STATE_LABEL[r.status]);
@@ -163,12 +181,24 @@ export function describeItem(i: PanelItem, now: number): string {
 	return parts.join(' · ');
 }
 
+/** "Exported from Notes/Plan.md on 7 Dec 2026.", or null for a PDF the plugin didn't export here. */
+export function exportedFrom(i: PanelItem): string | null {
+	const l = i.exported;
+	if (!l) return null;
+	const what = l.notes.length === 1 ? l.notes[0]! : `${l.notes.length} notes`;
+	const ms = Date.parse(l.at);
+	const part = l.selection ? 'Exported from a selection in' : 'Exported from';
+	return `${part} ${what}${Number.isFinite(ms) ? ` on ${longDate(ms)}` : ''}.`;
+}
+
 /** Tooltip for a row's label: what "Local" or "Uploaded" means for this file. */
 export function zoneTooltip(i: PanelItem): string {
-	if (i.zone === 'local') return 'Only in this vault. Nothing was uploaded.';
+	const from = exportedFrom(i);
+	if (i.zone === 'local') return from ? `Only in this vault. Nothing was uploaded. ${from}` : 'Only in this vault. Nothing was uploaded.';
 	const where = i.record?.location ? ` (${i.record.location})` : '';
 	const when = i.uploadedAt !== null ? `Last uploaded to Lumin on ${longDate(i.uploadedAt)}${where}.` : `Uploaded to Lumin${where}.`;
 	const parts = [when, "The copy in Lumin is separate: changes here or in Lumin don't sync, and earlier uploads stay in Lumin."];
+	if (from) parts.push(from);
 	if (i.missing) parts.push('The file was deleted from this vault.');
 	else if (i.change === 'edited') parts.push('This file was edited since, so Lumin has the earlier version.');
 	else if (i.change === 'unknown') parts.push("Uploaded before the plugin tracked edits, so it can't tell whether this file changed.");

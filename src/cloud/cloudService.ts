@@ -17,10 +17,11 @@ import {
 	destinationLabel,
 } from '../settings';
 import type { Credentials } from './credentials';
-import { FileTooLargeError, LuminApiError, NotConnectedError } from './errors';
+import { FileTooLargeError, LuminApiError, NetworkError, NotConnectedError, describeError } from './errors';
 import { type LuminClient, MAX_UPLOAD_BYTES } from './luminClient';
 import { approvedDestination } from './gateTicket';
-import type { UploadGate } from './uploadGate';
+import type { GateTicket } from './gateTicket';
+import { MAX_UPLOAD_MANY, type UploadGate, type UploadManyItem } from './uploadGate';
 
 export interface CloudDeps {
 	client: LuminClient;
@@ -48,6 +49,27 @@ export class SigningDisabledError extends Error {
 		super('Sending for signature is turned off in this version of the plugin.');
 		this.name = 'SigningDisabledError';
 	}
+}
+
+/** What happened to each file of an upload of several (D-43). */
+export interface ShareManyResult {
+	/** False when the user canceled the confirmation; nothing was sent then. */
+	confirmed: boolean;
+	uploaded: TrackingRecord[];
+	/** Tried and refused, with the message for each. */
+	failed: Array<{ path: string; message: string }>;
+	/** Left out before the confirmation, with the reason. */
+	skipped: Array<{ path: string; reason: string }>;
+	/** Not tried, because an earlier error would have stopped them all the same way. */
+	notTried: string[];
+	/** Where the files went, as shown in the confirmation. */
+	location: string | null;
+}
+
+/** Errors after which the next uploads would fail the same way. */
+function stopsTheRest(e: unknown): boolean {
+	if (e instanceof NetworkError || e instanceof NotConnectedError) return true;
+	return e instanceof LuminApiError && (e.status === 401 || e.status === 429 || e.status >= 500);
 }
 
 export class WorkspaceUnknownError extends Error {
@@ -183,7 +205,7 @@ export class CloudService {
 	/** Reads a vault file for upload (a Local operation; nothing is sent yet). */
 	protected async readForUpload(path: string): Promise<{ bytes: ArrayBuffer; snapshot: UploadSnapshot }> {
 		const info = this.d.vault.fileInfo(path);
-		if (!info) throw new Error(`File not found: ${path}`);
+		if (!info) throw new Error(`"${basename(path)}" is no longer in the vault. It may have been moved or deleted; find it in the Lumin panel and try again.`);
 		if (info.size > MAX_UPLOAD_BYTES) throw new FileTooLargeError(info.size, MAX_UPLOAD_BYTES);
 		const bytes = await this.d.vault.readBinary(path);
 		return { bytes, snapshot: await snapshotOf(bytes, { size: bytes.byteLength, mtime: info.mtime }) };
@@ -217,6 +239,12 @@ export class CloudService {
 			recipients: [],
 		});
 		if (!ticket) return null;
+		return this.uploadShared(ticket, path, bytes, snapshot, ws);
+	}
+
+	/** Uploads one confirmed Local file and writes its tracking note. */
+	private async uploadShared(ticket: GateTicket, path: string, bytes: ArrayBuffer, snapshot: UploadSnapshot, ws: CachedWorkspace): Promise<TrackingRecord> {
+		const fileName = basename(path);
 		const doc = await this.d.client.uploadDocument(ticket, { fileName, bytes });
 		const location = destinationLabel(approvedDestination(ticket));
 		this.log('uploaded', path, location);
@@ -235,6 +263,56 @@ export class CloudService {
 			uploaded: snapshot,
 			uploadedAt: this.now().toISOString(),
 		});
+	}
+
+	/**
+	 * Uploads several Local PDFs after one confirmation that lists them (D-43).
+	 * Each file still needs its own ticket. Files already uploaded, missing or
+	 * too large are left out and named in the confirmation. A file Lumin
+	 * refuses doesn't stop the others; an error that would stop them all does.
+	 */
+	async shareMany(paths: readonly string[]): Promise<ShareManyResult> {
+		const ws = this.requireWorkspace();
+		const result: ShareManyResult = { confirmed: false, uploaded: [], failed: [], skipped: [], notTried: [], location: null };
+		const items: UploadManyItem[] = [];
+		for (const path of new Set(paths)) {
+			const info = this.d.vault.fileInfo(path);
+			const skip = (reason: string): void => {
+				result.skipped.push({ path, reason });
+			};
+			if (!info) skip('no longer in the vault');
+			else if (!canShare(this.d.store.stateOf(path))) skip('already uploaded; use Upload new version');
+			else if (info.size > MAX_UPLOAD_BYTES) skip(describeError(new FileTooLargeError(info.size, MAX_UPLOAD_BYTES)));
+			else if (items.length >= MAX_UPLOAD_MANY) skip(`more than ${MAX_UPLOAD_MANY} files at once`);
+			else {
+				const previousUploadAt = this.d.lastUpload?.(path) ?? null;
+				items.push({ filePath: path, fileName: basename(path), size: info.size, ...(previousUploadAt ? { previousUploadAt } : {}) });
+			}
+		}
+		if (items.length === 0) return result;
+		const tickets = await this.d.gate.approveMany({
+			items,
+			workspace: ws,
+			...(await this.destinations(true)),
+			skipped: result.skipped.map((s) => ({ fileName: basename(s.path), reason: s.reason })),
+		});
+		if (!tickets) return result;
+		result.confirmed = true;
+		result.location = destinationLabel(approvedDestination(tickets[0]!));
+		for (const [i, item] of items.entries()) {
+			const path = item.filePath;
+			try {
+				const { bytes, snapshot } = await this.readForUpload(path);
+				result.uploaded.push(await this.uploadShared(tickets[i]!, path, bytes, snapshot, ws));
+			} catch (e) {
+				result.failed.push({ path, message: describeError(e) });
+				if (stopsTheRest(e)) {
+					result.notTried.push(...items.slice(i + 1).map((x) => x.filePath));
+					break;
+				}
+			}
+		}
+		return result;
 	}
 
 	// ---- signing -------------------------------------------------------------

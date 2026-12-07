@@ -536,3 +536,60 @@
 .lumin-muted {
 	color: var(--text-muted);
 }
+
+/* Picking Local PDFs to upload together (D-43). */
+.lumin-row.is-picking .lumin-row-main {
+	cursor: default;
+}
+
+.lumin-row.is-picking:not(.is-disabled) .lumin-row-main {
+	cursor: pointer;
+}
+
+.lumin-row.is-disabled {
+	opacity: 0.6;
+}
+
+.lumin-row-check {
+	flex-shrink: 0;
+	margin: 0;
+}
+
+.lumin-select-bar {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2);
+	margin-top: var(--size-4-2);
+	border-top: var(--border-width) solid var(--background-modifier-border);
+	background: var(--background-primary);
+}
+
+.lumin-select-count {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.lumin-upload-list {
+	max-height: 40vh;
+	overflow-y: auto;
+	padding-inline-start: var(--size-4-4);
+}
+
+.lumin-upload-list li {
+	overflow-wrap: anywhere;
+}
+
+.lumin-upload-size {
+	color: var(--text-muted);
+	margin-inline-start: var(--size-4-2);
+	font-size: var(--font-ui-smaller);
+}
+
+.lumin-upload-list.is-skipped {
+	color: var(--text-muted);
+}
