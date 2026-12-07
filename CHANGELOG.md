@@ -4,6 +4,18 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-07
+
+The panel gets the same care as the export: export a PDF again from the note it came from, find the PDFs the plugin exported, upload several PDFs after one confirmation, and error messages that say what to do next.
+
+### Added
+- **Export again.** A PDF the plugin exported remembers its note and options. In the Lumin panel, **⋯ → Export again** makes a new copy next to it with the same options (and the note's current `pdf_` properties), and never overwrites the old one. A combined PDF is made again from the notes that are still there.
+- **Exported PDFs in the panel.** An **Exported** filter lists the PDFs the plugin exported on this device; their line says which note they came from, and **⋯ → Open note** opens it.
+- **Upload several PDFs.** **Select PDFs to upload** (the check-list icon above the list) lets you pick Local PDFs and upload them together, after one confirmation that lists every file, its size, the workspace and where they go.
+
+### Changed
+- **Error messages say what to do next**: when Lumin limits requests (and for how long), refuses a file, can't find a document, or the file was moved before the upload.
+
 ## [0.6.0] - 2026-12-07
 
 The document features that earlier releases left as known gaps: page numbers in the contents, numbering that starts after the title page or the contents, math in MathJax's own fonts, more watermark options, a contents page for combined PDFs, PDF details from the note's properties, and options for code blocks.
@@ -159,7 +171,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.6.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.7.0...main
+[0.7.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.1...0.5.0
 [0.4.1]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.0...0.4.1
