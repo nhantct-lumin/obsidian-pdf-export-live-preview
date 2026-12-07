@@ -48,3 +48,13 @@ export class TFolder extends TAbstractFile {}
 export function normalizePath(p: string): string {
 	return p.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/|\/$/g, '');
 }
+
+export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+	return Buffer.from(buffer).toString('base64');
+}
+
+export const apiVersion = '1.11.4';
+
+export function loadPdfJs(): Promise<unknown> {
+	return Promise.reject(new Error('pdf.js is not available in tests'));
+}

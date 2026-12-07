@@ -87,7 +87,7 @@ describe('title page (7.2)', () => {
 
 	it('sits on its own page, with no margins and no header or footer', () => {
 		const css = pageCss(opts({ headerText: 'H' }));
-		expect(css).toContain('@page lumin-cover { margin: 0; @top-left { content: none; }');
+		expect(css).toContain('@page lumin-cover { margin: 0; counter-reset: page 0; @top-left { content: none; }');
 		expect(css).toContain('@bottom-right { content: none; }');
 		const full = buildCss(opts({ pageSize: 'Letter', landscape: true }));
 		expect(full).toContain(`.${COVER_CLASS} { page: lumin-cover; box-sizing: border-box; height: ${PAPER_MM.Letter.width - 1}mm;`);

@@ -1,15 +1,27 @@
-import { type App, type TFile, TFolder, getLinkpath } from 'obsidian';
-import { type RenderedPart, type TitlePageInfo, assembleBody, titlePageInfo } from '../shared/documentParts';
-import { buildDocument, localDate, printOptions } from '../shared/exportHtml';
+import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath } from 'obsidian';
+import { type BodyLayout, type RenderedPart, type TitlePageInfo, assembleBody, frontOf, titlePageInfo } from '../shared/documentParts';
+import { type PrintContext, buildDocument, localDate, printOptions } from '../shared/exportHtml';
 import { prepareMarkdown } from '../shared/exportMarkdown';
 import { type ExportOptions, renderKey } from '../shared/exportOptions';
+import { BODY_ANCHOR, needsSecondPass, numberingFrom, sameHeadingPages, skipsPages, usesTotal } from '../shared/pageNumbering';
 import { availablePath, cleanFolder, exportFileName } from '../shared/paths';
+import { type DocumentDetails, documentDetails, documentLanguage, withDocumentDetails } from '../shared/pdfInfo';
 import { printHtmlToPdf } from './electronPdf';
-import { NoteRenderer } from './renderNote';
+import { readPrintedPages } from './printedPages';
+import { IMAGE_TYPES, NoteRenderer } from './renderNote';
 import { dropEmbeds, hasWebResources, stripWebResources } from '../shared/webResources';
 
 /** How many levels of embeds inside embeds are checked for web content. */
 const MAX_EMBED_DEPTH = 5;
+
+/** The largest image file used as a watermark. */
+export const MAX_WATERMARK_IMAGE_BYTES = 1024 * 1024;
+
+/** Details of the whole document, from the note's properties. */
+interface DocumentInfo {
+	details?: DocumentDetails;
+	lang?: string;
+}
 
 /** What an export is doing, for the progress shown while it runs. */
 export type ExportStage = 'render' | 'print';
@@ -87,8 +99,9 @@ export class PdfExporter {
 		run.onSettled?.(!part.unsettled);
 		stop();
 		run.onStage?.('print');
-		const cover = o.titlePage ? titlePageInfo(this.frontmatter(file), file.basename) : null;
-		const bytes = await this.print([part], o, file.basename, cover);
+		const fm = this.frontmatter(file);
+		const cover = o.titlePage ? titlePageInfo(fm, file.basename) : null;
+		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm) }, stop);
 		stop();
 		return bytes;
 	}
@@ -96,7 +109,8 @@ export class PdfExporter {
 	/**
 	 * Several notes in one PDF, in the order given, each starting on a new page.
 	 * `headingPerNote` starts each note with its name as a heading, so the
-	 * bookmarks and the contents list the notes. Returns null when stopped.
+	 * bookmarks and the contents list the notes; each note's own headings then
+	 * move down a level, under its name. Returns null when stopped.
 	 */
 	async buildCombined(
 		files: readonly TFile[],
@@ -109,24 +123,72 @@ export class PdfExporter {
 		for (const [i, file] of files.entries()) {
 			if (run.stopped?.()) return null;
 			run.onProgress?.(i, files.length);
-			parts.push(await this.renderPart(file, partOptions, `n${i + 1}-`));
+			parts.push(await this.renderPart(file, partOptions, `n${i + 1}-`, undefined, run.headingPerNote));
 		}
 		if (run.stopped?.()) return null;
 		run.onProgress?.(files.length, files.length);
-		return this.print(parts, o, title, o.titlePage ? { title } : null);
+		try {
+			return await this.print(parts, o, title, o.titlePage ? { title } : null, {}, () => {
+				if (run.stopped?.()) throw new ExportStoppedError();
+			});
+		} catch (e) {
+			if (e instanceof ExportStoppedError) return null;
+			throw e;
+		}
 	}
 
-	private async renderPart(file: TFile, o: ExportOptions, idPrefix: string, markdown?: string): Promise<RenderedPart> {
+	private async renderPart(file: TFile, o: ExportOptions, idPrefix: string, markdown?: string, shiftHeadings = false): Promise<RenderedPart> {
 		const md = markdown ?? (await this.app.vault.cachedRead(file));
 		// Nothing that loads from the web may reach Obsidian's renderer: it would be fetched while rendering.
-		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o)), await this.embedsThatLoadFromWeb(file));
+		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings })), await this.embedsThatLoadFromWeb(file));
 		return this.renderer.render(offline, file.path, idPrefix);
 	}
 
-	private print(parts: RenderedPart[], o: ExportOptions, title: string, cover: TitlePageInfo | null): Promise<ArrayBuffer> {
-		const body = assembleBody(parts, o, cover);
-		const page = buildDocument(body.html, title, o, body.css, this.customCss(), { file: title, date: localDate(new Date()) });
-		return printHtmlToPdf(page, printOptions(o));
+	/**
+	 * Prints the parts. When the contents shows page numbers, or the page total
+	 * leaves out the title page or contents, it prints once to find where the
+	 * headings landed and prints again with the numbers (D-41). If the second
+	 * print moved a heading, it prints a third time with the new numbers.
+	 */
+	private async print(parts: RenderedPart[], o: ExportOptions, title: string, cover: TitlePageInfo | null, info: DocumentInfo = {}, stop: () => void = () => undefined): Promise<ArrayBuffer> {
+		const ctx: PrintContext = { file: title, date: localDate(new Date()) };
+		if (info.lang) ctx.lang = info.lang;
+		if (o.watermarkImage) ctx.watermarkImage = await this.watermarkImage(o.watermarkImage);
+		const page = (layout: BodyLayout, total?: number): string => {
+			const body = assembleBody(parts, o, cover, layout);
+			return buildDocument(body.html, title, o, body.css, this.customCss(), total === undefined ? ctx : { ...ctx, total });
+		};
+		const front = frontOf(parts, o, cover);
+		let bytes: ArrayBuffer;
+		if (!needsSecondPass(o, front)) {
+			bytes = await printHtmlToPdf(page({}), printOptions(o));
+		} else {
+			const ids = parts.flatMap((p) => p.headings.map((h) => h.id));
+			const fixedTotal = usesTotal(o) && skipsPages(o, front);
+			let found = await readPrintedPages(await printHtmlToPdf(page({ anchor: true }), printOptions(o)), ids, BODY_ANCHOR);
+			for (let pass = 2; ; pass++) {
+				stop();
+				const numbering = numberingFrom(o, front, found);
+				bytes = await printHtmlToPdf(page({ anchor: true, numbering }, fixedTotal ? numbering.total : undefined), printOptions(o));
+				if (pass >= 3) break;
+				const again = await readPrintedPages(bytes, ids, BODY_ANCHOR);
+				if (sameHeadingPages(found, again)) break;
+				found = again;
+			}
+		}
+		if (!info.details) return bytes;
+		const out = withDocumentDetails(new Uint8Array(bytes), info.details);
+		return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+	}
+
+	/** The watermark image from the vault, as a data: URL. A path or a file name both work. */
+	private async watermarkImage(path: string): Promise<string> {
+		const file = this.app.vault.getFileByPath(path) ?? this.app.metadataCache.getFirstLinkpathDest(path, '');
+		if (!file) throw new Error(`The watermark image wasn't found: ${path}`);
+		const type = IMAGE_TYPES[file.extension.toLowerCase()];
+		if (!type) throw new Error(`The watermark image must be a PNG, JPEG, GIF, WebP or SVG file: ${file.path}`);
+		if (file.stat.size > MAX_WATERMARK_IMAGE_BYTES) throw new Error(`The watermark image is larger than 1 MB: ${file.path}`);
+		return `data:${type};base64,${arrayBufferToBase64(await this.app.vault.readBinary(file))}`;
 	}
 
 	private frontmatter(file: TFile): Record<string, unknown> | undefined {

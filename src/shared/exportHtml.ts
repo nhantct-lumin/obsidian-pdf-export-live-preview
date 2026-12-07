@@ -2,6 +2,7 @@ import { PAGE_BREAK_CLASS } from './exportMarkdown';
 import { COVER_CLASS, TOC_CLASS } from './documentParts';
 import { ORIENT_CLASS } from './exportMarkdown';
 import { type Alignment, type ExportOptions, type ExportStyle, type Margins, effectiveMargins, hasHeader, paperOf, watermarkOf } from './exportOptions';
+import { CODE_LINE_CLASS } from './codeBlocks';
 import { escapeHtml } from './html';
 
 export { escapeHtml };
@@ -22,10 +23,12 @@ const MM_PER_INCH = 25.4;
  * Headings inside embedded notes are printed as `<div>`s with this class (and
  * `-1` … `-6` for the level), so they look like headings but aren't bookmarked.
  *
- * All headings also get `contain: paint`: with `break-after: avoid`, Chromium
+ * All headings also get `overflow: clip`: with `break-after: avoid`, Chromium
  * tags a heading that is pushed to the next page twice, and its bookmark reads
- * "4. Callouts4. Callouts". Paint containment stops that without changing the
- * layout (checked in Electron 45 / Chromium 156).
+ * "4. Callouts4. Callouts". Clipping stops that without changing the layout.
+ * It replaced `contain: paint`, which did the same but put every heading's
+ * text after its section's text when the PDF is copied or read aloud (D-41,
+ * checked in Electron 45 / Chromium 156).
  */
 export const EMBED_HEADING_CLASS = 'lumin-embed-heading';
 
@@ -205,26 +208,28 @@ html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; font-family: ${s.font}; font-size: ${Math.round(o.fontSize * s.fontScale * 10) / 10}px; line-height: ${s.lineHeight}; color: ${s.text}; background: #fff; overflow-wrap: break-word; }
 p, ul, ol, blockquote, table, pre, .callout { margin: 0 0 ${s.paragraphGap}; }
 p { text-align: ${s.justify ? 'justify' : 'left'}; orphans: 3; widows: 3; }
-h1, h2, h3, h4, h5, h6, .${EMBED_HEADING_CLASS} { font-family: ${s.headingFont}; font-weight: bold; line-height: 1.25; margin: 1.2em 0 0.5em; break-after: avoid; page-break-after: avoid; contain: paint; }
+h1, h2, h3, h4, h5, h6, .${EMBED_HEADING_CLASS} { font-family: ${s.headingFont}; font-weight: bold; line-height: 1.25; margin: 1.2em 0 0.5em; break-after: avoid; page-break-after: avoid; overflow: clip; }
 h1, .${EMBED_HEADING_CLASS}-1 { font-size: ${h(1.8)}; } h2, .${EMBED_HEADING_CLASS}-2 { font-size: ${h(1.45)}; } h3, .${EMBED_HEADING_CLASS}-3 { font-size: ${h(1.2)}; } h4, .${EMBED_HEADING_CLASS}-4 { font-size: ${h(1.1)}; } h5, .${EMBED_HEADING_CLASS}-5 { font-size: ${h(1)}; } h6, .${EMBED_HEADING_CLASS}-6 { font-size: ${h(0.95)}; color: #57606a; }
-body > :first-child, .lumin-export > :first-child { margin-top: 0; }
+body > :first-child, .lumin-export > :first-child, .lumin-export > .lumin-anchor:first-child + * { margin-top: 0; }
+.lumin-anchor { height: 0; margin: 0; } .lumin-anchor-link { position: absolute; width: 0; height: 0; overflow: hidden; }
 a { color: ${s.accent}; text-decoration: underline; }
-a.tag { text-decoration: none; font-size: 0.88em; padding: 0.1em 0.55em; border-radius: 2em; background: color-mix(in srgb, ${s.accent} 10%, #fff); white-space: nowrap; }
+a.tag { text-decoration: none; font-size: 0.88em; padding: 0.1em 0.55em; border-radius: 2em; background: color-mix(in srgb, ${s.accent} 10%, transparent); white-space: nowrap; }
 img, svg { max-width: 100%; height: auto; break-inside: avoid; }
 hr { border: 0; border-top: 1px solid #d0d7de; margin: 1.2em 0; }
 blockquote { border-left: 3px solid #d0d7de; padding: 0.1em 0 0.1em 1em; color: #57606a; }
-code { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.88em; background: #f3f4f6; padding: 0.1em 0.3em; border-radius: 3px; }
-pre { background: #f6f8fa; padding: 0.8em 1em; border-radius: 4px; white-space: pre-wrap; break-inside: avoid; }
+code { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.88em; background: rgba(31, 35, 40, 0.05); padding: 0.1em 0.3em; border-radius: 3px; }
+pre { background: rgba(31, 35, 40, 0.04); padding: 0.8em 1em; border-radius: 4px; white-space: pre-wrap; break-inside: avoid; tab-size: 4; }
 pre code { background: none; padding: 0; }
-kbd { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid #d0d7de; border-bottom-width: 2px; border-radius: 4px; background: #f6f8fa; white-space: nowrap; }
+${codeCss(o)}
+kbd { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid #d0d7de; border-bottom-width: 2px; border-radius: 4px; background: rgba(31, 35, 40, 0.04); white-space: nowrap; }
 ${TOKEN_CSS}
 table { border-collapse: collapse; width: 100%; break-inside: auto; }
 tr { break-inside: avoid; }
 th, td { border: 1px solid #d0d7de; padding: 0.35em 0.6em; text-align: left; vertical-align: top; }
 th[align=center], td[align=center] { text-align: center; } th[align=right], td[align=right] { text-align: right; }
-th { background: #f3f4f6; }
+th { background: rgba(31, 35, 40, 0.05); }
 ul.contains-task-list, ul:has(> li > input[type=checkbox]) { list-style: none; padding-left: 1.2em; }
-.callout { --lumin-callout: ${CALLOUT_COLORS.note}; border-left: 3px solid rgb(var(--lumin-callout)); background: color-mix(in srgb, rgb(var(--lumin-callout)) 8%, #fff); padding: 0.6em 0.9em; break-inside: avoid; }
+.callout { --lumin-callout: ${CALLOUT_COLORS.note}; border-left: 3px solid rgb(var(--lumin-callout)); background: color-mix(in srgb, rgb(var(--lumin-callout)) 8%, transparent); padding: 0.6em 0.9em; break-inside: avoid; }
 ${calloutTypeCss()}
 .callout-title { display: flex; align-items: center; gap: 0.4em; font-weight: 600; color: rgb(var(--lumin-callout)); margin-bottom: 0.3em; }
 .callout-icon { display: flex; flex: none; } .callout-icon svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -247,35 +252,109 @@ export function watermarkFontVw(text: string): number {
 
 const mm = (n: number): number => Math.round(n * 100) / 100;
 
+/** How the watermark looks. */
+export interface WatermarkLook {
+	text: string;
+	/** `#rrggbb`. */
+	color: string;
+	/** 0 to 1. */
+	opacity: number;
+	/** Degrees; positive rises from left to right. */
+	angle: number;
+	/** An image as a `data:` URL, printed in the middle of the page. */
+	image?: string;
+}
+
+/** The watermark as the options ask for it, or null for none. `image` is the vault image as a data: URL. */
+export function watermarkLook(o: ExportOptions, image?: string): WatermarkLook | null {
+	const text = watermarkOf(o);
+	if (!text && !image) return null;
+	const look: WatermarkLook = { text, color: o.watermarkColor, opacity: o.watermarkOpacity / 100, angle: o.watermarkAngle };
+	return image ? { ...look, image } : look;
+}
+
+/** The share of the space between the margins a watermark image may fill, each way. */
+const WATERMARK_IMAGE_SHARE = 0.6;
+/** cos 35°: the text was first sized for 35°, and keeps that size there. */
+const COS_35 = 0.8192;
+
 /**
  * The watermark for one page shape: an SVG as large as the paper, with the
- * text turned and centred between the margins.
+ * text turned and centred between the margins, and the image (if any) in the
+ * middle. The text is sized to the line through the middle at its angle.
  */
-export function watermarkSvg(text: string, paper: { width: number; height: number }, m: Margins): string {
+export function watermarkSvg(look: WatermarkLook, paper: { width: number; height: number }, m: Margins): string {
 	const width = Math.max(1, paper.width - m.left - m.right);
+	const height = Math.max(1, paper.height - m.top - m.bottom);
 	const x = mm(m.left + width / 2);
-	const y = mm(m.top + Math.max(1, paper.height - m.top - m.bottom) / 2);
-	const size = mm((watermarkFontVw(text) / 100) * width);
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${paper.width}mm" height="${paper.height}mm" viewBox="0 0 ${paper.width} ${paper.height}"><text x="${x}" y="${y}" dy="0.35em" text-anchor="middle" transform="rotate(-35 ${x} ${y})" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="${size}" fill="rgba(0,0,0,0.09)">${escapeHtml(text)}</text></svg>`;
+	const y = mm(m.top + height / 2);
+	const rad = (Math.abs(look.angle) * Math.PI) / 180;
+	const cos = Math.cos(rad);
+	const sin = Math.sin(rad);
+	const span = Math.min(cos > 1e-6 ? width / cos : Infinity, sin > 1e-6 ? height / sin : Infinity) * COS_35;
+	const size = mm(Math.min(0.24 * Math.max(width, height), (watermarkFontVw(look.text) / 100) * span));
+	const parts: string[] = [];
+	if (look.image) {
+		const w = mm(width * WATERMARK_IMAGE_SHARE);
+		const h = mm(height * WATERMARK_IMAGE_SHARE);
+		parts.push(`<image href="${escapeHtml(look.image)}" x="${mm(x - w / 2)}" y="${mm(y - h / 2)}" width="${w}" height="${h}" opacity="${look.opacity}" preserveAspectRatio="xMidYMid meet"/>`);
+	}
+	if (look.text) {
+		parts.push(
+			`<text x="${x}" y="${y}" dy="0.35em" text-anchor="middle" transform="rotate(${-look.angle} ${x} ${y})" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="${size}" fill="${look.color}" fill-opacity="${look.opacity}">${escapeHtml(look.text)}</text>`,
+		);
+	}
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${paper.width}mm" height="${paper.height}mm" viewBox="0 0 ${paper.width} ${paper.height}">${parts.join('')}</svg>`;
 }
 
 /**
  * The watermark is an image in the page's top-left corner margin box (D-39).
  * The box starts at the paper's corner and the image runs out of it over the
  * whole page, so every page gets a watermark fitted to its own shape: a
- * turned page and the title page too. It sits over the text, faint enough to
- * read through, because under the text it would be hidden by code blocks,
- * callouts and images.
+ * turned page and the title page too. Chromium paints it under the page's
+ * content, so code blocks, tables, callouts and tags have see-through
+ * backgrounds (they look the same on white paper) and it shows through them;
+ * only images cover it (found in the 0.6.0 checks).
  */
-function watermarkBox(text: string, paper: { width: number; height: number }, m: Margins): string {
-	if (!text) return '';
-	return ` @top-left-corner { content: url("data:image/svg+xml,${encodeURIComponent(watermarkSvg(text, paper, m))}"); vertical-align: top; text-align: left; }`;
+function watermarkBox(look: WatermarkLook | null, paper: { width: number; height: number }, m: Margins): string {
+	if (!look) return '';
+	return ` @top-left-corner { content: url("data:image/svg+xml,${encodeURIComponent(watermarkSvg(look, paper, m))}"); vertical-align: top; text-align: left; }`;
+}
+
+/**
+ * Code blocks (step 11.7). Each block carries its longest line (`--lumin-cols`)
+ * and the digits of its line count (`--lumin-digits`), see codeBlocks.ts.
+ * "Shrink to fit" makes a block's text smaller until its longest line fits,
+ * down to a floor; lines still too long then wrap. Line numbers are drawn
+ * beside each line, so long lines wrap under their own text.
+ */
+function codeCss(o: ExportOptions): string {
+	const out: string[] = [];
+	if (o.codeWrap === 'shrink') {
+		const cols = o.codeLineNumbers ? '(var(--lumin-cols, 1) + var(--lumin-digits, 1) + 2)' : 'var(--lumin-cols, 1)';
+		out.push(`pre { container-type: inline-size; } pre > code { font-size: max(5px, min(0.88em, calc(100cqw / (${cols} * 0.61)))); }`);
+	}
+	if (o.codeLineNumbers) {
+		out.push(
+			`pre > code { counter-reset: lumin-line; } .${CODE_LINE_CLASS} { display: block; position: relative; padding-left: calc((var(--lumin-digits, 1) + 2) * 1ch); }`,
+			`.${CODE_LINE_CLASS}::before { counter-increment: lumin-line; content: counter(lumin-line); position: absolute; left: 0; width: calc(var(--lumin-digits, 1) * 1ch); text-align: right; color: #8c959f; }`,
+		);
+	}
+	return out.join('\n');
+}
+
+/** A language tag such as `en`, `vi` or `pt-BR`, or null when `v` isn't one. */
+export function languageTag(v: unknown): string | null {
+	if (typeof v !== 'string') return null;
+	const t = v.trim().replace(/_/g, '-');
+	return /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/.test(t) ? t : null;
 }
 
 /** Wraps rendered note HTML in a complete page that loads nothing from the network. */
 export function buildDocument(bodyHtml: string, title: string, o: ExportOptions, extraCss = '', customCss = '', ctx: PrintContext = {}): string {
+	const lang = languageTag(ctx.lang);
 	return `<!doctype html>
-<html><head>
+<html${lang ? ` lang="${lang}"` : ''}><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${EXPORT_CSP}">
 <title>${escapeHtml(title)}</title>
@@ -289,14 +368,50 @@ export function safeStyleText(css: string): string {
 }
 
 /**
- * Keeps the CSS rules MathJax needs to lay out math (fractions, roots, sub- and
- * superscripts). `@font-face` rules are dropped: their fonts are app URLs the
- * export page may not load. MATH_FONT_FALLBACK then picks a serif font and
- * restores the italics and bold those fonts carried.
+ * The file a MathJax `@font-face` rule loads, as a path inside Obsidian's app
+ * (`lib/mathjax/…/mjx-tex-n.woff2`), or null when the rule loads something
+ * else. Only WOFF2 files under `lib/mathjax/` are accepted (D-41).
  */
-export function mathCss(rules: readonly string[]): string {
-	const kept = rules.filter((r) => !/^\s*@font-face\b/i.test(r));
-	return kept.length ? [...kept, MATH_FONT_FALLBACK].join('\n') : '';
+export function mathFontPath(rule: string): string | null {
+	const url = /src\s*:\s*url\(\s*["']?([^"')]+)["']?\s*\)/i.exec(rule)?.[1];
+	if (!url) return null;
+	let path: string;
+	try {
+		path = decodeURIComponent(new URL(url, 'app://obsidian.md/').pathname);
+	} catch {
+		return null;
+	}
+	const at = path.indexOf('/lib/mathjax/');
+	if (at < 0) return null;
+	const rel = path.slice(at + 1);
+	return /^lib\/mathjax\/[A-Za-z0-9_\-/]+\.woff2$/.test(rel) && !rel.includes('//') ? rel : null;
+}
+
+/**
+ * Keeps the CSS rules MathJax needs to lay out math (fractions, roots, sub- and
+ * superscripts). A `@font-face` rule loads its font from Obsidian's app, which
+ * the export page can't do; when `fonts` has that font (base64, by
+ * mathFontPath), the rule is kept with the font inlined as a `data:` URL
+ * (D-41). Other `@font-face` rules are dropped. When no font could be inlined,
+ * MATH_FONT_FALLBACK picks a serif font and restores the italics and bold
+ * those fonts carried.
+ */
+export function mathCss(rules: readonly string[], fonts: ReadonlyMap<string, string> = new Map()): string {
+	let inlined = 0;
+	const kept: string[] = [];
+	for (const r of rules) {
+		if (!/^\s*@font-face\b/i.test(r)) {
+			kept.push(r);
+			continue;
+		}
+		const path = mathFontPath(r);
+		const data = path ? fonts.get(path) : undefined;
+		if (!data) continue;
+		inlined++;
+		kept.push(r.replace(/src\s*:[^;}]*/i, `src: url("data:font/woff2;base64,${data}") format("woff2")`));
+	}
+	if (!kept.some((r) => !/^\s*@font-face\b/i.test(r))) return '';
+	return (inlined > 0 ? kept : [...kept, MATH_FONT_FALLBACK]).join('\n');
 }
 
 /**
@@ -322,6 +437,12 @@ export interface PrintContext {
 	file?: string;
 	/** The export date as text, for `{{date}}`. */
 	date?: string;
+	/** The page total for `{{total}}`, when it leaves pages out and was found by a first print (D-41). */
+	total?: number;
+	/** The document's language, from the note's properties. */
+	lang?: string;
+	/** The watermark image as a `data:` URL. */
+	watermarkImage?: string;
 }
 
 /** A date as `2026-12-04`, in local time. */
@@ -351,7 +472,7 @@ export function marginContent(format: string, ctx: PrintContext = {}): string {
 		.split(/(\{\{(?:current|total|title|file|date)\}\})/)
 		.map((part) => {
 			if (part === '{{current}}') return 'counter(page)';
-			if (part === '{{total}}') return 'counter(pages)';
+			if (part === '{{total}}') return ctx.total === undefined ? 'counter(pages)' : cssString(String(ctx.total));
 			if (part === '{{title}}') return cssString(title);
 			if (part === '{{file}}') return cssString(file);
 			if (part === '{{date}}') return cssString(ctx.date ?? '');
@@ -370,9 +491,42 @@ const BOXES = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-cen
  * header and footer are page margin boxes, so a page can turn them off (the
  * title page) or change orientation (`/// landscape`) and keep them. When the
  * footer text and the page number share a side they are joined with " · ".
+ *
+ * Page 1 is the first page, or the page after the title page or the contents
+ * (D-41): those pages set the page counter back to 0, and the contents then
+ * prints its header and footer without the page number.
  */
 export function pageCss(o: ExportOptions, ctx: PrintContext = {}): string {
 	const m = effectiveMargins(o);
+	const full = marginSlots(o, ctx, true);
+	const boxes = BOXES.filter((b) => full[b])
+		.map((b) => `@${b} { content: ${full[b]!}; ${MARGIN_BOX_STYLE} }`)
+		.join(' ');
+	const size = o.pageSize;
+	const none = BOXES.map((b) => `@${b} { content: none; }`).join(' ');
+	const look = watermarkLook(o, ctx.watermarkImage);
+	const paper = paperOf(o);
+	const turned = (landscape: boolean): { width: number; height: number } => paperOf({ pageSize: size, landscape });
+	// Named pages take the default page's watermark; only a page of another shape needs its own.
+	const reset = o.pageNumbersFrom === 'first-page' ? '' : ' counter-reset: page 0;';
+	const rules = [
+		`@page { size: ${size} ${o.landscape ? 'landscape' : 'portrait'}; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;${boxes ? ` ${boxes}` : ''}${watermarkBox(look, paper, m)} }`,
+		`@page lumin-landscape { size: ${size} landscape;${o.landscape ? '' : watermarkBox(look, turned(true), m)} }`,
+		`@page lumin-portrait { size: ${size} portrait;${o.landscape ? watermarkBox(look, turned(false), m) : ''} }`,
+		`@page lumin-cover { margin: 0;${reset} ${none}${watermarkBox(look, paper, NO_MARGINS)} }`,
+	];
+	if (o.pageNumbersFrom === 'after-contents') {
+		const front = marginSlots(o, ctx, false);
+		const changed = BOXES.filter((b) => full[b] !== front[b])
+			.map((b) => (front[b] ? `@${b} { content: ${front[b]}; ${MARGIN_BOX_STYLE} }` : `@${b} { content: none; }`))
+			.join(' ');
+		rules.push(`@page ${FRONT_PAGE} {${reset}${changed ? ` ${changed}` : ''} }`);
+	}
+	return rules.join('\n');
+}
+
+/** The margin boxes' contents by box name, with or without the page number. */
+function marginSlots(o: ExportOptions, ctx: PrintContext, withNumber: boolean): Partial<Record<(typeof BOXES)[number], string>> {
 	const slots: Record<string, string[]> = {};
 	const put = (edge: 'top' | 'bottom', a: Alignment, content: string): void => {
 		const key = `${edge}-${a === 'center' ? 'center' : a}`;
@@ -380,22 +534,14 @@ export function pageCss(o: ExportOptions, ctx: PrintContext = {}): string {
 	};
 	if (hasHeader(o)) put('top', o.headerAlign, marginContent(o.headerText.trim(), ctx));
 	if (o.footerText.trim()) put('bottom', o.footerAlign, marginContent(o.footerText.trim(), ctx));
-	if (o.pageNumbers) put('bottom', o.pageNumberAlign, marginContent(o.pageNumberFormat, ctx));
-	const boxes = BOXES.filter((b) => slots[b])
-		.map((b) => `@${b} { content: ${slots[b]!.join(' " · " ')}; ${MARGIN_BOX_STYLE} }`)
-		.join(' ');
-	const size = o.pageSize;
-	const none = BOXES.map((b) => `@${b} { content: none; }`).join(' ');
-	const text = watermarkOf(o);
-	const paper = paperOf(o);
-	const turned = (landscape: boolean): { width: number; height: number } => paperOf({ pageSize: size, landscape });
-	return [
-		`@page { size: ${size} ${o.landscape ? 'landscape' : 'portrait'}; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;${boxes ? ` ${boxes}` : ''}${watermarkBox(text, paper, m)} }`,
-		`@page lumin-landscape { size: ${size} landscape;${watermarkBox(text, turned(true), m)} }`,
-		`@page lumin-portrait { size: ${size} portrait;${watermarkBox(text, turned(false), m)} }`,
-		`@page lumin-cover { margin: 0; ${none}${watermarkBox(text, paper, NO_MARGINS)} }`,
-	].join('\n');
+	if (o.pageNumbers && withNumber) put('bottom', o.pageNumberAlign, marginContent(o.pageNumberFormat, ctx));
+	const out: Partial<Record<(typeof BOXES)[number], string>> = {};
+	for (const b of BOXES) if (slots[b]) out[b] = slots[b].join(' " · " ');
+	return out;
 }
+
+/** The named page of the contents when it isn't counted (D-41). */
+export const FRONT_PAGE = 'lumin-front';
 
 /** Title page, contents page and orientation runs. */
 function documentCss(o: ExportOptions, s: StyleSpec): string {
@@ -407,13 +553,17 @@ function documentCss(o: ExportOptions, s: StyleSpec): string {
 		`.${COVER_CLASS}-subtitle { font-size: 1.35em; color: #57606a; margin-top: 0.6em; }`,
 		`.${COVER_CLASS}-author { font-size: 1.1em; margin-top: 3em; }`,
 		`.${COVER_CLASS}-date { font-size: 1em; color: #57606a; margin-top: 0.5em; }`,
-		`.${TOC_CLASS} { break-after: page; }`,
+		`.${TOC_CLASS} { break-after: page;${o.pageNumbersFrom === 'after-contents' ? ` page: ${FRONT_PAGE};` : ''} }`,
 		`.${TOC_CLASS}-title { font-family: ${s.headingFont}; font-size: 1.6em; font-weight: bold; margin-bottom: 0.8em; }`,
 		`.${TOC_CLASS} ol { list-style: none; margin: 0; padding-left: 0; }`,
 		`.${TOC_CLASS} ol ol { padding-left: 1.4em; }`,
 		`.${TOC_CLASS} li { margin: 0.3em 0; }`,
 		`.${TOC_CLASS} > ol > li > a { font-weight: 600; }`,
 		`.${TOC_CLASS} a { color: ${s.text}; text-decoration: none; }`,
+		`.${TOC_CLASS} a:has(.${TOC_CLASS}-page) { display: flex; align-items: baseline; }`,
+		`.${TOC_CLASS}-text { flex: 0 1 auto; }`,
+		`.${TOC_CLASS}-leader { flex: 1 1 1em; min-width: 1em; margin: 0 0.4em; border-bottom: 1px dotted #b0b7bf; }`,
+		`.${TOC_CLASS}-page { flex: none; min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; font-weight: normal; }`,
 		`.lumin-landscape { page: lumin-landscape; }`,
 		`.lumin-portrait { page: lumin-portrait; }`,
 		`.${ORIENT_CLASS} { display: none; }`,

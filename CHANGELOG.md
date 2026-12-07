@@ -4,6 +4,24 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+The document features that earlier releases left as known gaps: page numbers in the contents, numbering that starts after the title page or the contents, math in MathJax's own fonts, more watermark options, a contents page for combined PDFs, PDF details from the note's properties, and options for code blocks.
+
+### Added
+- **Page numbers in the contents.** Each entry ends with the page its heading is on, after a dotted line. The PDF is printed twice to find them; turn it off with **Page numbers in the contents** on the **Document** tab.
+- **Page 1 is** (on the **Header and footer** tab): the first page, the page after the title page (now the default), or the page after the contents. Pages before it show no page number, and `{{total}}` leaves them out.
+- **Watermark colour, opacity and angle**, and a **watermark image** from the vault, printed faint in the middle of every page.
+- **PDF details.** Author, subject and keywords from the note's `author`, `description` and `tags` properties (or `authors`, `subject`, `keywords`), and the document language from `lang`.
+- **Long code lines** (on the **Text** tab): wrap them, or shrink the block's text until they fit. **Code line numbers** numbers the lines of code blocks.
+- **Combined PDFs.** A **Table of contents** switch in the window for several notes; with each note's name as a heading, the note's own headings sit one level under it in the contents and bookmarks. After a combined export, the upload offer appears as it does for one note.
+- Note properties for the new options: `pdf_page_numbers_from`, `pdf_toc_page_numbers`, `pdf_watermark_color`, `pdf_watermark_opacity`, `pdf_watermark_angle`, `pdf_watermark_image`, `pdf_code` and `pdf_code_line_numbers`.
+
+### Fixed
+- **Math prints with MathJax's own fonts.** Sums, integrals and roots are the size and shape they are in Obsidian. The fonts are read from Obsidian's app on your computer, not downloaded.
+- **Headings are in the right place in the PDF's text.** Copying text from the PDF, or a screen reader, used to give a heading after its section.
+- **The watermark shows through code blocks, tables and callouts**, which used to hide it.
+
 ## [0.5.0] - 2026-12-07
 
 A faster live preview that is easier to look around in: the note is rendered once per window, the pages can be zoomed and jumped through, blocks from other plugins are waited for, part of a note can be exported on its own, and a running export can be stopped.
@@ -141,7 +159,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.5.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.6.0...main
+[0.6.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.1...0.5.0
 [0.4.1]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.3.0...0.4.0

@@ -26,6 +26,8 @@ export class BatchExportModal extends Modal {
 	private mode: Mode = 'each';
 	private combinedName: string;
 	private headingPerNote = true;
+	/** A contents page in the combined PDF. Starts from the last export's choice. */
+	private contents: boolean;
 	private running = false;
 	private stopRequested = false;
 	private statusEl!: HTMLElement;
@@ -42,6 +44,7 @@ export class BatchExportModal extends Modal {
 	) {
 		super(app);
 		this.combinedName = sourceName ?? `${files[0]?.basename ?? 'Notes'} and ${files.length - 1} more`;
+		this.contents = host.lastOptions().toc;
 	}
 
 	onOpen(): void {
@@ -79,10 +82,18 @@ export class BatchExportModal extends Modal {
 			}),
 			new Setting(contentEl)
 				.setName('Start each note with its name')
-				.setDesc('As a heading, so the bookmarks and the contents list the notes.')
+				.setDesc('As a heading, with the note\'s own headings under it, so the bookmarks and the contents list the notes.')
 				.addToggle((t) =>
 					t.setValue(this.headingPerNote).onChange((v) => {
 						this.headingPerNote = v;
+					}),
+				),
+			new Setting(contentEl)
+				.setName('Table of contents')
+				.setDesc('A page of links to the notes and their headings, at the start.')
+				.addToggle((t) =>
+					t.setValue(this.contents).onChange((v) => {
+						this.contents = v;
 					}),
 				),
 		];
@@ -149,7 +160,7 @@ export class BatchExportModal extends Modal {
 			} else {
 				const first = this.files[0]!;
 				const name = exportFileName(this.combinedName, this.sourceName ?? first.basename);
-				const bytes = await this.exporter.buildCombined(this.files, this.host.lastOptions(), name, {
+				const bytes = await this.exporter.buildCombined(this.files, { ...this.host.lastOptions(), toc: this.contents }, name, {
 					headingPerNote: this.headingPerNote,
 					stopped: () => this.stopRequested,
 					onProgress: (done, all) =>

@@ -4,13 +4,17 @@
  * note is exported; a value that isn't valid is ignored.
  */
 import {
+	CODE_WRAPS,
+	type CodeWrap,
 	EXPORT_STYLES,
 	type ExportOptions,
 	type ExportStyle,
 	MARGIN_PRESETS,
 	MARGIN_SIDES,
 	type Margins,
+	PAGE_NUMBER_STARTS,
 	PAGE_SIZES,
+	type PageNumberStart,
 	type PageSize,
 	sanitizeExportOptions,
 } from './exportOptions';
@@ -34,7 +38,24 @@ export const NOTE_PROPS = {
 	titlePage: 'pdf_title_page',
 	toc: 'pdf_toc',
 	tocDepth: 'pdf_toc_depth',
+	tocPageNumbers: 'pdf_toc_page_numbers',
+	pageNumbersFrom: 'pdf_page_numbers_from',
+	watermarkColor: 'pdf_watermark_color',
+	watermarkOpacity: 'pdf_watermark_opacity',
+	watermarkAngle: 'pdf_watermark_angle',
+	watermarkImage: 'pdf_watermark_image',
+	code: 'pdf_code',
+	codeLineNumbers: 'pdf_code_line_numbers',
 } as const;
+
+/** `pdf_page_numbers_from` values, besides the option names themselves. */
+const PAGE_NUMBER_START_WORDS: Record<string, PageNumberStart> = {
+	first: 'first-page',
+	'title page': 'after-title-page',
+	title: 'after-title-page',
+	contents: 'after-contents',
+	toc: 'after-contents',
+};
 
 function readBool(v: unknown): boolean | null {
 	if (typeof v === 'boolean') return v;
@@ -122,5 +143,18 @@ export function optionsForNote(
 	set(NOTE_PROPS.titlePage, readBool(fm[NOTE_PROPS.titlePage]), (titlePage) => ({ titlePage }));
 	set(NOTE_PROPS.toc, readBool(fm[NOTE_PROPS.toc]), (toc) => ({ toc }));
 	set(NOTE_PROPS.tocDepth, readNumber(fm[NOTE_PROPS.tocDepth]), (tocDepth) => ({ tocDepth }));
+	set(NOTE_PROPS.tocPageNumbers, readBool(fm[NOTE_PROPS.tocPageNumbers]), (tocPageNumbers) => ({ tocPageNumbers }));
+	const from = fm[NOTE_PROPS.pageNumbersFrom];
+	set(
+		NOTE_PROPS.pageNumbersFrom,
+		readChoice<PageNumberStart>(from, PAGE_NUMBER_STARTS) ?? (typeof from === 'string' ? (PAGE_NUMBER_START_WORDS[from.trim().toLowerCase()] ?? null) : null),
+		(pageNumbersFrom) => ({ pageNumbersFrom }),
+	);
+	set(NOTE_PROPS.watermarkColor, readText(fm[NOTE_PROPS.watermarkColor]), (watermarkColor) => ({ watermarkColor }));
+	set(NOTE_PROPS.watermarkOpacity, readNumber(fm[NOTE_PROPS.watermarkOpacity]), (watermarkOpacity) => ({ watermarkOpacity }));
+	set(NOTE_PROPS.watermarkAngle, readNumber(fm[NOTE_PROPS.watermarkAngle]), (watermarkAngle) => ({ watermarkAngle }));
+	set(NOTE_PROPS.watermarkImage, readText(fm[NOTE_PROPS.watermarkImage]), (watermarkImage) => ({ watermarkImage: watermarkImage.trim().replace(/^!?\[\[|\]\]$/g, '').split('|')[0]! }));
+	set(NOTE_PROPS.code, readChoice<CodeWrap>(fm[NOTE_PROPS.code], CODE_WRAPS), (codeWrap) => ({ codeWrap }));
+	set(NOTE_PROPS.codeLineNumbers, readBool(fm[NOTE_PROPS.codeLineNumbers]), (codeLineNumbers) => ({ codeLineNumbers }));
 	return { options: sanitizeExportOptions(o), used };
 }

@@ -22,10 +22,12 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 | **Live preview** | The real pages on the right, updated as you change options. Zoom, fit to the width or the page, and jump to a page |
 | **Page** | Paper size (A4, Letter, Legal, A5, A3), portrait or landscape, margins (normal, narrow, wide, or custom in mm) |
 | **Text** | Five styles (clean, formal serif, compact, report, large print), font size, title from the file name, show or hide properties |
-| **Document** | A title page from the note's `title`, `subtitle`, `author` and `date` properties, a table of contents with links to the headings, a new page before every level-1 heading, bookmarks |
+| **Document** | A title page from the note's `title`, `subtitle`, `author` and `date` properties, a table of contents with links and page numbers, a new page before every level-1 heading, bookmarks |
 | **Page breaks** | Type `///` on its own line. `/// landscape` turns the pages that follow, `/// portrait` turns them back |
-| **Header and footer** | Your own text and page numbers, each on the left, in the centre or on the right. `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` are filled in |
-| **Watermark** | Text such as "Draft" printed large and faint across every page |
+| **Header and footer** | Your own text and page numbers, each on the left, in the centre or on the right. `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` are filled in. Page 1 can be the first page, the page after the title page, or the page after the contents |
+| **Watermark** | Text such as "Draft" printed large and faint across every page, in the colour, opacity and angle you pick, or an image from the vault |
+| **Code** | Wrap long lines or shrink them to fit, and number the lines |
+| **PDF details** | Author, subject and keywords from the note's `author`, `description` and `tags` properties; the language from `lang` |
 | **File name** | The name the PDF is saved under (the note's name unless you change it) |
 | **Presets** | Save the options under a name ("Contract", "Handout") and pick them again later; rename or delete them in settings |
 | **Custom CSS** | Your own CSS for every exported PDF, set in the plugin settings |
@@ -36,7 +38,7 @@ To export part of a note, select it in the editor and run **Export selection to 
 
 To export without the window, run **Export note to PDF with last options** (give it a hotkey under **Settings → Hotkeys**). It uses the options from your last export, the note's name and the export folder.
 
-To export several notes, right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. Make one PDF per note (each with its own `pdf_` properties) or one PDF with all of them, in file order, each note on a new page. You can stop between notes.
+To export several notes, right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. Make one PDF per note (each with its own `pdf_` properties) or one PDF with all of them, in file order, each note on a new page, with a table of contents if you like. You can stop between notes.
 
 #### Options in a note's properties
 
@@ -60,6 +62,14 @@ A note can carry its own export options. They are applied when that note is expo
 | `pdf_title_page` | `true` to start with a title page |
 | `pdf_toc` | `true` to add a table of contents |
 | `pdf_toc_depth` | 1 to 6: the deepest heading level in the contents |
+| `pdf_toc_page_numbers` | `false` for a contents page without page numbers |
+| `pdf_page_numbers_from` | `first`, `title page` or `contents`: which page is page 1 |
+| `pdf_watermark_color` | A colour such as `#c00000` |
+| `pdf_watermark_opacity` | 3 to 60 (percent) |
+| `pdf_watermark_angle` | -90 to 90 (degrees) |
+| `pdf_watermark_image` | An image in the vault, such as `Assets/logo.png` or `[[logo.png]]` |
+| `pdf_code` | `wrap` or `shrink` |
+| `pdf_code_line_numbers` | `true` or `false` |
 
 A value that isn't valid is ignored.
 

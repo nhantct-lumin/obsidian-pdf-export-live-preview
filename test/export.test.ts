@@ -95,7 +95,7 @@ describe('print options', () => {
 
 	it('styles embedded headings like headings and stops page-top headings being tagged twice', () => {
 		const css = buildDocument('', 't', opts());
-		expect(css).toMatch(new RegExp(`h1, h2, h3, h4, h5, h6, \\.${EMBED_HEADING_CLASS} \\{[^}]*contain: paint;`));
+		expect(css).toMatch(new RegExp(`h1, h2, h3, h4, h5, h6, \\.${EMBED_HEADING_CLASS} \\{[^}]*overflow: clip;`));
 		for (const level of [1, 2, 3, 4, 5, 6]) expect(css).toContain(`.${EMBED_HEADING_CLASS}-${level}`);
 	});
 
@@ -118,7 +118,7 @@ describe('print options', () => {
 		expect(css).toContain('.callout-content { display: block !important;');
 		expect(css).not.toMatch(/\.callout-icon[^{]*\{ display: none/);
 		expect(css).toMatch(/\.callout-icon svg \{[^}]*stroke: currentColor;/);
-		expect(css).toContain('background: color-mix(in srgb, rgb(var(--lumin-callout)) 8%, #fff);');
+		expect(css).toContain('background: color-mix(in srgb, rgb(var(--lumin-callout)) 8%, transparent);');
 	});
 
 	it('picks the default icon for a callout type, its aliases and custom types', () => {

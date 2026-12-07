@@ -28,6 +28,14 @@ const OTHER: { [K in keyof ExportOptions]: ExportOptions[K] } = {
 	titlePage: true,
 	toc: true,
 	tocDepth: 1,
+	pageNumbersFrom: 'after-contents',
+	tocPageNumbers: false,
+	watermarkColor: '#c00000',
+	watermarkOpacity: 20,
+	watermarkAngle: 0,
+	watermarkImage: 'logo.png',
+	codeWrap: 'shrink',
+	codeLineNumbers: true,
 };
 
 const NOTE = `---
