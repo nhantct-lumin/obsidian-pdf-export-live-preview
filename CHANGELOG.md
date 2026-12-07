@@ -4,6 +4,19 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07
+
+PDFs that screen readers can read, the panel and the export windows by keyboard, right-to-left text, and large images that no longer break an export.
+
+### Added
+- **Accessible PDFs.** Every PDF is now tagged, so screen readers read headings, lists, tables and links in order, and copied text keeps its structure. Images are described by their file name, or by the text after `|` in `![[image.png|A description]]`. A Mermaid diagram is one image described by its `accTitle`. The contents page title is a heading and a bookmark.
+- **Limits for large images.** An image over 50 MB, or images past 250 MB in one export, are left out with a note in their place instead of the export failing. The export window and a notice say how many, and the window says when the PDF is over the 20 MB upload limit on free Lumin plans.
+
+### Changed
+- **Right-to-left text** (Arabic, Hebrew, Persian) is aligned to the right, with list markers and quote bars on the right, in the body and the contents page.
+- **Keyboard and screen readers.** The tabs in the export window and the panel, and the panel's filters, move with the arrow keys. Rows open with Enter or Space. Status lines are read out when they change. Export windows open with the focus in a useful place.
+- UI text is kept in one table, as a first step towards translations.
+
 ## [0.7.0] - 2026-12-07
 
 The panel gets the same care as the export: export a PDF again from the note it came from, find the PDFs the plugin exported, upload several PDFs after one confirmation, and error messages that say what to do next.
@@ -171,7 +184,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.7.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.8.0...main
+[0.8.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.1...0.5.0
