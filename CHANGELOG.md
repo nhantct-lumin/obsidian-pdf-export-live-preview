@@ -4,6 +4,18 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-07
+
+A watermark now sits in the middle of every page, also on pages turned with `/// landscape`. Everything added in 0.3.0 and 0.4.0 has now been checked by hand in Obsidian.
+
+### Fixed
+- A watermark is now centred on pages turned with `/// landscape` or `/// portrait`, and sized for that page. It used to be placed for the first page of the PDF.
+
+### Changed
+- The README's feature list covers what 0.2.0 to 0.4.0 added.
+- Issue templates for bug reports and feature requests.
+- The CI and release workflows use the current versions of GitHub's actions.
+
 ## [0.4.0] - 2026-12-06
 
 For longer documents: a table of contents, a title page, landscape pages inside a portrait PDF, exporting a whole folder or several notes at once, and two new styles.
@@ -115,7 +127,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.1...main
+[0.4.1]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.1.4...0.2.0

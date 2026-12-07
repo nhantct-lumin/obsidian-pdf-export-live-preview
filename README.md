@@ -3,10 +3,13 @@
 Turn any note into a clean, print-ready PDF while you watch the real pages update. Choose paper size, margins, style, headers, footers, page breaks and bookmarks, then keep every PDF in your vault in one panel. When you want to share or sign a PDF, upload it to [Lumin](https://www.luminpdf.com) in one step.
 
 - **Export to PDF with a live preview**: see the actual pages as you change options. Runs on your device and sends nothing.
-- **Page setup**: A4, Letter, Legal, A5 or A3, portrait or landscape, and normal, narrow or wide margins.
-- **Styles**: clean, formal serif (good for contracts) or compact, with your choice of font size.
-- **Page breaks, header, footer and page numbers**: `///` for a new page, `{{current}}`, `{{total}}` and `{{title}}` in headers and footers.
-- **Bookmarks**: a PDF outline built from your headings.
+- **Page setup**: A4, Letter, Legal, A5 or A3, portrait or landscape, with normal, narrow, wide or your own margins. Single pages can be turned with `/// landscape`.
+- **Styles**: clean, formal serif (good for contracts), compact, report or large print, with your choice of font size, plus your own CSS.
+- **Page breaks, header, footer and page numbers**: `///` for a new page; your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` filled in.
+- **Longer documents**: a title page, a table of contents and PDF bookmarks built from your headings.
+- **Watermark**: text such as "Draft" across every page.
+- **Several notes at once**: export a folder or a selection to one PDF per note, or to one PDF with all of them.
+- **Presets and note properties**: save your options under a name, or let a note set its own with properties such as `pdf_preset`.
 - **PDF panel**: every PDF in your vault in one list, with search and filters.
 - **Upload to Lumin (optional)**: send a PDF to your Lumin workspace, personal documents or a Space, only when you choose and after you confirm.
 
