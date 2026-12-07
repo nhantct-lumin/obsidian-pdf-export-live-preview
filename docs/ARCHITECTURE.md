@@ -68,13 +68,13 @@ Import rules. They're enforced by `eslint.config.mts` (`no-restricted-imports`, 
 
 ### `src/export/` (Export to PDF, desktop, no network)
 
-Local zone like `src/local/`: it never imports `src/cloud/` or `src/ui/` and has no network primitives (lint and `boundaries.test.ts`). Pure parts live in `src/shared/` (`exportOptions.ts`, `exportMarkdown.ts`, `exportHtml.ts`, `documentParts.ts` for the title page, contents, orientation runs and joining notes, `noteExportOptions.ts`, `exportPresets.ts`) and are unit-tested.
+Local zone like `src/local/`: it never imports `src/cloud/` or `src/ui/` and has no network primitives (lint and `boundaries.test.ts`). Pure parts live in `src/shared/` (`exportOptions.ts`, `exportMarkdown.ts`, `exportHtml.ts`, `documentParts.ts` for the title page, contents, orientation runs and joining notes, `noteExportOptions.ts`, `exportPresets.ts`, `renderWait.ts` for how long a render waits, `previewScroll.ts` and `previewZoom.ts` for the preview) and are unit-tested.
 
 | File | Responsibility |
 |------|----------------|
-| `renderNote.ts` | `NoteRenderer`: `MarkdownRenderer.render` into an off-screen element, strips UI bits, inlines vault images as data: URLs, replaces other images with their alt text, gives headings ids for the contents and wraps `/// landscape` runs. Returns a `RenderedPart` |
+| `renderNote.ts` | `NoteRenderer`: `MarkdownRenderer.render` into an off-screen element, strips UI bits, inlines vault images as data: URLs, replaces other images with their alt text, gives headings ids for the contents and wraps `/// landscape` runs. Waits until the note stops changing (a `MutationObserver`, `renderWait.ts`) so late blocks from other plugins and Mermaid are finished. Returns a `RenderedPart`, marked `unsettled` when the wait ran out |
 | `electronPdf.ts` | `printHtmlToPdf`: writes a temp HTML file, loads it in a hidden `BrowserWindow` (via `@electron/remote`, JavaScript off, navigation blocked) and calls `printToPDF`. `canExportPdf()` is false on mobile |
-| `pdfExporter.ts` | `PdfExporter.build(file, options)` and `buildCombined(files, …)` → PDF bytes, through `assembleBody` and `buildDocument`; `save` / `saveAs` write `<name>.pdf` next to the note, or in the export folder from settings, with `availablePath` |
+| `pdfExporter.ts` | `PdfExporter.build(file, options, run)` and `buildCombined(files, …)` → PDF bytes. `run` can pass Markdown to use instead of the note (a selection), a `RenderCache` (the export window keeps one, so only `RENDER_OPTIONS` render the note again, D-40), a stage callback and a stop check (`ExportStoppedError`). Built through `assembleBody` and `buildDocument`; `save` / `saveAs` write `<name>.pdf` next to the note, or in the export folder from settings, with `availablePath` |
 
 The page carries a CSP (`default-src 'none'; img-src data:`), so printing can't load anything from the network. Page size, margins, header and footer are CSS `@page` rules with margin boxes (`pageCss`, D-38); Chromium's header templates are off. `BatchExportModal` (`src/ui/`) exports several notes. `ExportPdfModal` (`src/ui/`) shows the live preview by rendering the real PDF bytes with Obsidian's `loadPdfJs()`.
 

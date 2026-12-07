@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-40**
+**Next ID: D-41**
 
 ## Index
 
@@ -370,3 +370,15 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - **Context:** The watermark was one `position: fixed` element. Chromium lays a fixed element out once, for the first page, and repeats it, so on a page turned with `/// landscape` it sat off centre and at the wrong size ([D-38](#d-38)). A fixed element can't differ per page. A spike on 2026-12-07 (Electron's Chromium, JavaScript off, the export CSP) tried three ways to draw per page: a background on `@page` isn't painted; a margin box stretched over the page with a background isn't painted either; an image as the `content` of the `@top-left-corner` margin box is painted, starts at the paper's corner whatever the margins (also with margins of 0), and runs out of the box over the whole page.
 - **Decision:** `pageCss` gives every `@page` rule (the default one, `lumin-landscape`, `lumin-portrait`, `lumin-cover`) a `@top-left-corner` box whose content is an SVG `data:` image as large as that page (`watermarkSvg`). The SVG holds the text, turned 35°, centred between the margins, at the size the old rule gave (a share of the width between the left and right margins, by text length). The note's HTML no longer has a watermark element. The CSP already allows `data:` images.
 - **Consequences:** Every page shape gets its own watermark, the title page included. The look on ordinary pages is unchanged (compared in the print harness before and after). The text is still real text in the PDF. The class `lumin-watermark` is gone, so custom CSS can no longer restyle the watermark; colour, opacity and angle are planned as options (PLAN 11.4). The SVG is drawn with the system's Helvetica or Arial, like before.
+
+<a id="d-40"></a>
+## D-40 · The export window renders a note once; renders wait until the note stops changing
+
+- **Date:** 2026-12-07 · **Status:** Accepted
+- **Context:** Every option change in the export window rendered the note with Obsidian's renderer and printed it again, though most options only change the printed page. Blocks that other plugins fill in after the renderer returns (Dataview, Tasks…) could be printed empty: the export waited a fixed 50 ms, plus up to 5 s for Mermaid only.
+- **Decision:**
+  - `RENDER_OPTIONS` in `exportOptions.ts` lists the options that change the Markdown that is rendered (title from file name, hide properties, new page before each H1). A test changes every option and checks that exactly these change `prepareMarkdown`'s output, so a new option has to be sorted into one group. The export window keeps a `RenderCache` keyed by the note's path, its modification time and `renderKey`; other options only print again. Builds asked for with the same options share one promise, so the preview and **Export** don't render twice.
+  - A render watches the note with a `MutationObserver` from before `MarkdownRenderer.render` is called, and waits until nothing has changed for 250 ms, and no Mermaid block is still undrawn, up to 5 s from the start (`renderWait.ts`). Only public APIs; no plugin is asked anything directly.
+  - When the wait runs out, the PDF is made anyway and the export window's status line says some content was still loading. Nothing is printed in the PDF about it (step 10.3 suggested a line in the PDF; a status line tells the person exporting without putting a note on paper they may send on).
+  - A build can be stopped between steps (before rendering, before printing, before saving). Closing the export window stops it; the notice of **Export note to PDF with last options** has a **Stop** button. A render or a print already running finishes, and its result is dropped.
+- **Consequences:** Every render takes at least 250 ms longer, also for notes without late blocks; with the cache that happens once per window. A note whose content keeps changing (a live clock, an animation) always takes the full 5 s and gets the warning. The wait wasn't tried against Dataview or Tasks themselves: it is generic, and T-11.3 checks it in Obsidian.

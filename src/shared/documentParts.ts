@@ -155,6 +155,8 @@ export interface RenderedPart {
 	html: string;
 	css: string;
 	headings: TocHeading[];
+	/** True when the note was still changing (for example another plugin's block still loading) when the wait ran out. */
+	unsettled?: boolean;
 }
 
 /**

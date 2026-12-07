@@ -2,7 +2,7 @@ import { type App, type TFile, TFolder, getLinkpath } from 'obsidian';
 import { type RenderedPart, type TitlePageInfo, assembleBody, titlePageInfo } from '../shared/documentParts';
 import { buildDocument, localDate, printOptions } from '../shared/exportHtml';
 import { prepareMarkdown } from '../shared/exportMarkdown';
-import type { ExportOptions } from '../shared/exportOptions';
+import { type ExportOptions, renderKey } from '../shared/exportOptions';
 import { availablePath, cleanFolder, exportFileName } from '../shared/paths';
 import { printHtmlToPdf } from './electronPdf';
 import { NoteRenderer } from './renderNote';
@@ -10,6 +10,52 @@ import { dropEmbeds, hasWebResources, stripWebResources } from '../shared/webRes
 
 /** How many levels of embeds inside embeds are checked for web content. */
 const MAX_EMBED_DEPTH = 5;
+
+/** What an export is doing, for the progress shown while it runs. */
+export type ExportStage = 'render' | 'print';
+
+/** Thrown when an export was stopped before its PDF was made. Nothing is saved. */
+export class ExportStoppedError extends Error {
+	constructor() {
+		super('Export stopped. Nothing was saved.');
+		this.name = 'ExportStoppedError';
+	}
+}
+
+/**
+ * Keeps one rendered note while the export window is open, so changing an
+ * option that only affects the printed pages (paper, margins, style, header…)
+ * prints the PDF again without rendering the note again. See RENDER_OPTIONS.
+ */
+export class RenderCache {
+	private entry: { key: string; part: Promise<RenderedPart> } | null = null;
+
+	/** The rendered note for `key`, rendering it with `render` only when the key changed. */
+	get(key: string, render: () => Promise<RenderedPart>): { part: Promise<RenderedPart>; cached: boolean } {
+		if (this.entry?.key === key) return { part: this.entry.part, cached: true };
+		const part = render();
+		const entry = { key, part };
+		this.entry = entry;
+		// A failed render isn't kept, so the next build tries again.
+		part.catch(() => {
+			if (this.entry === entry) this.entry = null;
+		});
+		return { part, cached: false };
+	}
+}
+
+export interface BuildRun {
+	/** Markdown to export instead of the whole note, such as the text selected in the editor. */
+	markdown?: string;
+	/** Reuse the rendered note between builds (the export window keeps one). */
+	cache?: RenderCache;
+	/** Told when the export moves on to rendering the note or making the PDF. */
+	onStage?: (stage: ExportStage) => void;
+	/** Checked between steps: when it returns true, the export ends with ExportStoppedError. */
+	stopped?: () => boolean;
+	/** Told after the note is rendered (or taken from the cache) whether it had finished: false when it was still changing when the wait ran out. */
+	onSettled?: (settled: boolean) => void;
+}
 
 /**
  * Export to PDF (Local zone): note → HTML → PDF bytes → new file in the vault.
@@ -26,10 +72,25 @@ export class PdfExporter {
 		this.renderer = new NoteRenderer(app);
 	}
 
-	async build(file: TFile, o: ExportOptions): Promise<ArrayBuffer> {
-		const part = await this.renderPart(file, o, '');
+	async build(file: TFile, o: ExportOptions, run: BuildRun = {}): Promise<ArrayBuffer> {
+		const stop = (): void => {
+			if (run.stopped?.()) throw new ExportStoppedError();
+		};
+		stop();
+		const render = (): Promise<RenderedPart> => {
+			run.onStage?.('render');
+			return this.renderPart(file, o, '', run.markdown);
+		};
+		// The key holds the file's modification time, so an edited note is rendered again.
+		const key = `${file.path}|${file.stat.mtime}|${renderKey(o)}`;
+		const part = await (run.cache ? run.cache.get(key, render).part : render());
+		run.onSettled?.(!part.unsettled);
+		stop();
+		run.onStage?.('print');
 		const cover = o.titlePage ? titlePageInfo(this.frontmatter(file), file.basename) : null;
-		return this.print([part], o, file.basename, cover);
+		const bytes = await this.print([part], o, file.basename, cover);
+		stop();
+		return bytes;
 	}
 
 	/**
@@ -55,8 +116,8 @@ export class PdfExporter {
 		return this.print(parts, o, title, o.titlePage ? { title } : null);
 	}
 
-	private async renderPart(file: TFile, o: ExportOptions, idPrefix: string): Promise<RenderedPart> {
-		const md = await this.app.vault.cachedRead(file);
+	private async renderPart(file: TFile, o: ExportOptions, idPrefix: string, markdown?: string): Promise<RenderedPart> {
+		const md = markdown ?? (await this.app.vault.cachedRead(file));
 		// Nothing that loads from the web may reach Obsidian's renderer: it would be fetched while rendering.
 		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o)), await this.embedsThatLoadFromWeb(file));
 		return this.renderer.render(offline, file.path, idPrefix);

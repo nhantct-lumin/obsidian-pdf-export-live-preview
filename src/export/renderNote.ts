@@ -2,6 +2,7 @@ import { type App, Component, FileSystemAdapter, MarkdownRenderer, type TFile, a
 import { type RenderedPart, type TocHeading, headingId, orientationRuns } from '../shared/documentParts';
 import { EMBED_HEADING_CLASS, calloutIconIds, isRedundantEmbedTitle, mathCss } from '../shared/exportHtml';
 import { ORIENT_CLASS, type Orientation } from '../shared/exportMarkdown';
+import { RENDER_POLL_MS, RENDER_WAIT_MS, waitState } from '../shared/renderWait';
 
 /**
  * Renders Markdown to standalone HTML with Obsidian's own renderer.
@@ -39,8 +40,6 @@ const IMAGE_WAIT_MS = 3000;
 
 /** Mermaid blocks not drawn yet: still source code, or a diagram container without its SVG. */
 const PENDING_DIAGRAMS = 'pre > code.language-mermaid, .mermaid:not(:has(svg))';
-const DIAGRAM_WAIT_MS = 5000;
-const DIAGRAM_POLL_MS = 100;
 
 /** Elements that actually draw something inside an SVG icon. */
 const SVG_SHAPES = 'svg path, svg circle, svg line, svg polyline, svg polygon, svg rect, svg ellipse, svg use';
@@ -62,8 +61,16 @@ export class NoteRenderer {
 		const component = new Component();
 		component.load();
 		try {
-			await MarkdownRenderer.render(this.app, markdown, el, sourcePath, component);
-			await this.settle(el);
+			const deadline = Date.now() + RENDER_WAIT_MS;
+			// Watch from the start: other plugins fill in their blocks while the renderer is still returning.
+			const changes = this.watchChanges(el);
+			let settled: boolean;
+			try {
+				await MarkdownRenderer.render(this.app, markdown, el, sourcePath, component);
+				settled = await this.settle(el, changes, deadline);
+			} finally {
+				changes.stop();
+			}
 			this.markUnrenderedDiagrams(el);
 			el.querySelectorAll(STRIP_SELECTORS).forEach((n) => n.remove());
 			this.dropEmbedTitles(el);
@@ -77,7 +84,7 @@ export class NoteRenderer {
 			const html = Array.from(el.childNodes)
 				.map((n) => xs.serializeToString(n))
 				.join('');
-			return { html, css, headings };
+			return settled ? { html, css, headings } : { html, css, headings, unsettled: true };
 		} finally {
 			component.unload();
 			host.remove();
@@ -125,13 +132,29 @@ export class NoteRenderer {
 		});
 	}
 
-	/** Gives embeds a moment to render, images a moment to load and diagrams time to draw. */
-	private async settle(el: HTMLElement): Promise<void> {
-		await new Promise((r) => window.setTimeout(r, 50));
-		const deadline = Date.now() + DIAGRAM_WAIT_MS;
-		while (el.querySelector(PENDING_DIAGRAMS) && Date.now() < deadline) {
-			await new Promise((r) => window.setTimeout(r, DIAGRAM_POLL_MS));
+	/** Records when anything in the rendered note last changed. */
+	private watchChanges(el: HTMLElement): { last: () => number; stop: () => void } {
+		let last = Date.now();
+		const observer = new MutationObserver(() => {
+			last = Date.now();
+		});
+		observer.observe(el, { childList: true, subtree: true, characterData: true });
+		return { last: () => last, stop: () => observer.disconnect() };
+	}
+
+	/**
+	 * Waits until the note stops changing: embeds, Mermaid diagrams, and blocks
+	 * that other plugins (Dataview, Tasks…) fill in after the renderer returns.
+	 * Then gives images a moment to load. Returns false when the note was still
+	 * changing, or a diagram still undrawn, at the deadline.
+	 */
+	private async settle(el: HTMLElement, changes: { last: () => number }, deadline: number): Promise<boolean> {
+		let state = waitState(changes.last(), Date.now(), deadline);
+		while (state === 'wait' || (state === 'done' && el.querySelector(PENDING_DIAGRAMS) && Date.now() < deadline)) {
+			await new Promise((r) => window.setTimeout(r, RENDER_POLL_MS));
+			state = waitState(changes.last(), Date.now(), deadline);
 		}
+		const settled = state === 'done' && !el.querySelector(PENDING_DIAGRAMS);
 		const pending = Array.from(el.querySelectorAll('img')).filter((img) => !img.complete);
 		await Promise.race([
 			Promise.all(
@@ -145,6 +168,7 @@ export class NoteRenderer {
 			),
 			new Promise((r) => window.setTimeout(r, IMAGE_WAIT_MS)),
 		]);
+		return settled;
 	}
 
 	/**

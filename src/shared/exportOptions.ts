@@ -68,6 +68,18 @@ export interface ExportOptions {
 	tocDepth: number;
 }
 
+/**
+ * The options that change the rendered note. Every other option only changes
+ * how the rendered note is laid out and printed, so the export window renders
+ * a note once and prints it again when one of those changes.
+ */
+export const RENDER_OPTIONS = ['titleFromFileName', 'hideFrontmatter', 'breakBeforeH1'] as const satisfies ReadonlyArray<keyof ExportOptions>;
+
+/** Equal for two sets of options that render the note the same way. */
+export function renderKey(o: ExportOptions): string {
+	return RENDER_OPTIONS.map((k) => `${k}=${String(o[k])}`).join('&');
+}
+
 export const MARGIN_SIDES = ['top', 'right', 'bottom', 'left'] as const;
 export type MarginSide = (typeof MARGIN_SIDES)[number];
 

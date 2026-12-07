@@ -19,7 +19,7 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 
 | Option | Choices |
 |--------|---------|
-| **Live preview** | The real pages on the right, updated as you change options |
+| **Live preview** | The real pages on the right, updated as you change options. Zoom, fit to the width or the page, and jump to a page |
 | **Page** | Paper size (A4, Letter, Legal, A5, A3), portrait or landscape, margins (normal, narrow, wide, or custom in mm) |
 | **Text** | Five styles (clean, formal serif, compact, report, large print), font size, title from the file name, show or hide properties |
 | **Document** | A title page from the note's `title`, `subtitle`, `author` and `date` properties, a table of contents with links to the headings, a new page before every level-1 heading, bookmarks |
@@ -31,6 +31,8 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 | **Custom CSS** | Your own CSS for every exported PDF, set in the plugin settings |
 
 The PDF is saved next to the note as `<note>.pdf` (or `<note> 2.pdf`; nothing is overwritten). To keep all exports in one place, set **Export folder** in the plugin settings; **Open after export** opens each PDF in a new tab. The options you pick are remembered for the next export; the file name is not.
+
+To export part of a note, select it in the editor and run **Export selection to PDF** from the command palette or the editor's right-click menu. The same window opens, with the note's options and properties; the PDF is named "<note> (selection)".
 
 To export without the window, run **Export note to PDF with last options** (give it a hotkey under **Settings → Hotkeys**). It uses the options from your last export, the note's name and the export folder.
 
