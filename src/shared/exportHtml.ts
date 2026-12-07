@@ -1,7 +1,7 @@
 import { PAGE_BREAK_CLASS } from './exportMarkdown';
 import { COVER_CLASS, TOC_CLASS } from './documentParts';
 import { ORIENT_CLASS } from './exportMarkdown';
-import { type Alignment, type ExportOptions, type ExportStyle, effectiveMargins, hasHeader, paperOf, watermarkOf } from './exportOptions';
+import { type Alignment, type ExportOptions, type ExportStyle, type Margins, effectiveMargins, hasHeader, paperOf, watermarkOf } from './exportOptions';
 import { escapeHtml } from './html';
 
 export { escapeHtml };
@@ -232,37 +232,44 @@ ${calloutTypeCss()}
 .callout-content { display: block !important; color: ${s.text}; }.lumin-missing-image { font-style: italic; color: #57606a; }
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
-${documentCss(o, s)}
-${watermarkCss(o)}`;
+${documentCss(o, s)}`;
 }
 
-export const WATERMARK_CLASS = 'lumin-watermark';
-
 /**
- * Font size for the watermark, in vw (1vw = 1% of the page's content width),
- * so the text spans the page diagonal whatever the paper size: short text is
- * capped, long text shrinks to fit.
+ * Font size for the watermark, as a percentage of the width between the left
+ * and right margins, so the text spans the page diagonal whatever the paper
+ * size: short text is capped, long text shrinks to fit.
  */
 export function watermarkFontVw(text: string): number {
 	const length = Math.max(1, Array.from(text).length);
 	return Math.round(Math.min(24, 165 / length) * 10) / 10;
 }
 
+const mm = (n: number): number => Math.round(n * 100) / 100;
+
 /**
- * The watermark is one fixed element: Chromium repeats fixed elements on
- * every printed page. It sits over the text, faint enough to read through,
- * because under the text it would be hidden by code blocks, callouts and images.
+ * The watermark for one page shape: an SVG as large as the paper, with the
+ * text turned and centred between the margins.
  */
-function watermarkCss(o: ExportOptions): string {
-	const text = watermarkOf(o);
-	if (!text) return '';
-	return `.${WATERMARK_CLASS} { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-35deg); font-family: Helvetica, Arial, sans-serif; font-weight: 700; font-size: ${watermarkFontVw(text)}vw; line-height: 1; white-space: nowrap; color: rgba(0, 0, 0, 0.09); z-index: 1000; pointer-events: none; }
-`;
+export function watermarkSvg(text: string, paper: { width: number; height: number }, m: Margins): string {
+	const width = Math.max(1, paper.width - m.left - m.right);
+	const x = mm(m.left + width / 2);
+	const y = mm(m.top + Math.max(1, paper.height - m.top - m.bottom) / 2);
+	const size = mm((watermarkFontVw(text) / 100) * width);
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${paper.width}mm" height="${paper.height}mm" viewBox="0 0 ${paper.width} ${paper.height}"><text x="${x}" y="${y}" dy="0.35em" text-anchor="middle" transform="rotate(-35 ${x} ${y})" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="${size}" fill="rgba(0,0,0,0.09)">${escapeHtml(text)}</text></svg>`;
 }
 
-function watermarkHtml(o: ExportOptions): string {
-	const text = watermarkOf(o);
-	return text ? `<div class="${WATERMARK_CLASS}" aria-hidden="true">${escapeHtml(text)}</div>` : '';
+/**
+ * The watermark is an image in the page's top-left corner margin box (D-39).
+ * The box starts at the paper's corner and the image runs out of it over the
+ * whole page, so every page gets a watermark fitted to its own shape: a
+ * turned page and the title page too. It sits over the text, faint enough to
+ * read through, because under the text it would be hidden by code blocks,
+ * callouts and images.
+ */
+function watermarkBox(text: string, paper: { width: number; height: number }, m: Margins): string {
+	if (!text) return '';
+	return ` @top-left-corner { content: url("data:image/svg+xml,${encodeURIComponent(watermarkSvg(text, paper, m))}"); vertical-align: top; text-align: left; }`;
 }
 
 /** Wraps rendered note HTML in a complete page that loads nothing from the network. */
@@ -273,7 +280,7 @@ export function buildDocument(bodyHtml: string, title: string, o: ExportOptions,
 <meta http-equiv="Content-Security-Policy" content="${EXPORT_CSP}">
 <title>${escapeHtml(title)}</title>
 <style>${buildCss(o, { title, ...ctx })}</style>${extraCss.trim() ? `\n<style>${safeStyleText(extraCss)}</style>` : ''}${customCss.trim() ? `\n<style>${safeStyleText(customCss)}</style>` : ''}
-</head><body><div class="lumin-export">${bodyHtml}</div>${watermarkHtml(o)}</body></html>`;
+</head><body><div class="lumin-export">${bodyHtml}</div></body></html>`;
 }
 
 /** CSS text that can't close its <style> element early. */
@@ -355,6 +362,7 @@ export function marginContent(format: string, ctx: PrintContext = {}): string {
 }
 
 const MARGIN_BOX_STYLE = "font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 8px; color: #57606a;";
+const NO_MARGINS: Margins = { top: 0, right: 0, bottom: 0, left: 0 };
 const BOXES = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const;
 
 /**
@@ -378,11 +386,14 @@ export function pageCss(o: ExportOptions, ctx: PrintContext = {}): string {
 		.join(' ');
 	const size = o.pageSize;
 	const none = BOXES.map((b) => `@${b} { content: none; }`).join(' ');
+	const text = watermarkOf(o);
+	const paper = paperOf(o);
+	const turned = (landscape: boolean): { width: number; height: number } => paperOf({ pageSize: size, landscape });
 	return [
-		`@page { size: ${size} ${o.landscape ? 'landscape' : 'portrait'}; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;${boxes ? ` ${boxes}` : ''} }`,
-		`@page lumin-landscape { size: ${size} landscape; }`,
-		`@page lumin-portrait { size: ${size} portrait; }`,
-		`@page lumin-cover { margin: 0; ${none} }`,
+		`@page { size: ${size} ${o.landscape ? 'landscape' : 'portrait'}; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;${boxes ? ` ${boxes}` : ''}${watermarkBox(text, paper, m)} }`,
+		`@page lumin-landscape { size: ${size} landscape;${watermarkBox(text, turned(true), m)} }`,
+		`@page lumin-portrait { size: ${size} portrait;${watermarkBox(text, turned(false), m)} }`,
+		`@page lumin-cover { margin: 0; ${none}${watermarkBox(text, paper, NO_MARGINS)} }`,
 	].join('\n');
 }
 

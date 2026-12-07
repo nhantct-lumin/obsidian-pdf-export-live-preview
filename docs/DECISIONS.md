@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-39**
+**Next ID: D-40**
 
 ## Index
 
@@ -361,4 +361,12 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - **Date:** 2026-12-05 · **Status:** Accepted · Changes how 6.5 is drawn
 - **Context:** 0.4.0 needs a title page without header or footer, and single pages in landscape. Chromium's header and footer templates are the same on every page and can't be turned off for one page. A spike on 2026-12-05 (Electron's Chromium) showed that CSS page margin boxes (`@page { @top-left { … } }`) work, that `@page` margins win over printToPDF's margins, that named pages can have their own `size`, and that in-page `#id` links become PDF links.
 - **Decision:** Page size, margins, header, footer and page numbers are CSS `@page` rules built by `pageCss`; printToPDF gets `displayHeaderFooter: false` and `preferCSSPageSize: true`. `{{current}}` and `{{total}}` become `counter(page)` and `counter(pages)`; text is written as CSS strings with `<` escaped. The title page is a named page `lumin-cover` with no margins and no margin boxes; `/// landscape` and `/// portrait` wrap the following blocks in named pages `lumin-landscape` and `lumin-portrait`. The title page reads the `title`, `subtitle`, `author` (or `authors`) and `date` properties. The table of contents lists links only: Chromium doesn't support `target-counter()`, and a second print pass to find page numbers was judged too fragile for now.
-- **Consequences:** Header and footer look as before and can now differ per page. The title page counts as page 1. A watermark is a fixed element sized for the first page, so on a turned page it sits off centre. Contents page numbers would need a second pass (print, find each heading's page with pdf.js, print again) and are left for later.
+- **Consequences:** Header and footer look as before and can now differ per page. The title page counts as page 1. A watermark is a fixed element sized for the first page, so on a turned page it sits off centre (fixed in [D-39](#d-39)). Contents page numbers would need a second pass (print, find each heading's page with pdf.js, print again) and are left for later.
+
+<a id="d-39"></a>
+## D-39 · The watermark is an image in a page margin box
+
+- **Date:** 2026-12-07 · **Status:** Accepted · Changes how [D-34](#d-34) is drawn
+- **Context:** The watermark was one `position: fixed` element. Chromium lays a fixed element out once, for the first page, and repeats it, so on a page turned with `/// landscape` it sat off centre and at the wrong size ([D-38](#d-38)). A fixed element can't differ per page. A spike on 2026-12-07 (Electron's Chromium, JavaScript off, the export CSP) tried three ways to draw per page: a background on `@page` isn't painted; a margin box stretched over the page with a background isn't painted either; an image as the `content` of the `@top-left-corner` margin box is painted, starts at the paper's corner whatever the margins (also with margins of 0), and runs out of the box over the whole page.
+- **Decision:** `pageCss` gives every `@page` rule (the default one, `lumin-landscape`, `lumin-portrait`, `lumin-cover`) a `@top-left-corner` box whose content is an SVG `data:` image as large as that page (`watermarkSvg`). The SVG holds the text, turned 35°, centred between the margins, at the size the old rule gave (a share of the width between the left and right margins, by text length). The note's HTML no longer has a watermark element. The CSP already allows `data:` images.
+- **Consequences:** Every page shape gets its own watermark, the title page included. The look on ordinary pages is unchanged (compared in the print harness before and after). The text is still real text in the PDF. The class `lumin-watermark` is gone, so custom CSS can no longer restyle the watermark; colour, opacity and angle are planned as options (PLAN 11.4). The SVG is drawn with the system's Helvetica or Arial, like before.
