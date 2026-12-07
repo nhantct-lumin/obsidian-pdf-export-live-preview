@@ -1,3 +1,4 @@
+import { TEXT } from './text';
 import { basename } from './paths';
 import { STATE_LABEL } from './state';
 import type { DocState } from './types';
@@ -70,19 +71,19 @@ export function describeActivity(e: ActivityEntry): string {
 	const name = basename(e.path);
 	switch (e.kind) {
 		case 'exported':
-			return `Exported ${name}`;
+			return TEXT.activity.exported(name);
 		case 'uploaded':
-			return e.detail ? `Uploaded ${name} to ${e.detail}` : `Uploaded ${name}`;
+			return TEXT.activity.uploaded(name, e.detail);
 		case 'newVersion':
-			return e.detail ? `Uploaded a new version of ${name} to ${e.detail}` : `Uploaded a new version of ${name}`;
+			return TEXT.activity.newVersion(name, e.detail);
 		case 'sent':
-			return e.detail ? `Sent ${name} for signature (${e.detail})` : `Sent ${name} for signature`;
+			return TEXT.activity.sent(name, e.detail);
 		case 'status':
-			return e.detail ? `${name}: ${e.detail}` : `${name}: status changed`;
+			return TEXT.activity.status(name, e.detail);
 		case 'canceled':
-			return `Canceled the signature request for ${name}`;
+			return TEXT.activity.canceled(name);
 		case 'downloaded':
-			return e.detail ? `Downloaded the signed copy of ${name} to ${e.detail}` : `Downloaded the signed copy of ${name}`;
+			return TEXT.activity.downloaded(name, e.detail);
 	}
 }
 
@@ -102,9 +103,9 @@ export function groupByDay(log: readonly ActivityEntry[], now: number): Array<{ 
 		if (!g) {
 			const label =
 				key === today
-					? 'Today'
+					? TEXT.activity.today
 					: key === yesterday
-						? 'Yesterday'
+						? TEXT.activity.yesterday
 						: new Date(ms).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 			g = { key, label, entries: [] };
 			groups.push(g);

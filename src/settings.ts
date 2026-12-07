@@ -2,6 +2,7 @@
  * Plugin settings persisted to data.json. The API key is NOT here: it lives in
  * Obsidian's SecretStorage (see src/cloud/credentials.ts).
  */
+import { TEXT } from './shared/text';
 import { type ActivityEntry, sanitizeActivity } from './shared/activity';
 import { type ExportLink, sanitizeExportLinks } from './shared/exportLinks';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, sanitizeExportOptions } from './shared/exportOptions';
@@ -34,9 +35,9 @@ export function destinationKey(d: UploadDestination): string {
 
 /** Short label used in the confirmation and in settings. */
 export function destinationLabel(d: UploadDestination): string {
-	if (d.type === 'personal') return 'My personal documents';
-	if (d.type === 'space' && d.space) return `Space: ${d.space.name}`;
-	return 'Workspace documents';
+	if (d.type === 'personal') return TEXT.upload.personalDocuments;
+	if (d.type === 'space' && d.space) return TEXT.upload.space(d.space.name);
+	return TEXT.upload.workspaceDocuments;
 }
 
 /** The default destination from settings. A space without a saved space falls back to the workspace. */
@@ -75,7 +76,7 @@ export interface LuminSettings {
 	exportPresets: ExportPreset[];
 	/** Activity log for the panel, newest first. On this device only; no signer details. */
 	activity: ActivityEntry[];
-	/** Which notes each exported PDF came from, and the options used (D-42). On this device only. */
+	/** Which notes each exported PDF came from, and the options used. On this device only. */
 	exports: ExportLink[];
 }
 
@@ -102,11 +103,55 @@ export const MAX_EXPORT_CSS_LENGTH = 20000;
 
 export const MIN_POLL_MINUTES = 1;
 
-/** Merges stored data over defaults and drops unknown or invalid fields. */
+/**
+ * The version of the format of `data.json`. Stored as
+ * `dataVersion`. Data from 0.1.0 to 0.8.x has no version and counts as 0.
+ * Raise it, and add a step to `MIGRATIONS`, whenever a stored field is renamed,
+ * removed or changes meaning; new fields with defaults need no step.
+ */
+export const SETTINGS_VERSION = 1;
+
+type RawData = Record<string, unknown>;
+
+/**
+ * `MIGRATIONS[n]` turns data of version n into version n + 1. 0 → 1 changes
+ * nothing: from 0.1.0 to 0.8.x every change to `data.json` added a field with a
+ * default, and `sanitizeSettings` fills in what is missing (tested with the
+ * data of every release in test/settingsMigration.test.ts).
+ */
+const MIGRATIONS: ReadonlyArray<(data: RawData) => RawData> = [(data) => data];
+
+/** The stored format version: 0 for data without one, the number otherwise. */
+export function dataVersionOf(raw: unknown): number {
+	if (!raw || typeof raw !== 'object') return SETTINGS_VERSION;
+	const v = (raw as RawData).dataVersion;
+	return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0;
+}
+
+/**
+ * Brings stored data up to `SETTINGS_VERSION`, one step at a time. Data from a
+ * newer version of the plugin is left as it is: `sanitizeSettings` reads the
+ * fields it knows, and `unknownFields` keeps the rest when saving.
+ */
+export function migrateSettings(raw: unknown): RawData {
+	if (!raw || typeof raw !== 'object') return {};
+	let data: RawData = { ...(raw as RawData) };
+	for (let v = dataVersionOf(raw); v < SETTINGS_VERSION; v++) data = MIGRATIONS[v]!(data);
+	return data;
+}
+
+/** The fields of stored data that this version doesn't know, kept as they are when saving. */
+export function unknownFields(raw: unknown): RawData {
+	if (!raw || typeof raw !== 'object') return {};
+	const known = new Set<string>([...Object.keys(DEFAULT_SETTINGS), 'dataVersion']);
+	return Object.fromEntries(Object.entries(raw as RawData).filter(([k]) => !known.has(k)));
+}
+
+/** Merges stored data over defaults and drops unknown or invalid fields. Migrates older data first. */
 export function sanitizeSettings(raw: unknown): LuminSettings {
 	const s: LuminSettings = { ...DEFAULT_SETTINGS, exportOptions: sanitizeExportOptions(null), exportPresets: [], activity: [], exports: [] };
 	if (!raw || typeof raw !== 'object') return s;
-	const r = raw as Record<string, unknown>;
+	const r = migrateSettings(raw);
 	if (r.environment === 'production' || r.environment === 'sandbox') s.environment = r.environment;
 	if (typeof r.trackingFolder === 'string' && r.trackingFolder.trim() !== '') s.trackingFolder = r.trackingFolder.trim();
 	if (typeof r.signedFolder === 'string' && r.signedFolder.trim() !== '') s.signedFolder = r.signedFolder.trim();

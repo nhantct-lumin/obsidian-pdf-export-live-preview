@@ -40,9 +40,9 @@ async function legacy(t: ReturnType<typeof setup>, status: TrackingRecord['statu
 	});
 }
 
-describe('signing is switched off in this version (D-28)', () => {
+describe('signing is switched off in this version', () => {
 	it('ships with the switch off', () => {
-		// Turning signing back on is a product decision: update D-28 and this test together.
+		// Turning signing back on is a product decision: update this test with it.
 		expect(FEATURES.signing).toBe(false);
 	});
 

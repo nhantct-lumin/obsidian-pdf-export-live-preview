@@ -18,7 +18,7 @@ export interface BatchExportHost {
 	/** The export folder from settings. Empty saves next to each note (or the first note, for one PDF). */
 	exportFolder: string;
 	/** Called with every saved PDF, and what it was made from, when the export ends, stopped or not. */
-	/** `imagesLeftOut`: images left out of the PDFs because they were too large (D-44). */
+	/** `imagesLeftOut`: images left out of the PDFs because they were too large. */
 	onDone: (saved: NewExportLink[], mode: Mode, failed: string[], imagesLeftOut: number) => void;
 }
 
@@ -47,29 +47,29 @@ export class BatchExportModal extends Modal {
 		private readonly host: BatchExportHost,
 	) {
 		super(app);
-		this.combinedName = sourceName ?? `${files[0]?.basename ?? 'Notes'} and ${files.length - 1} more`;
+		this.combinedName = sourceName ?? TEXT.batch.combinedName(files[0]?.basename ?? 'Notes', files.length - 1);
 		this.contents = host.lastOptions().toc;
 	}
 
 	onOpen(): void {
 		const n = this.files.length;
-		this.setTitle(this.sourceName ? `Export "${this.sourceName}" to PDF` : `Export ${n} notes to PDF`);
+		this.setTitle(this.sourceName ? TEXT.batch.titleFolder(this.sourceName) : TEXT.batch.titleNotes(n));
 		const { contentEl } = this;
 		if (n > MAX_BATCH_NOTES) {
 			contentEl.createEl('p', { text: TEXT.batch.tooMany(n, MAX_BATCH_NOTES) });
-			new Setting(contentEl).addButton((b) => b.setButtonText('Close').onClick(() => this.close()));
+			new Setting(contentEl).addButton((b) => b.setButtonText(TEXT.batch.close).onClick(() => this.close()));
 			return;
 		}
 		const names = this.files.slice(0, 5).map((f) => f.basename);
 		contentEl.createEl('p', {
 			cls: 'lumin-batch-list',
-			text: `${n} ${n === 1 ? 'note' : 'notes'}: ${names.join(', ')}${n > names.length ? `, and ${n - names.length} more` : ''}.`,
+			text: TEXT.batch.noteList(n, names.join(', '), n - names.length),
 		});
 
 		let combinedRows: Setting[] = [];
-		new Setting(contentEl).setName('Make').addDropdown((d) =>
+		new Setting(contentEl).setName(TEXT.batch.make).addDropdown((d) =>
 			d
-				.addOptions({ each: 'One PDF per note', combined: 'One PDF with all notes' })
+				.addOptions({ each: TEXT.batch.each, combined: TEXT.batch.combined })
 				.setValue(this.mode)
 				.onChange((v) => {
 					this.mode = v as Mode;
@@ -78,23 +78,23 @@ export class BatchExportModal extends Modal {
 				}),
 		);
 		combinedRows = [
-			new Setting(contentEl).setName('File name').addText((t) => {
+			new Setting(contentEl).setName(TEXT.batch.fileName).addText((t) => {
 				t.inputEl.maxLength = MAX_EXPORT_NAME_LENGTH;
 				t.setValue(this.combinedName).onChange((v) => {
 					this.combinedName = v;
 				});
 			}),
 			new Setting(contentEl)
-				.setName('Start each note with its name')
-				.setDesc('As a heading, with the note\'s own headings under it, so the bookmarks and the contents list the notes.')
+				.setName(TEXT.batch.headingPerNote)
+				.setDesc(TEXT.batch.headingPerNoteDesc)
 				.addToggle((t) =>
 					t.setValue(this.headingPerNote).onChange((v) => {
 						this.headingPerNote = v;
 					}),
 				),
 			new Setting(contentEl)
-				.setName('Table of contents')
-				.setDesc('A page of links to the notes and their headings, at the start.')
+				.setName(TEXT.batch.toc)
+				.setDesc(TEXT.batch.tocDesc)
 				.addToggle((t) =>
 					t.setValue(this.contents).onChange((v) => {
 						this.contents = v;
@@ -109,7 +109,7 @@ export class BatchExportModal extends Modal {
 		new Setting(contentEl)
 			.addButton((b) => {
 				this.cancelBtn = b.buttonEl;
-				b.setButtonText('Cancel').onClick(() => {
+				b.setButtonText(TEXT.batch.cancel).onClick(() => {
 					if (this.running) {
 						this.stopRequested = true;
 						this.statusEl.setText(TEXT.batch.stopping);
@@ -121,9 +121,9 @@ export class BatchExportModal extends Modal {
 			})
 			.addButton((b) => {
 				this.exportBtn = b.buttonEl;
-				b.setButtonText('Export').setCta().onClick(() => void this.run());
+				b.setButtonText(TEXT.batch.export).setCta().onClick(() => void this.run());
 			});
-		// The focus starts on Export: the window opens with the usual choices made (13.2).
+		// The focus starts on Export: the window opens with the usual choices made.
 		focusSoon(this.exportBtn);
 	}
 
@@ -134,11 +134,11 @@ export class BatchExportModal extends Modal {
 	}
 
 	private describe(): void {
-		const where = this.host.exportFolder ? `in ${this.host.exportFolder}` : this.mode === 'each' ? 'next to each note' : 'next to the first note';
+		const where = this.host.exportFolder ? TEXT.batch.inFolder(this.host.exportFolder) : this.mode === 'each' ? TEXT.batch.nextToEach : TEXT.batch.nextToFirst;
 		this.statusEl.setText(
 			this.mode === 'each'
-				? `Uses the options from your last export, and each note's own pdf_ properties. Saved ${where}.`
-				: `Uses the options from your last export. Saved ${where}.`,
+				? TEXT.batch.describeEach(where)
+				: TEXT.batch.describeCombined(where),
 		);
 	}
 

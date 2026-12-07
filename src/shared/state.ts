@@ -1,3 +1,4 @@
+import { TEXT } from './text';
 import type { DocState } from './types';
 
 /**
@@ -7,7 +8,6 @@ import type { DocState } from './types';
  *   local -> signing                       (send for signature uploads first, one confirmation)
  *   rejected | canceled | expired | failed -> signing   (send again)
  *
- * See docs/DECISIONS.md D-05 for the API status mapping.
  */
 
 const TRANSITIONS: Record<DocState, readonly DocState[]> = {
@@ -62,16 +62,7 @@ export const canCancel = (s: DocState): boolean => s === 'signing';
 export const canRefresh = (s: DocState): boolean => s === 'signing' || s === 'expired';
 export const canDownload = (s: DocState): boolean => s === 'signed';
 
-export const STATE_LABEL: Record<DocState, string> = {
-	local: 'Local',
-	shared: 'Shared',
-	signing: 'Out for signature',
-	signed: 'Signed',
-	rejected: 'Rejected',
-	canceled: 'Canceled',
-	expired: 'Expired',
-	failed: 'Failed',
-};
+export const STATE_LABEL: Record<DocState, string> = TEXT.labels.state;
 
 /** Display order of groups in the Shared workspace tab. */
 export const SHARED_GROUP_ORDER: readonly DocState[] = [

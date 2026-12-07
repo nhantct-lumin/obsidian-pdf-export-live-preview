@@ -2,7 +2,7 @@ import { loadPdfJs } from 'obsidian';
 import type { PrintedPages } from '../shared/pageNumbering';
 
 /**
- * Reads where things landed in a printed PDF, for the second print (D-41).
+ * Reads where things landed in a printed PDF, for the second print.
  * Chromium turns every link target in the page (the contents' links, and the
  * marker where the notes start) into a named destination; the page each one
  * points to is read with the pdf.js that ships with Obsidian.

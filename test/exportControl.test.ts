@@ -14,7 +14,7 @@ function boxes(css: string): Record<string, string> {
 	return Object.fromEntries([...first.matchAll(/@((?:top|bottom)-(?:left|center|right)) \{ content: (.*?); font-family/g)].map((m) => [m[1]!, m[2]!]));
 }
 
-describe('header and footer placeholders (6.5)', () => {
+describe('header and footer placeholders', () => {
 	it('fills in {{file}} and {{date}}, escaped for CSS', () => {
 		expect(marginContent('{{file}} · {{date}}', ctx)).toBe('"My \\3C note>" " · " "2026-12-04"');
 		expect(marginContent('{{current}}/{{total}}', ctx)).toBe('counter(page) "/" counter(pages)');
@@ -37,7 +37,7 @@ describe('header and footer placeholders (6.5)', () => {
 	});
 });
 
-describe('header and footer position (6.5)', () => {
+describe('header and footer position', () => {
 	it('keeps the old layout by default: text left, page number right', () => {
 		expect(DEFAULT_EXPORT_OPTIONS).toMatchObject({ headerAlign: 'left', footerAlign: 'left', pageNumberAlign: 'right' });
 		expect(boxes(pageCss(opts({ headerText: 'H', footerText: 'F', pageNumberFormat: 'N' })))).toEqual({ 'top-left': '"H"', 'bottom-left': '"F"', 'bottom-right': '"N"' });
@@ -64,7 +64,7 @@ describe('header and footer position (6.5)', () => {
 	});
 });
 
-describe('custom CSS (6.6)', () => {
+describe('custom CSS', () => {
 	it('comes last, after the built-in and math styles', () => {
 		const page = buildDocument('<p>x</p>', 'T', opts(), 'mjx-c { x: 1 }', '.lumin-export h1 { color: red; }');
 		const styles = page.split('<style>');
@@ -90,7 +90,7 @@ describe('custom CSS (6.6)', () => {
 	});
 });
 
-describe('per-note options in properties (6.4)', () => {
+describe('per-note options in properties', () => {
 	const base = opts({ fontSize: 13, headerText: 'Base' });
 	const presets: ExportPreset[] = [{ name: 'Contract', options: opts({ style: 'formal', pageSize: 'Letter', watermarkText: 'Draft' }) }];
 

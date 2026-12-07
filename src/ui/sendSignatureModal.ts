@@ -1,3 +1,4 @@
+import { TEXT } from '../shared/text';
 import { type App, Modal, Setting, setIcon } from 'obsidian';
 import { type SignatureForm, type ValidatedForm, defaultForm, validateForm } from '../shared/signatureForm';
 
@@ -28,21 +29,21 @@ export class SendSignatureModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl } = this;
-		this.setTitle('Send for signature');
+		this.setTitle(TEXT.signing.title);
 		contentEl.createEl('p', {
 			cls: 'setting-item-description',
 			text: this.uploadFirst
-				? `${this.fileName} is only on this device. Sending it uploads it to your Lumin workspace first. You'll confirm before anything is sent.`
-				: `${this.fileName} is in your Lumin workspace. You'll confirm before anything is sent.`,
+				? TEXT.signing.introLocal(this.fileName)
+				: TEXT.signing.introUploaded(this.fileName),
 		});
 
-		new Setting(contentEl).setName('Title').addText((t) =>
+		new Setting(contentEl).setName(TEXT.signing.documentTitle).addText((t) =>
 			t.setValue(this.form.title).onChange((v) => (this.form.title = v)),
 		);
 
 		new Setting(contentEl)
-			.setName('Signing order')
-			.setDesc('When on, signers are emailed one group at a time, in order.')
+			.setName(TEXT.signing.signingOrder)
+			.setDesc(TEXT.signing.signingOrderDesc)
 			.addToggle((t) =>
 				t.setValue(this.form.signingOrder).onChange((v) => {
 					this.form.signingOrder = v;
@@ -50,52 +51,52 @@ export class SendSignatureModal extends Modal {
 				}),
 			);
 
-		new Setting(contentEl).setName('Signers').setHeading();
+		new Setting(contentEl).setName(TEXT.signing.signers).setHeading();
 		this.signersEl = contentEl.createDiv();
 		this.renderSigners();
 		new Setting(contentEl).addButton((b) =>
-			b.setButtonText('Add signer').onClick(() => {
+			b.setButtonText(TEXT.signing.addSigner).onClick(() => {
 				const next = Math.max(0, ...this.form.signers.map((s) => s.order)) + 1;
 				this.form.signers.push({ name: '', email: '', order: this.form.signingOrder ? next : 1 });
 				this.renderSigners();
 			}),
 		);
 
-		new Setting(contentEl).setName('Due date').addText((t) => {
+		new Setting(contentEl).setName(TEXT.signing.dueDate).addText((t) => {
 			t.inputEl.type = 'date';
 			t.setValue(this.form.dueDate).onChange((v) => (this.form.dueDate = v));
 		});
 
 		new Setting(contentEl)
-			.setName('Email heading')
-			.setDesc('Optional. Shown as the heading of the email Lumin sends to signers.')
+			.setName(TEXT.signing.emailHeading)
+			.setDesc(TEXT.signing.emailHeadingDesc)
 			.addText((t) => t.setValue(this.form.emailHeading).onChange((v) => (this.form.emailHeading = v)));
 
 		this.errorEl = contentEl.createDiv({ cls: 'lumin-form-error', attr: { role: 'alert' } });
 
 		new Setting(contentEl)
-			.addButton((b) => b.setButtonText('Cancel').onClick(() => this.close()))
-			.addButton((b) => b.setButtonText('Review and send').setCta().onClick(() => this.submit()));
+			.addButton((b) => b.setButtonText(TEXT.signing.cancel).onClick(() => this.close()))
+			.addButton((b) => b.setButtonText(TEXT.signing.review).setCta().onClick(() => this.submit()));
 	}
 
 	private renderSigners(): void {
 		this.signersEl.empty();
 		this.form.signers.forEach((s, i) => {
 			const row = this.signersEl.createDiv({ cls: 'lumin-signer-row' });
-			const order = row.createEl('input', { type: 'number', attr: { min: '1', 'aria-label': `Signer ${i + 1} order` } });
+			const order = row.createEl('input', { type: 'number', attr: { min: '1', 'aria-label': TEXT.signing.signerOrder(i + 1) } });
 			order.value = String(s.order);
 			order.disabled = !this.form.signingOrder;
 			order.addEventListener('input', () => (s.order = Number(order.value)));
-			const name = row.createEl('input', { type: 'text', attr: { placeholder: 'Name', 'aria-label': `Signer ${i + 1} name` } });
+			const name = row.createEl('input', { type: 'text', attr: { placeholder: TEXT.signing.name, 'aria-label': TEXT.signing.signerName(i + 1) } });
 			name.value = s.name;
 			name.addEventListener('input', () => (s.name = name.value));
 			const email = row.createEl('input', {
 				type: 'email',
-				attr: { placeholder: 'Email', 'aria-label': `Signer ${i + 1} email`, autocomplete: 'off' },
+				attr: { placeholder: TEXT.signing.email, 'aria-label': TEXT.signing.signerEmail(i + 1), autocomplete: 'off' },
 			});
 			email.value = s.email;
 			email.addEventListener('input', () => (s.email = email.value));
-			const remove = row.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': `Remove signer ${i + 1}` } });
+			const remove = row.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': TEXT.signing.removeSigner(i + 1) } });
 			setIcon(remove, 'trash-2');
 			remove.disabled = this.form.signers.length === 1;
 			remove.addEventListener('click', () => {

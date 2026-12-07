@@ -27,8 +27,8 @@ const MM_PER_INCH = 25.4;
  * tags a heading that is pushed to the next page twice, and its bookmark reads
  * "4. Callouts4. Callouts". Clipping stops that without changing the layout.
  * It replaced `contain: paint`, which did the same but put every heading's
- * text after its section's text when the PDF is copied or read aloud (D-41,
- * checked in Electron 45 / Chromium 156).
+ * text after its section's text when the PDF is copied or read aloud
+ * (checked in Electron 45 / Chromium 156).
  */
 export const EMBED_HEADING_CLASS = 'lumin-embed-heading';
 
@@ -217,7 +217,7 @@ a.tag { text-decoration: none; font-size: 0.88em; padding: 0.1em 0.55em; border-
 img, svg { max-width: 100%; height: auto; break-inside: avoid; }
 hr { border: 0; border-top: 1px solid #d0d7de; margin: 1.2em 0; }
 blockquote { border-left: 3px solid #d0d7de; padding: 0.1em 0 0.1em 1em; color: #57606a; }
-/* Right-to-left text (13.4). Obsidian marks blocks dir="auto"; lists and quotes stay left to right, so their marks move here. */
+/* Right-to-left text. Obsidian marks blocks dir="auto"; lists and quotes stay left to right, so their marks move here. */
 li:dir(rtl) { margin-right: 1.5em; }
 blockquote:has(> :first-child:dir(rtl)) { border-left: 0; border-right: 3px solid #d0d7de; padding: 0.1em 1em 0.1em 0; }
 code { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.88em; background: rgba(31, 35, 40, 0.05); padding: 0.1em 0.3em; border-radius: 3px; }
@@ -311,7 +311,7 @@ export function watermarkSvg(look: WatermarkLook, paper: { width: number; height
 }
 
 /**
- * The watermark is an image in the page's top-left corner margin box (D-39).
+ * The watermark is an image in the page's top-left corner margin box.
  * The box starts at the paper's corner and the image runs out of it over the
  * whole page, so every page gets a watermark fitted to its own shape: a
  * turned page and the title page too. Chromium paints it under the page's
@@ -325,7 +325,7 @@ function watermarkBox(look: WatermarkLook | null, paper: { width: number; height
 }
 
 /**
- * Code blocks (step 11.7). Each block carries its longest line (`--lumin-cols`)
+ * Code blocks. Each block carries its longest line (`--lumin-cols`)
  * and the digits of its line count (`--lumin-digits`), see codeBlocks.ts.
  * "Shrink to fit" makes a block's text smaller until its longest line fits,
  * down to a floor; lines still too long then wrap. Line numbers are drawn
@@ -373,7 +373,7 @@ export function safeStyleText(css: string): string {
 /**
  * The file a MathJax `@font-face` rule loads, as a path inside Obsidian's app
  * (`lib/mathjax/…/mjx-tex-n.woff2`), or null when the rule loads something
- * else. Only WOFF2 files under `lib/mathjax/` are accepted (D-41).
+ * else. Only WOFF2 files under `lib/mathjax/` are accepted.
  */
 export function mathFontPath(rule: string): string | null {
 	const url = /src\s*:\s*url\(\s*["']?([^"')]+)["']?\s*\)/i.exec(rule)?.[1];
@@ -395,7 +395,7 @@ export function mathFontPath(rule: string): string | null {
  * superscripts). A `@font-face` rule loads its font from Obsidian's app, which
  * the export page can't do; when `fonts` has that font (base64, by
  * mathFontPath), the rule is kept with the font inlined as a `data:` URL
- * (D-41). Other `@font-face` rules are dropped. When no font could be inlined,
+ *. Other `@font-face` rules are dropped. When no font could be inlined,
  * MATH_FONT_FALLBACK picks a serif font and restores the italics and bold
  * those fonts carried.
  */
@@ -440,7 +440,7 @@ export interface PrintContext {
 	file?: string;
 	/** The export date as text, for `{{date}}`. */
 	date?: string;
-	/** The page total for `{{total}}`, when it leaves pages out and was found by a first print (D-41). */
+	/** The page total for `{{total}}`, when it leaves pages out and was found by a first print. */
 	total?: number;
 	/** The document's language, from the note's properties. */
 	lang?: string;
@@ -490,13 +490,13 @@ const NO_MARGINS: Margins = { top: 0, right: 0, bottom: 0, left: 0 };
 const BOXES = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const;
 
 /**
- * Page size, margins, header and footer as CSS `@page` rules (D-38). The
+ * Page size, margins, header and footer as CSS `@page` rules. The
  * header and footer are page margin boxes, so a page can turn them off (the
  * title page) or change orientation (`/// landscape`) and keep them. When the
  * footer text and the page number share a side they are joined with " · ".
  *
  * Page 1 is the first page, or the page after the title page or the contents
- * (D-41): those pages set the page counter back to 0, and the contents then
+ *: those pages set the page counter back to 0, and the contents then
  * prints its header and footer without the page number.
  */
 export function pageCss(o: ExportOptions, ctx: PrintContext = {}): string {
@@ -543,7 +543,7 @@ function marginSlots(o: ExportOptions, ctx: PrintContext, withNumber: boolean): 
 	return out;
 }
 
-/** The named page of the contents when it isn't counted (D-41). */
+/** The named page of the contents when it isn't counted. */
 export const FRONT_PAGE = 'lumin-front';
 
 /** Title page, contents page and orientation runs. */
@@ -591,7 +591,7 @@ export interface PrintOptions {
 /**
  * Options for Electron's printToPDF. Size, margins, header and footer all come
  * from the page's own `@page` rules (see pageCss), which Chromium follows over
- * these margins; Chromium's header and footer templates are not used (D-38).
+ * these margins; Chromium's header and footer templates are not used.
  */
 export function printOptions(o: ExportOptions): PrintOptions {
 	const m = effectiveMargins(o);
@@ -610,7 +610,7 @@ export function printOptions(o: ExportOptions): PrintOptions {
 		footerTemplate: '<span></span>',
 		preferCSSPageSize: true,
 		generateDocumentOutline: o.outline,
-		// Always tagged: screen readers and copied text need the structure, bookmarks or not (13.1).
+		// Always tagged: screen readers and copied text need the structure, bookmarks or not.
 		generateTaggedPDF: true,
 	};
 }

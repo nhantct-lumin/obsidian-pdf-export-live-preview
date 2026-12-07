@@ -1,3 +1,5 @@
+import { TEXT } from './text';
+
 /**
  * Options for "Export to PDF". Pure data and validation, no Obsidian imports.
  * The export modal edits these and they are saved as the next export's defaults.
@@ -9,34 +11,24 @@ export type PageSize = (typeof PAGE_SIZES)[number];
 export const EXPORT_STYLES = ['clean', 'formal', 'compact', 'report', 'large'] as const;
 export type ExportStyle = (typeof EXPORT_STYLES)[number];
 
-export const STYLE_LABELS: Record<ExportStyle, string> = {
-	clean: 'Clean (sans-serif)',
-	formal: 'Formal (serif, for contracts)',
-	compact: 'Compact (smaller, tighter)',
-	report: 'Report (serif headings, numbered look)',
-	large: 'Large print (bigger text, more space)',
-};
+export const STYLE_LABELS: Record<ExportStyle, string> = TEXT.labels.style;
 
 export const ALIGNMENTS = ['left', 'center', 'right'] as const;
 export type Alignment = (typeof ALIGNMENTS)[number];
 
-export const ALIGNMENT_LABELS: Record<Alignment, string> = { left: 'Left', center: 'Center', right: 'Right' };
+export const ALIGNMENT_LABELS: Record<Alignment, string> = TEXT.labels.alignment;
 
-/** Which page is page 1. The pages before it show no page number (D-41). */
+/** Which page is page 1. The pages before it show no page number. */
 export const PAGE_NUMBER_STARTS = ['first-page', 'after-title-page', 'after-contents'] as const;
 export type PageNumberStart = (typeof PAGE_NUMBER_STARTS)[number];
 
-export const PAGE_NUMBER_START_LABELS: Record<PageNumberStart, string> = {
-	'first-page': 'The first page',
-	'after-title-page': 'The page after the title page',
-	'after-contents': 'The page after the contents',
-};
+export const PAGE_NUMBER_START_LABELS: Record<PageNumberStart, string> = TEXT.labels.pageNumberStart;
 
 /** Code lines longer than the page is wide: wrap them, or make the block's text smaller until they fit. */
 export const CODE_WRAPS = ['wrap', 'shrink'] as const;
 export type CodeWrap = (typeof CODE_WRAPS)[number];
 
-export const CODE_WRAP_LABELS: Record<CodeWrap, string> = { wrap: 'Wrap long lines', shrink: 'Shrink to fit' };
+export const CODE_WRAP_LABELS: Record<CodeWrap, string> = TEXT.labels.codeWrap;
 
 export interface Margins {
 	top: number;
@@ -84,7 +76,7 @@ export interface ExportOptions {
 	tocDepth: number;
 	/** Which page is counted as page 1. */
 	pageNumbersFrom: PageNumberStart;
-	/** Show each heading's page number in the contents (printed twice to find them, D-41). */
+	/** Show each heading's page number in the contents (printed twice to find them). */
 	tocPageNumbers: boolean;
 	/** Watermark colour, as `#rrggbb`. */
 	watermarkColor: string;

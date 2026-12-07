@@ -537,7 +537,7 @@
 	color: var(--text-muted);
 }
 
-/* Picking Local PDFs to upload together (D-43). */
+/* Picking Local PDFs to upload together. */
 .lumin-row.is-picking .lumin-row-main {
 	cursor: default;
 }

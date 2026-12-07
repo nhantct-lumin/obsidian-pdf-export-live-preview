@@ -13,20 +13,20 @@ function strings(node: unknown, path = 'TEXT'): Array<[string, string]> {
 }
 
 // Names of things, and of controls the text points at ("next to Preset").
-const PROPER = new Set(['PDF', 'PDFs', 'Lumin', 'Space', 'README', 'API', 'CSS', 'XY', 'Advanced', 'Preset']);
+const PROPER = new Set(['PDF', 'PDFs', 'Lumin', 'Space', 'README', 'API', 'CSS', 'XY', 'Advanced', 'Preset', 'Local', 'H1', 'Obsidian', 'Spaces', 'Settings', 'Developer', 'Upload', 'MB', 'PNG', 'JPEG', 'GIF', 'WebP', 'SVG']);
 
 /** Capitalised words that don't start a sentence, a quote or a bracket: Obsidian's UI is in sentence case. */
 function titleCaseWords(s: string): string[] {
 	const out: string[] = [];
-	for (const m of s.matchAll(/\b[A-Z][A-Za-z]*/g)) {
+	for (const m of s.matchAll(/\b[A-Z][A-Za-z0-9]*/g)) {
 		const before = s.slice(0, m.index);
-		if (before.trim() === '' || /[.:?!·…]\s+$/.test(before) || /["([]$/.test(before) || PROPER.has(m[0])) continue;
+		if (before.trim() === '' || /[.:?!·…]\s+$/.test(before) || /["([]$/.test(before) || PROPER.has(m[0]) || PROPER.has(m[0].replace(/\d+$/, ''))) continue;
 		out.push(m[0]);
 	}
 	return out;
 }
 
-describe('UI text table (13.3)', () => {
+describe('UI text table', () => {
 	const all = strings(TEXT);
 
 	it('has text for every entry', () => {

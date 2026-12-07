@@ -1,7 +1,7 @@
 import { tabStep } from '../shared/accessibility';
 
 /**
- * Keyboard for elements that act like buttons but aren't <button>s (13.2):
+ * Keyboard for elements that act like buttons but aren't <button>s:
  * Enter and Space run `fn`, as they would on a button.
  */
 export function onActivate(el: HTMLElement, fn: () => void): void {
@@ -16,7 +16,7 @@ export function onActivate(el: HTMLElement, fn: () => void): void {
 
 /**
  * A row of tabs that the arrow keys, Home and End move through, with only the
- * selected one in the Tab order (13.2). `pick` gets the index of the tab to
+ * selected one in the Tab order. `pick` gets the index of the tab to
  * select; `focus` is called afterwards, so a list built again can put the focus
  * back on the new tab.
  */

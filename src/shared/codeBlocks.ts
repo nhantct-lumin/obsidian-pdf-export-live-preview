@@ -1,6 +1,6 @@
 /**
  * Code blocks in rendered note HTML, prepared for line numbers and for
- * "shrink to fit" (step 11.7). Pure string work, no Obsidian.
+ * "shrink to fit". Pure string work, no Obsidian.
  *
  * Each `<pre><code>` gets its lines wrapped in `<span class="lumin-code-line">`
  * (a highlighted token that runs over several lines is closed at the end of a

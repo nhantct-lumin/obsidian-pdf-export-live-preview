@@ -73,7 +73,7 @@ describe('panel list', () => {
 	});
 });
 
-describe('row labels (D-29)', () => {
+describe('row labels', () => {
 	it('starts a Local row with "Local" and its folder', () => {
 		const [, lease, draft] = buildPanelItems(pdfs, [rec('Contracts/NDA.pdf')]);
 		expect(describeItem(lease!, NOW)).toBe('Local · Vault root');
@@ -120,7 +120,7 @@ describe('row labels (D-29)', () => {
 	});
 });
 
-describe('notes from before change tracking (D-29)', () => {
+describe('notes from before change tracking', () => {
 	it('reports "unknown" instead of "no changes"', () => {
 		const item = nda({ uploaded: null });
 		expect(item.change).toBe('unknown');
@@ -131,7 +131,7 @@ describe('notes from before change tracking (D-29)', () => {
 	});
 });
 
-describe('View button hint (D-29)', () => {
+describe('View button hint', () => {
 	it('names the copy it opens', () => {
 		expect(viewHint(nda(), NOW)).toBe(`Open the copy uploaded on ${DEC2} in Lumin`);
 		expect(viewHint(nda({ uploadedAt: null }), NOW)).toBe('Open the uploaded copy in Lumin');

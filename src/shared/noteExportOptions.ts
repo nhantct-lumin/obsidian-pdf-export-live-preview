@@ -1,5 +1,5 @@
 /**
- * Export options a note sets for itself in its properties (D-37). Pure parsing,
+ * Export options a note sets for itself in its properties. Pure parsing,
  * no Obsidian imports. The properties override the remembered options when the
  * note is exported; a value that isn't valid is ignored.
  */

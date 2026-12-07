@@ -1,3 +1,4 @@
+import { TEXT } from '../shared/text';
 /** Errors raised by the cloud zone, with user-facing messages. */
 
 export class NotConnectedError extends Error {
@@ -55,42 +56,42 @@ const UNREADABLE = new Set(['unexpected_response', 'invalid_json']);
 
 /** "in 30 seconds", "in 2 minutes", or "in a minute" when Lumin didn't say. */
 export function retryIn(seconds: number | null): string {
-	if (seconds === null) return 'in a minute';
-	if (seconds < 2) return 'in a second';
-	if (seconds < 90) return `in ${Math.ceil(seconds)} seconds`;
-	return `in ${Math.ceil(seconds / 60)} minutes`;
+	if (seconds === null) return TEXT.errors.inAMinute;
+	if (seconds < 2) return TEXT.errors.inASecond;
+	if (seconds < 90) return TEXT.errors.inSeconds(Math.ceil(seconds));
+	return TEXT.errors.inMinutes(Math.ceil(seconds / 60));
 }
 
 /**
  * One-line message suitable for a Notice: what happened, then what to do
- * next (step 12.4). Never includes the API key.
+ * next. Never includes the API key.
  */
 export function describeError(e: unknown): string {
-	if (e instanceof NotConnectedError) return 'Connect your Lumin account first: run "Connect account", or press Upload in the Lumin panel.';
-	if (e instanceof NetworkError) return 'Could not reach Lumin. Check your internet connection and try again.';
+	if (e instanceof NotConnectedError) return TEXT.errors.notConnected;
+	if (e instanceof NetworkError) return TEXT.errors.network;
 	if (e instanceof FileTooLargeError) {
-		return `This file is ${(e.size / MB).toFixed(1)} MB, over the ${Math.round(e.limit / MB)} MB upload limit. Make it smaller (for example, export it with fewer or smaller images), then upload it again.`;
+		return TEXT.errors.tooLarge((e.size / MB).toFixed(1), Math.round(e.limit / MB));
 	}
 	if (e instanceof GateError) {
 		return /not the one that was confirmed/.test(e.message)
-			? 'The file changed after you confirmed the upload, so it wasn\'t sent. Upload it again.'
-			: 'Upload stopped: it wasn\'t confirmed, so nothing was sent.';
+			? TEXT.errors.changedAfterConfirm
+			: TEXT.errors.notConfirmed;
 	}
 	if (e instanceof LuminApiError) {
 		const said = e.apiMessage || e.code;
 		if (e.status === 401) {
-			return 'Lumin rejected your API key. It may have been revoked or expired. Run "Connect account" to enter a new key.';
+			return TEXT.errors.badKey;
 		}
 		if (e.status === 413 || /too.?large|size/i.test(e.code)) {
-			return 'Lumin says the file is too large for your plan (20 MB on free plans, 200 MB on paid plans). Make it smaller, or check your plan in Lumin.';
+			return TEXT.errors.tooLargeForPlan;
 		}
-		if (e.status === 429) return `Lumin is limiting requests right now. Try again ${retryIn(e.retryAfterSeconds)}.`;
-		if (e.status === 403) return `Lumin refused this for your plan or role (${said}). Check your plan in Lumin, or ask your workspace admin.`;
-		if (e.status === 404) return 'Lumin couldn\'t find this document. It may have been deleted in Lumin; upload the file again to make a new copy.';
-		if (e.status >= 500) return 'Lumin is having trouble right now. Nothing was lost; try again in a few minutes.';
-		if (UNREADABLE.has(e.code)) return 'Lumin sent a reply the plugin couldn\'t read. Try again; if it keeps happening, report it with the plugin\'s version.';
-		if (e.status === 400 || e.status === 422) return `Lumin couldn't accept the file (${said}). Check that the PDF opens in Obsidian, then try again.`;
-		return `Lumin: ${said}`;
+		if (e.status === 429) return TEXT.errors.rateLimited(retryIn(e.retryAfterSeconds));
+		if (e.status === 403) return TEXT.errors.refused(said);
+		if (e.status === 404) return TEXT.errors.notFound;
+		if (e.status >= 500) return TEXT.errors.serverTrouble;
+		if (UNREADABLE.has(e.code)) return TEXT.errors.unreadable;
+		if (e.status === 400 || e.status === 422) return TEXT.errors.notAccepted(said);
+		return TEXT.errors.other(said);
 	}
-	return e instanceof Error ? e.message : 'Something went wrong.';
+	return e instanceof Error ? e.message : TEXT.errors.unknown;
 }

@@ -4,7 +4,7 @@ import type { App } from 'obsidian';
  * The API key lives only in Obsidian's SecretStorage under a plugin-owned ID.
  * It is never written to data.json, frontmatter or logs.
  * SecretStorage has no delete method, so "clear" overwrites with an empty
- * string, which is treated as "no key" (docs/DECISIONS.md D-03).
+ * string, which is treated as "no key".
  */
 export const SECRET_ID = 'lumin-api-key';
 

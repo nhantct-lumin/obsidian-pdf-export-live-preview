@@ -39,7 +39,7 @@ export interface UploadPlan {
 	alwaysAsk?: boolean;
 	/**
 	 * When this file was last uploaded from this device, if it was (ISO). The
-	 * confirmation warns that uploading again creates another copy (D-29).
+	 * confirmation warns that uploading again creates another copy.
 	 */
 	previousUploadAt?: string;
 	/** Where the upload was started, so the confirmation can word itself. */
@@ -52,7 +52,7 @@ export interface UploadPlan {
  */
 export type ConfirmFn = (plan: Readonly<UploadPlan>) => Promise<boolean | UploadDestination>;
 
-/** One file in an upload of several (D-43). */
+/** One file in an upload of several. */
 export interface UploadManyItem {
 	filePath: string;
 	fileName: string;
@@ -61,7 +61,7 @@ export interface UploadManyItem {
 	previousUploadAt?: string;
 }
 
-/** Several Local PDFs uploaded to one place after one confirmation (D-43). */
+/** Several Local PDFs uploaded to one place after one confirmation. */
 export interface UploadManyPlan {
 	items: UploadManyItem[];
 	workspace: CachedWorkspace;
@@ -120,7 +120,7 @@ export class UploadGate {
 	}
 
 	/**
-	 * Several files after one confirmation that lists them all (D-43). Always
+	 * Several files after one confirmation that lists them all. Always
 	 * asks, whatever **Confirm before uploading** says. Returns one ticket per
 	 * file, in the order given, or null if the user cancels.
 	 */

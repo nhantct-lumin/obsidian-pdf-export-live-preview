@@ -15,7 +15,7 @@ const headings = [
 ];
 const part = { html: '<h1 id="h-one">One</h1><h2 id="h-two">Two</h2>', css: '', headings };
 
-describe('page numbers that start after the title page or contents (11.2)', () => {
+describe('page numbers that start after the title page or contents', () => {
 	it('starts after the title page by default, and can start on the first page or after the contents', () => {
 		expect(DEFAULT_EXPORT_OPTIONS.pageNumbersFrom).toBe('after-title-page');
 		expect(pageCss(opts({ pageNumbersFrom: 'first-page' }))).not.toContain('counter-reset');
@@ -66,7 +66,7 @@ describe('page numbers that start after the title page or contents (11.2)', () =
 	});
 });
 
-describe('page numbers in the contents (11.1)', () => {
+describe('page numbers in the contents', () => {
 	it('keeps empty places for the numbers on the first print and fills them in on the second', () => {
 		expect(tocHtml(headings, 3)).not.toContain('lumin-toc-page');
 		const first = tocHtml(headings, 3, {});
@@ -87,7 +87,7 @@ describe('page numbers in the contents (11.1)', () => {
 	});
 });
 
-describe('math fonts (11.3)', () => {
+describe('math fonts', () => {
 	const face = (url: string): string => `@font-face { font-family: MJX-TEX-N; src: url("${url}") format("woff2"); }`;
 
 	it('finds the MathJax font a rule loads, and nothing else', () => {
@@ -114,7 +114,7 @@ describe('math fonts (11.3)', () => {
 	});
 });
 
-describe('watermark shows through blocks (11.4)', () => {
+describe('watermark shows through blocks', () => {
 	it('gives code blocks, tables and callouts see-through backgrounds', () => {
 		const css = buildDocument('', 'T', opts());
 		expect(css).toContain('pre { background: rgba(31, 35, 40, 0.04);');
@@ -123,7 +123,7 @@ describe('watermark shows through blocks (11.4)', () => {
 	});
 });
 
-describe('combined PDFs (11.5)', () => {
+describe('combined PDFs', () => {
 	it('moves each note\'s headings down a level, outside code, and keeps the note name on top', () => {
 		expect(shiftHeadings('# A\n## B\n###### F\n```\n# code\n```\n#tag\n   # C')).toBe('## A\n### B\n###### F\n```\n# code\n```\n#tag\n   ## C');
 		expect(prepareMarkdown('# Inside', 'Note', opts({ titleFromFileName: true }), { shiftHeadings: true })).toBe('# Note\n\n## Inside');
@@ -131,7 +131,7 @@ describe('combined PDFs (11.5)', () => {
 	});
 });
 
-describe('PDF details (11.6)', () => {
+describe('PDF details', () => {
 	it('reads author, subject, keywords and language from the properties', () => {
 		expect(documentDetails({ authors: ['Ann', 'Bo'], description: ' A  plan ', tags: ['#work', 'q1'] })).toEqual({ author: 'Ann, Bo', subject: 'A plan', keywords: 'work, q1' });
 		expect(documentDetails({ author: 'Ann', subject: 'S', keywords: 'a, b' })).toEqual({ author: 'Ann', subject: 'S', keywords: 'a, b' });
@@ -183,7 +183,7 @@ describe('PDF details (11.6)', () => {
 	});
 });
 
-describe('code blocks (11.7)', () => {
+describe('code blocks', () => {
 	it('splits code into lines, closing and reopening tokens that run over a line break', () => {
 		expect(splitCodeLines('<span class="token comment">/* a\nb */</span>\nx = 1;\n')).toEqual(['<span class="token comment">/* a</span>\n', '<span class="token comment">b */</span>\n', 'x = 1;\n']);
 		expect(splitCodeLines('a\n\nb')).toEqual(['a\n', '\n', 'b']);

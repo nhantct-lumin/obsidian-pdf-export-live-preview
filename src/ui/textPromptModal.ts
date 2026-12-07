@@ -1,3 +1,4 @@
+import { TEXT } from '../shared/text';
 import { type App, Modal, Setting } from 'obsidian';
 
 export interface TextPromptOptions {
@@ -48,7 +49,7 @@ export class TextPromptModal extends Modal {
 			}, 0);
 		});
 		new Setting(this.contentEl)
-			.addButton((b) => b.setButtonText('Cancel').onClick(() => this.finish(null)))
+			.addButton((b) => b.setButtonText(TEXT.common.cancel).onClick(() => this.finish(null)))
 			.addButton((b) => b.setButtonText(this.opts.confirmText).setCta().onClick(() => this.finish(this.text)));
 	}
 

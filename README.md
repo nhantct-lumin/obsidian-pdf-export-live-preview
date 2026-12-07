@@ -13,6 +13,8 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **PDF panel**: every PDF in your vault in one list, with search and filters.
 - **Upload to Lumin (optional)**: send a PDF to your Lumin workspace, personal documents or a Space, only when you choose and after you confirm.
 
+**New here?** The [user guide](docs/GUIDE.md) walks through each task, and [Troubleshooting](docs/TROUBLESHOOTING.md) explains the messages you might see.
+
 ## Export to PDF
 
 Desktop only. Run **Export note to PDF** from the command palette, or right-click a note and choose **Export to PDF (Advanced)**.
@@ -79,7 +81,7 @@ After the export, a window asks whether to upload the PDF to Lumin now, or **Not
 
 ### Accessible PDFs
 
-Every PDF is tagged: screen readers read its headings, lists, tables and links in order, and the language comes from the note's `lang` property. An image is described by its file name unless you give it a description: `![[chart.png|Sales by region, 2026]]`. A Mermaid diagram is read as one image; give it a description with `accTitle: Order flow` inside the diagram. Math is not read out yet.
+Every PDF is tagged: screen readers read its headings, lists, tables and links in order, and the language comes from the note's `lang` property. An image is described by its file name unless you give it a description: `![[chart.png|Sales by region, 2026]]`. A Mermaid diagram is read as one image; give it a description with `accTitle: Order flow` inside the diagram. Screen readers don't read math out.
 
 Right-to-left text (Arabic, Hebrew, Persian) is aligned to the right, with list markers and quote bars on the right. Chinese, Japanese, Korean and emoji print with your system's fonts.
 
@@ -97,7 +99,7 @@ Open it from the ribbon icon or with **Open panel**. It has two tabs.
 - **Last uploaded on <date>**: a copy was uploaded to Lumin on that date, plus **Edited since upload** if the file changed afterwards. Main button: **View** opens that copy; hover it to see which upload it is. Notes from older versions may show just **Uploaded** when the date wasn't recorded.
 - **⋯** has the rest: open the PDF, open the note it was exported from, **Export again**, upload a new version, open the tracking note.
 
-**Export again** makes a new PDF from the same note with the options it was made with (the note's current `pdf_` properties still apply), saved next to the old PDF as a new copy. The plugin remembers which note each PDF came from in its own data on this device, not in the PDF; PDFs exported elsewhere or before 0.7.0 don't have it. A PDF exported from selected text has no **Export again**.
+**Export again** makes a new PDF from the same note with the options it was made with (the note's current `pdf_` properties still apply), saved next to the old PDF as a new copy. The plugin remembers which note each PDF came from in its own data on this device, not in the PDF; PDFs exported on another device or by an older version of the plugin don't have it. A PDF exported from selected text has no **Export again**.
 
 **Upload several PDFs**: select the check-list icon above the list, tick the Local PDFs you want (or **Select all**), then **Upload**. One confirmation lists every file and its size, the workspace and where they go; it is always shown. If Lumin refuses one file the others still go, and a notice at the end says what was uploaded and what wasn't.
 
@@ -117,25 +119,23 @@ A file is uploaded only when you choose **Upload** and confirm. There is no back
 
 ### Does an edit on one side sync to the other?
 
-No. Uploading makes a one-time copy in Lumin. Lumin's API has no way to download or replace a document's content, so edits you make in Lumin don't come back to the vault, and edits to the vault PDF after uploading don't reach Lumin.
+No. Uploading makes a one-time copy in Lumin. Lumin doesn't let plugins download or replace a document, so edits you make in Lumin don't come back to the vault, and edits to the vault PDF after uploading don't reach Lumin.
 
 If you edit a PDF after uploading it, the panel marks it **Edited since upload**. Select the upload icon (or **⋯ → Upload new version**) to upload the current file as a new Lumin document; the panel then links to the new one, and the earlier document stays in Lumin until you delete it there. If the file's contents didn't actually change, nothing is uploaded.
 
 ### Tracking notes
 
-The plugin keeps one small note per uploaded PDF in the tracking folder (default `Lumin/Tracking/`), plus a `README.md` that explains them. The notes are how the plugin remembers which PDFs are in Lumin, since Lumin's API can't list your documents.
+The plugin keeps one small note per uploaded PDF in the tracking folder (default `Lumin/Tracking/`), plus a `README.md` that explains them. The notes are how the plugin remembers which PDFs are in Lumin, since Lumin doesn't let plugins list your documents.
 
 | Property | Meaning |
 |----------|---------|
 | `lumin_source` | Link to the original PDF |
-| `lumin_status` | `shared`. Notes from when signing was on may also have `signing`, `signed`, `rejected`, `canceled`, `expired` or `failed` |
+| `lumin_status` | `shared` |
 | `lumin_api_status` | The raw status from Lumin |
-| `lumin_document_id`, `lumin_workspace_id`, `lumin_signature_request_id` | Lumin identifiers |
-| `lumin_title`, `lumin_expires` | Signature request title and due date (signing, switched off) |
+| `lumin_document_id`, `lumin_workspace_id` | Lumin identifiers |
 | `lumin_uploaded_at` | When the file was last uploaded (shown as **Last uploaded on …**) |
 | `lumin_location` | Where it was saved in Lumin (workspace, personal documents or a Space) |
 | `lumin_url` | Link to open it on the web |
-| `lumin_signed_copy` | Link to the downloaded signed copy (signing, switched off) |
 | `lumin_updated` | Last update by the plugin |
 | `lumin_source_missing` | `true` if you deleted the original PDF |
 
@@ -156,7 +156,7 @@ The notes stay readable if you remove the plugin. Renaming or moving a PDF updat
   - **Upload**: the one PDF you picked, after you confirm. You can turn this confirmation off in settings, except after an export, for a new version, and for a file that was uploaded before.
   - **Upload several**: the PDFs you ticked, after one confirmation that lists them all. This confirmation can't be turned off.
   - **Never sent**: your notes, tracking notes, other files and vault structure.
-- **File list.** To show every PDF in one panel, the plugin reads the list of files in your vault (names, sizes and dates, through `vault.getFiles()`) and keeps the PDFs. This stays on your device. It doesn't read the contents of your notes, and the list is never sent anywhere. Which note each exported PDF came from, and the options used, are kept in the plugin's `data.json` on this device, never in the PDF.
+- **File list.** To show every PDF in one panel, the plugin reads the list of files in your vault (names, sizes and dates) and keeps the PDFs. This stays on your device. It doesn't read the contents of your notes, and the list is never sent anywhere. Which note each exported PDF came from, and the options used, are kept in the plugin's `data.json` on this device, never in the PDF.
 - **No telemetry.** The plugin collects no usage data and does not update itself.
 - **Your API key** is stored in Obsidian's secret storage on this device. It is never written to your vault or to the plugin's `data.json`. **Disconnect account** removes it.
 
@@ -165,43 +165,25 @@ The notes stay readable if you remove the plugin. Renaming or moving a PDF updat
 | Command | Does |
 |---------|------|
 | Export note to PDF | Open the export window for the active note (desktop only) |
+| Export selection to PDF | Open the export window for the selected text (desktop only) |
+| Export note to PDF with last options | Export the active note without the window (desktop only) |
 | Open panel | Show the PDF panel |
 | Upload PDF | Upload the active PDF to Lumin |
 | Open document on the web | Open the uploaded copy in Lumin |
 | Connect account / Disconnect account | Save or remove your Lumin API key |
 
-Right-clicking a note offers **Export to PDF (Advanced)**. Right-clicking a PDF offers **Upload to Lumin**.
+Right-clicking a note offers **Export to PDF (Advanced)**, a folder **Export folder to PDF**, selected text **Export selection to PDF**, and a PDF **Upload to Lumin**.
 
 ## Limitations
 
-- Export to PDF is desktop only. It uses Electron's print engine because Obsidian has no public export API.
+- Export to PDF works in the desktop app only. The panel and uploading also work on mobile.
 - Uploading works on PDF files. Export a note first to upload it.
-- In the tagged PDF, math is not read out by screen readers yet, and flag emoji show as letters on Windows, which has no flag emoji.
-- The panel shows as uploaded only the documents uploaded through this plugin. Lumin's API has no endpoint for listing workspace documents, or for reading a document after upload.
+- In the tagged PDF, screen readers don't read math out, and flag emoji show as letters on Windows, which has no flag emoji.
+- The panel shows as uploaded only the PDFs uploaded through this plugin, because Lumin doesn't let plugins list your documents.
 
-## Signing (switched off)
+## Contributing
 
-Sending a PDF for signature through Lumin is built and tested but **switched off in this version**, because Lumin's signature API is on a paid quota ([D-28](docs/DECISIONS.md#d-28)). While it's off, the plugin makes no request to Lumin's signature endpoints. Tracking notes from an earlier build keep their last known signature status. For developers: the switch is `FEATURES.signing` in `src/shared/features.ts`.
-
-## Development
-
-```bash
-npm install
-npm run dev      # watch build into main.js
-npm test         # unit tests with mocked HTTP
-npm run lint     # eslint-plugin-obsidianmd and zone-boundary rules
-npm run build    # type check and production bundle
-```
-
-Architecture rules, enforced by lint and tests:
-
-- `src/local/` and `src/shared/` never import from `src/cloud/` and never use network APIs.
-- `src/cloud/luminClient.ts` is the only file that makes HTTP requests (through Obsidian's `requestUrl`).
-- Every upload needs a single-use ticket issued by `src/cloud/uploadGate.ts` after the user confirms.
-
-Releases are built by GitHub Actions: push a tag that matches the `manifest.json` version (for example `0.1.4`, no `v`). The workflow runs the checks, attests `main.js`, `manifest.json` and `styles.css` with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), and creates the release with that version's section of `CHANGELOG.md` as its release notes. A tag whose version has no section in the changelog fails, so add `## [x.y.z] - date` before tagging. Check a download with `gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview`.
-
-See [`docs/`](docs/README.md): PRD, information architecture, architecture, plan, decisions, research and testing. Contributors start with [`AGENTS.md`](AGENTS.md).
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 

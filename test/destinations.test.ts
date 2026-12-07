@@ -167,7 +167,7 @@ describe('share after export', () => {
 	});
 });
 
-describe('uploading a file that was uploaded before (D-29)', () => {
+describe('uploading a file that was uploaded before', () => {
 	it('always asks, even with confirmation off, and says when', async () => {
 		const t = setup({ confirmShareUploads: false });
 		t.http.on('POST', '/documents', uploaded);

@@ -28,9 +28,9 @@ export interface ViewActions {
 	openFile(path: string): void;
 	/** Upload a Local PDF (asks to connect first if needed). */
 	upload?(path: string): void;
-	/** Upload several Local PDFs after one confirmation (D-43). */
+	/** Upload several Local PDFs after one confirmation. */
 	uploadMany?(paths: string[]): void;
-	/** Export the PDF's notes again with the options it was made with, as a new copy (D-42). */
+	/** Export the PDF's notes again with the options it was made with, as a new copy. */
 	exportAgain?(pdfPath: string): void;
 	/** Open the uploaded document in Lumin on the web. */
 	view?(record: TrackingRecord): void;
@@ -47,7 +47,7 @@ export interface ViewHost {
 	store: TrackingStore;
 	listPdfs(): VaultFileInfo[];
 	isConnected(): boolean;
-	/** The notes and options a PDF was exported from on this device, or null (D-42). */
+	/** The notes and options a PDF was exported from on this device, or null. */
 	exportLink(path: string): ExportLink | null;
 	/** Activity log, newest first. */
 	activity(): readonly ActivityEntry[];
@@ -75,7 +75,7 @@ export class LuminView extends ItemView {
 	private tab: Tab = 'files';
 	private zone: ZoneFilter = 'all';
 	private query = '';
-	/** Picking Local PDFs to upload together (D-43). */
+	/** Picking Local PDFs to upload together. */
 	private selecting = false;
 	private readonly picked = new Set<string>();
 	private selectBarEl!: HTMLElement;
@@ -99,7 +99,7 @@ export class LuminView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return 'Lumin';
+		return TEXT.panel.title;
 	}
 
 	getIcon(): string {
@@ -210,8 +210,8 @@ export class LuminView extends ItemView {
 			el.createDiv({
 				cls: 'lumin-empty',
 				text: this.host.actions.send
-					? 'Nothing here yet. Exports, uploads, signature requests and status changes show up here.'
-					: 'Nothing here yet. Exports and uploads show up here.',
+					? TEXT.panel.emptyActivitySigning
+					: TEXT.panel.emptyActivity,
 			});
 			return;
 		}
@@ -304,14 +304,14 @@ export class LuminView extends ItemView {
 		if (items.length === 0) {
 			const empty =
 				all.length === 0
-					? 'No PDFs in this vault yet. Export a note with "Export to PDF (Advanced)" or add a PDF.'
+					? TEXT.panel.emptyVault
 					: this.query
-						? 'No matching PDFs.'
+						? TEXT.panel.noMatch
 						: this.zone === 'uploaded'
-							? 'Nothing uploaded yet. Upload a PDF to see it here.'
+							? TEXT.panel.emptyUploaded
 							: this.zone === 'exported'
-								? 'No PDFs exported on this device yet, or they were moved out of the vault.'
-								: 'Every PDF has been uploaded to Lumin.';
+								? TEXT.panel.emptyExported
+								: TEXT.panel.allUploaded;
 			list.createDiv({ cls: 'lumin-empty', text: empty });
 			return;
 		}
@@ -329,12 +329,12 @@ export class LuminView extends ItemView {
 		const still = new Set(selectedForUpload(all, this.picked));
 		for (const p of [...this.picked]) if (!still.has(p)) this.picked.delete(p);
 		const n = this.picked.size;
-		bar.createSpan({ cls: 'lumin-select-count', text: n === 0 ? 'Pick Local PDFs to upload' : `${n} selected` });
+		bar.createSpan({ cls: 'lumin-select-count', text: n === 0 ? TEXT.panel.pickToUpload : TEXT.panel.selected(n) });
 		const buttons = bar.createDiv({ cls: 'lumin-row-actions' });
 		const selectable = shown.filter(canSelectForUpload);
 		const allPicked = selectable.length > 0 && selectable.every((i) => this.picked.has(i.path));
-		const toggleAll = buttons.createEl('button', { cls: 'lumin-primary', text: allPicked ? 'Clear' : 'Select all' });
-		toggleAll.setAttr('aria-label', allPicked ? 'Clear the selection' : 'Select every Local PDF shown');
+		const toggleAll = buttons.createEl('button', { cls: 'lumin-primary', text: allPicked ? TEXT.panel.clear : TEXT.panel.selectAll });
+		toggleAll.setAttr('aria-label', allPicked ? TEXT.panel.clearSelection : TEXT.panel.selectAllLabel);
 		if (selectable.length === 0) toggleAll.setAttr('disabled', 'true');
 		toggleAll.addEventListener('click', () => {
 			for (const i of selectable) {
@@ -345,8 +345,8 @@ export class LuminView extends ItemView {
 		});
 		const cancel = buttons.createEl('button', { cls: 'lumin-primary', text: TEXT.panel.cancel });
 		cancel.addEventListener('click', () => this.stopSelecting());
-		const go = buttons.createEl('button', { cls: 'lumin-primary mod-cta', text: n > 1 ? `Upload ${n}` : 'Upload' });
-		go.setAttr('aria-label', n === 1 ? 'Upload 1 PDF to Lumin' : `Upload ${n} PDFs to Lumin`);
+		const go = buttons.createEl('button', { cls: 'lumin-primary mod-cta', text: n > 1 ? TEXT.panel.uploadN(n) : TEXT.panel.upload });
+		go.setAttr('aria-label', TEXT.panel.uploadNLabel(n));
 		if (n === 0) go.setAttr('disabled', 'true');
 		go.addEventListener('click', () => {
 			const paths = selectedForUpload(this.items(), this.picked);
@@ -375,7 +375,7 @@ export class LuminView extends ItemView {
 		const main = row.createDiv({ cls: 'lumin-row-main', attr: { role: 'button', tabindex: '0', 'aria-label': TEXT.panel.open(item.name) } });
 		main.createDiv({ cls: 'lumin-row-title', text: item.name });
 
-		// The label leads the line under the name, so long names get the full width (D-29).
+		// The label leads the line under the name, so long names get the full width.
 		const line = main.createDiv({
 			cls: `lumin-row-sub lumin-zone-${item.zone} lumin-state-${item.state}`,
 			attr: { title: zoneTooltip(item) },
@@ -398,10 +398,10 @@ export class LuminView extends ItemView {
 			});
 		}
 		if (item.zone === 'local' && a.upload) {
-			this.textButton(actions, 'upload', 'Upload', 'Upload to Lumin', () => a.upload?.(item.path), true);
+			this.textButton(actions, 'upload', TEXT.panel.upload, TEXT.panel.uploadToLumin, () => a.upload?.(item.path), true);
 		} else if (r && a.view) {
 			const hint = viewHint(item, now);
-			const b = this.textButton(actions, 'external-link', 'View', hint, () => a.view?.(r), false);
+			const b = this.textButton(actions, 'external-link', TEXT.panel.view, hint, () => a.view?.(r), false);
 			b.setAttr('title', hint);
 			if (!r.url) b.setAttr('disabled', 'true');
 		}
@@ -421,7 +421,7 @@ export class LuminView extends ItemView {
 		const box = row.createEl('input', { type: 'checkbox', cls: 'lumin-row-check' });
 		box.checked = this.picked.has(item.path);
 		box.disabled = !can;
-		box.setAttr('aria-label', can ? `Select ${item.name}` : `${item.name} can't be selected: it was already uploaded`);
+		box.setAttr('aria-label', can ? TEXT.panel.select(item.name) : TEXT.panel.cantSelect(item.name));
 		const main = row.createDiv({ cls: 'lumin-row-main' });
 		main.createDiv({ cls: 'lumin-row-title', text: item.name });
 		const line = main.createDiv({ cls: `lumin-row-sub lumin-zone-${item.zone}` });
@@ -443,34 +443,34 @@ export class LuminView extends ItemView {
 		const add = (title: string, icon: string, fn: () => void): void => {
 			m.addItem((i) => i.setTitle(title).setIcon(icon).onClick(fn));
 		};
-		if (!item.missing) add('Open PDF', 'file', () => a.openFile(item.path));
+		if (!item.missing) add(TEXT.panel.openPdf, 'file', () => a.openFile(item.path));
 		const link = item.exported;
 		if (link && !item.missing) {
 			const notes = link.notes.slice(0, 5);
 			for (const n of notes) {
 				const name = basename(n).replace(/\.md$/i, '');
-				add(link.notes.length === 1 ? 'Open note' : `Open note: ${name}`, 'file-text', () => a.openFile(n));
+				add(link.notes.length === 1 ? TEXT.panel.openNote : TEXT.panel.openNoteNamed(name), 'file-text', () => a.openFile(n));
 			}
-			if (a.exportAgain && canExportAgain(link)) add('Export again', 'file-output', () => a.exportAgain?.(item.path));
+			if (a.exportAgain && canExportAgain(link)) add(TEXT.panel.exportAgain, 'file-output', () => a.exportAgain?.(item.path));
 		}
-		if (a.send && !item.missing && canSend(item.state)) add('Send for signature', 'pen-line', () => a.send?.(item.path));
+		if (a.send && !item.missing && canSend(item.state)) add(TEXT.panel.send, 'pen-line', () => a.send?.(item.path));
 		if (r) {
 			if (a.newVersion && !item.missing) {
 				m.addItem((i) => {
-					i.setTitle(item.change === 'none' ? 'Upload new version (no changes found)' : 'Upload new version')
+					i.setTitle(item.change === 'none' ? TEXT.panel.newVersionNoChanges : 'Upload new version')
 						.setIcon('file-up')
 						.onClick(() => a.newVersion?.(r));
 					if (r.status === 'signing') {
-						i.setTitle(a.cancel ? 'Upload new version (cancel the request first)' : 'Upload new version (cancel the request in Lumin first)').setDisabled(true);
+						i.setTitle(a.cancel ? TEXT.panel.newVersionCancelFirst : TEXT.panel.newVersionCancelInLumin).setDisabled(true);
 					}
 				});
 			}
-			if (a.refresh && canRefresh(r.status)) add('Refresh status', 'refresh-cw', () => a.refresh?.(r));
-			if (a.download && canDownload(r.status)) add('Download signed copy', 'download', () => a.download?.(r));
-			if (r.signedCopyPath) add('Open signed copy', 'file-check', () => a.openFile(r.signedCopyPath!));
-			if (a.cancel && canCancel(r.status)) add('Cancel signature request', 'x-circle', () => a.cancel?.(r));
+			if (a.refresh && canRefresh(r.status)) add(TEXT.panel.refreshOne, 'refresh-cw', () => a.refresh?.(r));
+			if (a.download && canDownload(r.status)) add(TEXT.panel.downloadSigned, 'download', () => a.download?.(r));
+			if (r.signedCopyPath) add(TEXT.panel.openSigned, 'file-check', () => a.openFile(r.signedCopyPath!));
+			if (a.cancel && canCancel(r.status)) add(TEXT.panel.cancelSignature, 'x-circle', () => a.cancel?.(r));
 			m.addSeparator();
-			add('Open tracking note', 'file-text', () => a.openFile(r.notePath));
+			add(TEXT.panel.openTracking, 'file-text', () => a.openFile(r.notePath));
 		}
 		return m;
 	}

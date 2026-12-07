@@ -1,3 +1,4 @@
+import { TEXT } from '../shared/text';
 import { saveSignedCopy } from '../local/signedCopies';
 import type { TrackingStore } from '../local/trackingStore';
 import type { VaultPort } from '../local/vaultPort';
@@ -36,7 +37,7 @@ export interface CloudDeps {
 	log?: (entry: ActivityEntry) => void;
 	/**
 	 * When a path was last uploaded from this device (ISO), from the Activity
-	 * log. Used to warn before a second copy is made (D-29).
+	 * log. Used to warn before a second copy is made.
 	 */
 	lastUpload?: (path: string) => string | null;
 	/** Whether the signature flow is on. Defaults to `FEATURES.signing`. */
@@ -46,12 +47,12 @@ export interface CloudDeps {
 /** Thrown by every signature method while the signing feature is switched off. */
 export class SigningDisabledError extends Error {
 	constructor() {
-		super('Sending for signature is turned off in this version of the plugin.');
+		super(TEXT.errors.signingOff);
 		this.name = 'SigningDisabledError';
 	}
 }
 
-/** What happened to each file of an upload of several (D-43). */
+/** What happened to each file of an upload of several. */
 export interface ShareManyResult {
 	/** False when the user canceled the confirmation; nothing was sent then. */
 	confirmed: boolean;
@@ -74,7 +75,7 @@ function stopsTheRest(e: unknown): boolean {
 
 export class WorkspaceUnknownError extends Error {
 	constructor() {
-		super('Workspace unknown. Open the plugin settings and select "Test connection".');
+		super(TEXT.errors.workspaceUnknown);
 		this.name = 'WorkspaceUnknownError';
 	}
 }
@@ -103,7 +104,7 @@ export class CloudService {
 		return this.d.credentials.getApiKey() !== null;
 	}
 
-	/** False while the signature flow is switched off (D-28). */
+	/** False while the signature flow is switched off. */
 	signingEnabled(): boolean {
 		return this.d.signingEnabled?.() ?? FEATURES.signing;
 	}
@@ -119,7 +120,7 @@ export class CloudService {
 	async connect(apiKey: string): Promise<CachedWorkspace> {
 		const ws = await this.d.client.testKey(apiKey.trim());
 		this.d.credentials.setApiKey(apiKey);
-		const cached = { id: String(ws.id), name: ws.name || 'Lumin workspace' };
+		const cached = { id: String(ws.id), name: ws.name || TEXT.errors.workspaceFallback };
 		this.d.settings().workspace = cached;
 		await this.d.saveSettings();
 		return cached;
@@ -129,7 +130,7 @@ export class CloudService {
 		if (!this.isConnected()) throw new NotConnectedError();
 		await this.d.client.getUserInfo();
 		const ws = await this.d.client.getWorkspaceInfo();
-		const cached = { id: String(ws.id), name: ws.name || 'Lumin workspace' };
+		const cached = { id: String(ws.id), name: ws.name || TEXT.errors.workspaceFallback };
 		this.d.settings().workspace = cached;
 		await this.d.saveSettings();
 		return cached;
@@ -216,13 +217,13 @@ export class CloudService {
 	/** Uploads a Local PDF to the workspace. Returns null if the user cancels. */
 	async share(path: string, opts: { afterExport?: boolean } = {}): Promise<TrackingRecord | null> {
 		if (!canShare(this.d.store.stateOf(path))) {
-			throw new Error('This file was already uploaded to Lumin. Use Upload new version instead.');
+			throw new Error(TEXT.errors.alreadyUploaded);
 		}
 		const ws = this.requireWorkspace();
 		const { bytes, snapshot } = await this.readForUpload(path);
 		const fileName = basename(path);
 		// Uploaded before (for example its tracking note was deleted): always ask,
-		// because a second copy in Lumin can't be removed from here (D-29).
+		// because a second copy in Lumin can't be removed from here.
 		const previousUploadAt = this.d.lastUpload?.(path) ?? null;
 		const alwaysAsk = opts.afterExport === true || previousUploadAt !== null;
 		const ticket = await this.d.gate.approve({
@@ -266,7 +267,7 @@ export class CloudService {
 	}
 
 	/**
-	 * Uploads several Local PDFs after one confirmation that lists them (D-43).
+	 * Uploads several Local PDFs after one confirmation that lists them.
 	 * Each file still needs its own ticket. Files already uploaded, missing or
 	 * too large are left out and named in the confirmation. A file Lumin
 	 * refuses doesn't stop the others; an error that would stop them all does.
@@ -327,7 +328,7 @@ export class CloudService {
 		this.requireSigning();
 		const existing = this.d.store.forSource(path);
 		const state = existing?.status ?? 'local';
-		if (!canSend(state)) throw new Error('This file is already out for signature or signed.');
+		if (!canSend(state)) throw new Error(TEXT.errors.alreadySigning);
 		const ws = this.requireWorkspace();
 		const { bytes, snapshot } = await this.readForUpload(path);
 		const fileName = basename(path);
@@ -369,7 +370,7 @@ export class CloudService {
 				uploadedAt: this.now().toISOString(),
 			});
 		}
-		if (!record) throw new Error('Tracking note missing.');
+		if (!record) throw new Error(TEXT.errors.trackingMissing);
 
 		// If this fails, the document stays `shared` and the user can retry.
 		const sr = await this.d.client.sendSignatureRequest(ticket, {
@@ -406,9 +407,9 @@ export class CloudService {
 	 * last sent to Lumin, null if the user cancels, or the updated record.
 	 */
 	async uploadNewVersion(record: TrackingRecord): Promise<TrackingRecord | 'unchanged' | null> {
-		if (record.sourceMissing) throw new Error('The local file was deleted.');
+		if (record.sourceMissing) throw new Error(TEXT.errors.localDeleted);
 		if (record.status === 'signing') {
-			throw new Error('This file is out for signature. Cancel the request first, then upload a new version.');
+			throw new Error(TEXT.errors.cancelFirst);
 		}
 		const ws = this.requireWorkspace();
 		const path = record.sourcePath;
@@ -457,7 +458,7 @@ export class CloudService {
 	async cancel(record: TrackingRecord): Promise<TrackingRecord> {
 		this.requireSigning();
 		if (!canCancel(record.status) || !record.signatureRequestId) {
-			throw new Error('Only a request that is out for signature can be canceled.');
+			throw new Error(TEXT.errors.onlySigningCanCancel);
 		}
 		const res = await this.d.client.cancelSignatureRequest(record.signatureRequestId);
 		this.log('canceled', record.sourcePath);
@@ -469,7 +470,7 @@ export class CloudService {
 	/** Reads the request status from the API and writes it to the tracking note. */
 	async refresh(record: TrackingRecord): Promise<TrackingRecord> {
 		this.requireSigning();
-		if (!record.signatureRequestId) throw new Error('This document has no signature request.');
+		if (!record.signatureRequestId) throw new Error(TEXT.errors.noSignatureRequest);
 		if (!this.isConnected()) throw new NotConnectedError();
 		const sr = await this.d.client.getSignatureRequest(record.signatureRequestId);
 		const expiresMs = parseEpoch(sr.expires_at) ?? (record.expiresAt ? Date.parse(record.expiresAt) : null);

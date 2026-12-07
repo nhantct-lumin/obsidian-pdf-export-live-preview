@@ -30,7 +30,7 @@ function setup(note = '# Hello\n\nBody', part: Partial<RenderedPart> = {}) {
 	return { exporter, file: file as never, rendered, app };
 }
 
-describe('render once, print many (10.1)', () => {
+describe('render once, print many', () => {
 	it('renders the note once while only page options change, and prints every time', async () => {
 		const { exporter, file, rendered } = setup();
 		const cache = new RenderCache();
@@ -80,7 +80,7 @@ describe('render once, print many (10.1)', () => {
 	});
 });
 
-describe('stopping an export (10.5)', () => {
+describe('stopping an export', () => {
 	it('stops before rendering, before printing and after printing', async () => {
 		const { exporter, file, rendered } = setup();
 		await expect(exporter.build(file, opts(), { stopped: () => true })).rejects.toBeInstanceOf(ExportStoppedError);
@@ -101,7 +101,7 @@ describe('stopping an export (10.5)', () => {
 	});
 });
 
-describe('waiting for other plugins (10.3)', () => {
+describe('waiting for other plugins', () => {
 	it('tells the window whether the note had finished', async () => {
 		const done = setup();
 		const seen: boolean[] = [];
@@ -112,7 +112,7 @@ describe('waiting for other plugins (10.3)', () => {
 	});
 });
 
-describe('export a selection (10.4)', () => {
+describe('export a selection', () => {
 	it('exports the given Markdown instead of the note, with the note\'s name and properties', async () => {
 		const { exporter, file, rendered, app } = setup('# Whole note');
 		await exporter.build(file, opts({ titleFromFileName: true }), { markdown: 'Only **this** part' });

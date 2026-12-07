@@ -64,7 +64,7 @@ describe('HTML page', () => {
 });
 
 describe('print options', () => {
-	it('lets the page CSS set size and margins, and never uses Chromium\'s header templates (D-38)', () => {
+	it('lets the page CSS set size and margins, and never uses Chromium\'s header templates', () => {
 		const o = opts({ headerText: 'H', margins: { top: 25.4, right: 12.7, bottom: 25.4, left: 12.7 } });
 		const p = printOptions(o);
 		expect(p.margins).toEqual({ top: 1, right: 0.5, bottom: 1, left: 0.5 });

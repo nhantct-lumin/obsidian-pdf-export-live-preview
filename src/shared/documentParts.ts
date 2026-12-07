@@ -3,6 +3,7 @@
  * title page, the table of contents, single pages in another orientation, and
  * several notes joined into one PDF. Pure HTML building, no Obsidian imports.
  */
+import { TEXT } from './text';
 import { type Orientation, PAGE_BREAK_HTML } from './exportMarkdown';
 import type { ExportOptions } from './exportOptions';
 import { escapeHtml } from './html';
@@ -17,7 +18,7 @@ export interface TocHeading {
 }
 
 export const TOC_CLASS = 'lumin-toc';
-export const TOC_TITLE = 'Contents';
+export const TOC_TITLE = TEXT.pdf.contents;
 
 /**
  * A unique id for a heading, used by the contents page links: `h-` plus the
@@ -47,8 +48,8 @@ export function headingId(text: string, used: Set<string>, prefix = ''): string 
  * heading is shallow enough.
  *
  * With `pages`, each entry ends with its page number. Chromium can't print
- * the page a link points to (D-38), so the first print passes `{}`: the
- * numbers' places are kept, empty, and the second print fills them in (D-41).
+ * the page a link points to, so the first print passes `{}`: the
+ * numbers' places are kept, empty, and the second print fills them in.
  */
 export function tocHtml(headings: readonly TocHeading[], depth: number, pages?: Record<string, number>): string {
 	const hs = headings.filter((h) => h.level <= depth && h.text.trim() !== '');
@@ -89,7 +90,7 @@ export interface TitlePageInfo {
 }
 
 export const COVER_CLASS = 'lumin-cover';
-/** The properties the title page reads (D-38). */
+/** The properties the title page reads. */
 export const TITLE_PAGE_PROPS = { title: 'title', subtitle: 'subtitle', author: 'author', date: 'date' } as const;
 
 function propText(v: unknown): string {
@@ -110,7 +111,7 @@ function propText(v: unknown): string {
  */
 export function titlePageInfo(frontmatter: Record<string, unknown> | null | undefined, fallbackTitle: string): TitlePageInfo {
 	const fm = frontmatter ?? {};
-	const info: TitlePageInfo = { title: propText(fm[TITLE_PAGE_PROPS.title]) || fallbackTitle.trim() || 'Untitled' };
+	const info: TitlePageInfo = { title: propText(fm[TITLE_PAGE_PROPS.title]) || fallbackTitle.trim() || TEXT.pdf.untitled };
 	const subtitle = propText(fm[TITLE_PAGE_PROPS.subtitle]);
 	const author = propText(fm[TITLE_PAGE_PROPS.author]) || propText(fm.authors);
 	const date = propText(fm[TITLE_PAGE_PROPS.date]);
@@ -163,7 +164,7 @@ export interface RenderedPart {
 	headings: TocHeading[];
 	/** True when the note was still changing (for example another plugin's block still loading) when the wait ran out. */
 	unsettled?: boolean;
-	/** Images left out because they were too large (D-44). */
+	/** Images left out because they were too large. */
 	imagesLeftOut?: number;
 }
 
@@ -172,7 +173,7 @@ export function frontOf(parts: readonly RenderedPart[], o: ExportOptions, cover:
 	return { cover: o.titlePage && cover !== null, contents: o.toc && tocHtml(parts.flatMap((p) => p.headings), o.tocDepth) !== '' };
 }
 
-/** An empty block where the notes start, and a link to it, so the PDF gets a destination there (D-41). */
+/** An empty block where the notes start, and a link to it, so the PDF gets a destination there. */
 export const BODY_ANCHOR_HTML = `<div id="${BODY_ANCHOR}" class="lumin-anchor"><a class="lumin-anchor-link" href="#${BODY_ANCHOR}"></a></div>`;
 
 export interface BodyLayout {
