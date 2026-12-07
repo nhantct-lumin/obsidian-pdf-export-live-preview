@@ -9,7 +9,7 @@ _Last updated: 2026-12-07 · branch `main`_
 | Area | State |
 |------|-------|
 | MVP code (Phases 0–5) | ✅ Done |
-| Unit tests | ✅ 289 passing (`npm test`) |
+| Unit tests | ✅ 303 passing (`npm test`) |
 | Signing (send, status, cancel, signed copy) | ⏸ **Switched off** behind `FEATURES.signing` until there is a clearer plan; the API is on a paid quota ([D-28](DECISIONS.md#d-28)) |
 | UX review of the panel | ✅ Five steps built ([UX_PLAN.md](UX_PLAN.md), [D-29](DECISIONS.md#d-29)); manual pass T-9.x passed 2026-12-07 |
 | Lint (`eslint-plugin-obsidianmd`) | ✅ 0 errors, 0 warnings |
@@ -18,9 +18,9 @@ _Last updated: 2026-12-07 · branch `main`_
 | Manual checklist ([TESTING.md](TESTING.md)) | ✅ Closed 2026-12-04 (step 2) |
 | Open product/API questions | ✅ No longer gate the release (step 3 closed 2026-12-04). Unanswered ones stay listed in [PRD §10](PRD.md#10-open-questions) for the backlog |
 | Repository | ✅ Published from [nhantct-lumin/obsidian-pdf-export-live-preview](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview) (public, renamed from `nhantct-lumin/lumin-for-obsidian`). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
-| Release | ✅ [0.4.1](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.1) published 2026-12-07 (manual checks passed, watermark on turned pages: step 9). Earlier: [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
+| Release | ✅ [0.5.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.5.0) published 2026-12-07 (preview and everyday speed: step 10). Earlier: [0.4.1](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.1) published 2026-12-07 (manual checks passed, watermark on turned pages: step 9). Earlier: [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
 | Directory submission | ✅ Submitted on community.obsidian.md (2026-12-04) |
-| Next | 📝 0.5.0: preview and everyday speed (step 10 in [Roadmap to 1.0.0](#roadmap-to-100)) |
+| Next | 📝 0.6.0: finish the document features (step 11 in [Roadmap to 1.0.0](#roadmap-to-100)) |
 
 ## Phases (done)
 
@@ -219,15 +219,22 @@ Goal: everything that shipped in 0.3.0 and 0.4.0 has been seen working in Obsidi
 
 **Done when** steps 6 and 7 have no unticked box, or each unticked one links to an open bug.
 
-### 10. Release 0.5.0 · Preview and everyday speed — owner: dev
+### 10. Release 0.5.0 · Preview and everyday speed — owner: dev · ✅ released 2026-12-07
+
+> ✅ Released as [0.5.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.5.0) on 2026-12-07, after T-11.1 to T-11.5 were reported passing in Obsidian that day.
 
 Goal: the live preview, which the plugin is named after, stays quick on long notes and is easier to look around in.
 
-- [ ] **10.1 Render once, print many (M).** Every option change renders the note again and prints it again. Keep the rendered note while the window is open and render again only when an option changes the Markdown (title, properties, page breaks). Paper, margins, style, header and footer then only reprint.
-- [ ] **10.2 Preview controls (S–M).** Fit width, fit page and zoom; "page 3 of 12"; jump to a page.
-- [ ] **10.3 Output of other plugins (M, spike first).** Blocks that fill in late (Dataview, Tasks and similar) may print empty or half done. Find out what happens today, then wait for them the way the export waits for Mermaid, with the same time limit and a line in the PDF when a block didn't finish. Public APIs only.
-- [ ] **10.4 Export a selection (M).** A command and an editor menu item that export only the selected text, with the same window.
-- [ ] **10.5 Stop a long export (S).** A single long note has no progress and no way to stop. Show that it is working and let **Cancel** end it.
+- [x] **10.1 Render once, print many (M).** Every option change renders the note again and prints it again. Keep the rendered note while the window is open and render again only when an option changes the Markdown (title, properties, page breaks). Paper, margins, style, header and footer then only reprint.
+  - Done in code 2026-12-07, waiting for an Obsidian check (T-11.1): `RENDER_OPTIONS` and `RenderCache` ([D-40](DECISIONS.md#d-40)); the preview and Export share one build. Unit-tested with a stubbed renderer.
+- [x] **10.2 Preview controls (S–M).** Fit width, fit page and zoom; "page 3 of 12"; jump to a page.
+  - Done in code, waiting for an Obsidian check (T-11.2): a toolbar above the pages with the status, the page box ("3 of 12", arrows, type to jump) and zoom (out, menu, in). Fit width is the default and follows the window size. Maths in `src/shared/previewZoom.ts`.
+- [x] **10.3 Output of other plugins (M, spike first).** Blocks that fill in late (Dataview, Tasks and similar) may print empty or half done. Find out what happens today, then wait for them the way the export waits for Mermaid, with the same time limit and a line in the PDF when a block didn't finish. Public APIs only.
+  - Done in code, waiting for an Obsidian check (T-11.3): a render waits until the note stops changing, up to 5 s ([D-40](DECISIONS.md#d-40)). Not tried against Dataview or Tasks themselves: the spike needs Obsidian with those plugins, so T-11.3 is the spike. The warning is in the export window's status, not in the PDF.
+- [x] **10.4 Export a selection (M).** A command and an editor menu item that export only the selected text, with the same window.
+  - Done in code, waiting for an Obsidian check (T-11.4): command `export-selection-to-pdf` and the editor menu item, shown only while text is selected.
+- [x] **10.5 Stop a long export (S).** A single long note has no progress and no way to stop. Show that it is working and let **Cancel** end it.
+  - Done in code, waiting for an Obsidian check (T-11.5): stages in the status line, **Cancel** stops and saves nothing, **Stop** in the notice of the export without the window. A render or print already running can't be interrupted; its result is dropped. Found on the way: before this, **Cancel** during an export closed the window but still saved the PDF.
 
 **Done when** changing the paper size on the 40-page test note updates the preview without rendering the note again, and T-6.11 still passes.
 

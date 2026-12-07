@@ -423,18 +423,51 @@
 	border-radius: var(--radius-m);
 }
 
+.lumin-export-toolbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--size-4-1) var(--size-4-3);
+	padding: var(--size-4-1) var(--size-4-2) var(--size-4-1) var(--size-4-3);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
 .lumin-export-status {
-	padding: var(--size-4-2) var(--size-4-3);
+	flex: 1;
+	min-width: 10em;
 	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.lumin-export-pager,
+.lumin-export-zoom {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-1);
+	font-size: var(--font-ui-small);
+}
+
+.lumin-export-pager input {
+	width: 3.5em;
+	text-align: center;
+}
+
+.lumin-export-pager-total {
+	color: var(--text-muted);
+	min-width: 3em;
+}
+
+.lumin-export-zoom select {
 	font-size: var(--font-ui-small);
 }
 
 .lumin-export-preview {
 	flex: 1;
-	overflow-y: auto;
+	overflow: auto;
 	display: flex;
 	flex-direction: column;
-	align-items: center;
+	/* safe: a page wider than the view scrolls instead of being cut off on the left. */
+	align-items: safe center;
 	gap: var(--size-4-4);
 	padding: var(--size-4-3) var(--size-4-3) var(--size-4-6);
 	transition: opacity 120ms ease-out;
@@ -445,8 +478,8 @@
 }
 
 .lumin-export-page {
+	flex: none;
 	width: var(--lumin-page-w, 460px);
-	max-width: 100%;
 	height: auto;
 	background: #fff;
 	box-shadow: var(--shadow-s);

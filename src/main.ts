@@ -1,4 +1,4 @@
-import { Notice, Plugin, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
+import { type Editor, Notice, Plugin, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
 import { CloudService } from './cloud/cloudService';
 import { SecretStorageCredentials } from './cloud/credentials';
 import { describeError } from './cloud/errors';
@@ -6,7 +6,7 @@ import { LuminClient } from './cloud/luminClient';
 import { StatusPoller } from './cloud/statusPoller';
 import { UploadGate } from './cloud/uploadGate';
 import { canExportPdf } from './export/electronPdf';
-import { PdfExporter } from './export/pdfExporter';
+import { ExportStoppedError, PdfExporter } from './export/pdfExporter';
 import { ObsidianVaultPort } from './local/obsidianVaultPort';
 import { isPdfPath, listPdfs } from './local/pdfIndex';
 import { TrackingStore } from './local/trackingStore';
@@ -135,6 +135,18 @@ export default class LuminPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: 'export-selection-to-pdf',
+			name: 'Export selection to PDF',
+			editorCheckCallback: (checking, editor, ctx) => {
+				const f = ctx.file;
+				const selection = this.selectionToExport(editor);
+				if (!f || f.extension !== 'md' || selection === null || !canExportPdf()) return false;
+				if (!checking) this.exportPdf(f, selection);
+				return true;
+			},
+		});
+
+		this.addCommand({
 			id: 'export-to-pdf-last-options',
 			name: 'Export note to PDF with last options',
 			checkCallback: (checking) => {
@@ -237,6 +249,20 @@ export default class LuminPlugin extends Plugin {
 
 	private registerFileMenu(): void {
 		this.registerEvent(
+			this.app.workspace.on('editor-menu', (menu, editor, info) => {
+				const f = info.file;
+				const selection = this.selectionToExport(editor);
+				if (!f || f.extension !== 'md' || selection === null || !canExportPdf()) return;
+				menu.addItem((i) =>
+					i
+						.setTitle('Export selection to PDF')
+						.setIcon('file-output')
+						.onClick(() => this.exportPdf(f, selection)),
+				);
+			}),
+		);
+
+		this.registerEvent(
 			this.app.workspace.on('files-menu', (menu, files) => {
 				const notes = files.filter((f): f is TFile => f instanceof TFile && f.extension === 'md');
 				if (notes.length < 2 || !canExportPdf()) return;
@@ -338,8 +364,14 @@ export default class LuminPlugin extends Plugin {
 		new Notice('Disconnected from Lumin. The API key was removed from this device.');
 	}
 
-	/** Export to PDF (Local only). Afterwards, offers to share the new PDF to Lumin. */
-	exportPdf(file: TFile): void {
+	/** The text selected in the editor, or null when nothing but white space is selected. */
+	private selectionToExport(editor: Editor): string | null {
+		const text = editor.getSelection();
+		return text.trim() === '' ? null : text;
+	}
+
+	/** Export to PDF (Local only), the whole note or only `selection`. Afterwards, offers to share the new PDF to Lumin. */
+	exportPdf(file: TFile, selection?: string): void {
 		const start = this.exportOptionsFor(file);
 		new ExportPdfModal(
 			this.app,
@@ -354,6 +386,7 @@ export default class LuminPlugin extends Plugin {
 			{
 				exportFolder: this.settings.exportFolder,
 				noteProperties: start.used,
+				...(selection === undefined ? {} : { selection }),
 				presets: {
 					list: () => this.settings.exportPresets,
 					set: (list) => {
@@ -398,11 +431,23 @@ export default class LuminPlugin extends Plugin {
 	/** Export without the window: the last options (and the note's own properties), the note's name, the export folder. */
 	private async exportPdfNow(file: TFile): Promise<void> {
 		const exporter = this.pdfExporter();
-		const notice = new Notice(`Exporting "${file.basename}" to PDF…`, 0);
+		let stopped = false;
+		const message = createFragment((f) => {
+			f.appendText(`Exporting "${file.basename}" to PDF… `);
+			const stop = f.createEl('button', { text: 'Stop' });
+			stop.addEventListener('click', () => {
+				stopped = true;
+			});
+		});
+		const notice = new Notice(message, 0);
 		try {
-			const bytes = await exporter.build(file, this.exportOptionsFor(file).options);
+			const bytes = await exporter.build(file, this.exportOptionsFor(file).options, { stopped: () => stopped });
+			if (stopped) throw new ExportStoppedError();
 			const path = await exporter.save(file, bytes, { folder: this.settings.exportFolder });
 			this.exported(path);
+		} catch (e) {
+			if (!(e instanceof ExportStoppedError)) throw e;
+			new Notice(e.message);
 		} finally {
 			notice.hide();
 		}

@@ -4,6 +4,20 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+A faster live preview that is easier to look around in: the note is rendered once per window, the pages can be zoomed and jumped through, blocks from other plugins are waited for, part of a note can be exported on its own, and a running export can be stopped.
+
+### Added
+- **Preview controls**: zoom in and out, **Fit width** (the new default), **Fit page** and fixed sizes from 50 % to 200 %, and the page in view with a box to jump to another page.
+- **Export selection to PDF**: a command and an editor menu item that export only the selected text, in the same export window. The PDF is named "<note> (selection)".
+- **Stop** in the notice of **Export note to PDF with last options**.
+
+### Changed
+- The export window renders the note once. Changing the paper, margins, style, header, footer, title page, contents or watermark only makes the pages again, so the preview updates faster, most of all on long notes.
+- The export waits until the note has stopped changing, up to 5 seconds, so blocks that other plugins fill in late (Dataview, Tasks and the like) are printed finished. If something is still loading at the limit, the export window says so.
+- The export window shows what it is doing ("Rendering the note…", "Making the pages…"), and **Cancel** stops an export that is still running: nothing is saved.
+
 ## [0.4.1] - 2026-12-07
 
 A watermark now sits in the middle of every page, also on pages turned with `/// landscape`. Everything added in 0.3.0 and 0.4.0 has now been checked by hand in Obsidian.
@@ -127,7 +141,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.1...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.5.0...main
+[0.5.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.1...0.5.0
 [0.4.1]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.2.0...0.3.0

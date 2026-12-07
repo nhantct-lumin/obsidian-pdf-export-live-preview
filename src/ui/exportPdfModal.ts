@@ -1,6 +1,6 @@
-import { type App, type DropdownComponent, Modal, Notice, Setting, type TFile, loadPdfJs } from 'obsidian';
+import { type App, type DropdownComponent, Modal, Notice, Setting, type TFile, loadPdfJs, setIcon } from 'obsidian';
 import { describeError } from '../cloud/errors';
-import type { PdfExporter } from '../export/pdfExporter';
+import { type ExportStage, ExportStoppedError, type PdfExporter, RenderCache } from '../export/pdfExporter';
 import {
 	ALIGNMENTS,
 	ALIGNMENT_LABELS,
@@ -25,6 +25,7 @@ import {
 import { type ExportPreset, MAX_PRESETS, MAX_PRESET_NAME_LENGTH, cleanPresetName, findPreset, matchingPreset, savePreset } from '../shared/exportPresets';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
+import { DEFAULT_ZOOM, type Size, ZOOM_STEPS, type Zoom, pageIndex, parseZoom, stepZoom, zoomPercent, zoomScale } from '../shared/previewZoom';
 import { TextPromptModal } from './textPromptModal';
 
 /** Where the export window reads and writes the saved presets. */
@@ -40,6 +41,8 @@ export interface ExportContext {
 	presets?: PresetAccess;
 	/** The note's own `pdf_` properties that set the starting options. With any, changes aren't remembered. */
 	noteProperties?: string[];
+	/** Export only this Markdown, selected in the editor, instead of the whole note. */
+	selection?: string;
 }
 
 /**
@@ -61,7 +64,11 @@ const TABS: ReadonlyArray<readonly [TabId, string]> = [
 ];
 
 const PREVIEW_DELAY_MS = 400;
-const PREVIEW_WIDTH_PX = 460;
+/** How long the preview waits after the window is resized before fitting the pages again. */
+const RESIZE_DELAY_MS = 150;
+
+const ZOOM_LABELS: Record<string, string> = { 'fit-width': 'Fit width', 'fit-page': 'Fit page' };
+const STAGE_TEXT: Record<ExportStage, string> = { render: 'Rendering the note…', print: 'Making the pages…' };
 
 interface PdfJsPage {
 	getViewport(o: { scale: number }): PdfJsViewport;
@@ -73,6 +80,8 @@ interface PdfJsViewport {
 }
 interface PreviewPage {
 	page: PdfJsPage;
+	/** The page's size in PDF points. */
+	size: Size;
 	viewport: PdfJsViewport;
 	canvas: HTMLCanvasElement;
 	drawn: boolean;
@@ -93,7 +102,13 @@ export class ExportPdfModal extends Modal {
 	private exportBtn: HTMLButtonElement | null = null;
 	private timer: number | null = null;
 	private token = 0;
-	private built: { key: string; bytes: ArrayBuffer } | null = null;
+	/** The PDF for the options last asked for, finished or still being made. Shared by the preview and Export. */
+	private building: { key: string; bytes: Promise<ArrayBuffer> } | null = null;
+	/** The rendered note, kept while the window is open (10.1). */
+	private readonly renders = new RenderCache();
+	/** False when the note was still changing (another plugin's block loading) when the wait ran out. */
+	private settled = true;
+	private closed = false;
 	private busy = false;
 	// Not `doc`: Obsidian's Modal has a read-only `doc` getter, and assigning to
 	// it threw in the constructor, so the window never opened.
@@ -102,6 +117,13 @@ export class ExportPdfModal extends Modal {
 	private drawQueue: Promise<void> = Promise.resolve();
 	private scrollFrame: number | null = null;
 	private optionsTab: TabId = 'page';
+	private zoom: Zoom = DEFAULT_ZOOM;
+	private zoomSelect!: HTMLSelectElement;
+	private pageInput!: HTMLInputElement;
+	private pageTotalEl!: HTMLElement;
+	private resizeTimer: number | null = null;
+	private resizeObserver: ResizeObserver | null = null;
+	private lastViewWidth = 0;
 	/** The file name as typed. Belongs to this export only; it isn't remembered. */
 	private fileName: string;
 	private controlsEl!: HTMLElement;
@@ -109,6 +131,9 @@ export class ExportPdfModal extends Modal {
 	private readonly exportFolder: string;
 	private readonly presets: PresetAccess;
 	private readonly noteProperties: string[];
+	private readonly selection: string | null;
+	/** The name a PDF is saved under when the field is left empty. */
+	private readonly defaultName: string;
 
 	constructor(
 		app: App,
@@ -123,26 +148,32 @@ export class ExportPdfModal extends Modal {
 		this.exportFolder = ctx.exportFolder ?? '';
 		this.presets = ctx.presets ?? { list: () => [], set: () => undefined };
 		this.noteProperties = ctx.noteProperties ?? [];
-		this.fileName = file.basename;
+		this.selection = ctx.selection ?? null;
+		this.defaultName = this.selection === null ? file.basename : `${file.basename} (selection)`;
+		this.fileName = this.defaultName;
 		this.opts = sanitizeExportOptions(initial);
 	}
 
 	onOpen(): void {
 		this.modalEl.addClass('lumin-export-modal');
-		this.setTitle(`Export "${this.file.basename}" to PDF`);
+		this.setTitle(this.selection === null ? `Export "${this.file.basename}" to PDF` : `Export the selection from "${this.file.basename}" to PDF`);
 		const { contentEl } = this;
 		const layout = contentEl.createDiv({ cls: 'lumin-export-layout' });
 		const controls = layout.createDiv({ cls: 'lumin-export-controls' });
 		const right = layout.createDiv({ cls: 'lumin-export-preview-pane' });
-		this.statusEl = right.createDiv({ cls: 'lumin-export-status' });
+		this.renderToolbar(right);
 		this.previewEl = right.createDiv({ cls: 'lumin-export-preview' });
 		this.previewEl.addEventListener('scroll', () => {
 			if (this.scrollFrame !== null) return;
 			this.scrollFrame = window.requestAnimationFrame(() => {
 				this.scrollFrame = null;
 				this.drawVisible();
+				this.showCurrentPage();
 			});
 		});
+		// Fit width and fit page follow the window's size.
+		this.resizeObserver = new ResizeObserver(() => this.onResize());
+		this.resizeObserver.observe(this.previewEl);
 
 		this.controlsEl = controls;
 		this.renderLeft();
@@ -159,7 +190,10 @@ export class ExportPdfModal extends Modal {
 	}
 
 	onClose(): void {
+		this.closed = true;
 		this.token++;
+		this.resizeObserver?.disconnect();
+		if (this.resizeTimer !== null) window.clearTimeout(this.resizeTimer);
 		if (this.timer !== null) window.clearTimeout(this.timer);
 		if (this.scrollFrame !== null) window.cancelAnimationFrame(this.scrollFrame);
 		this.previewPages = [];
@@ -299,14 +333,14 @@ export class ExportPdfModal extends Modal {
 		row.addText((t) => {
 			t.inputEl.maxLength = MAX_EXPORT_NAME_LENGTH;
 			t.inputEl.setAttr('aria-label', 'File name, without .pdf');
-			t.setPlaceholder(this.file.basename)
+			t.setPlaceholder(this.defaultName)
 				.setValue(this.fileName)
 				.onChange((v) => {
 					this.fileName = v;
 				});
 			// On leaving the field, show the name that will be used.
 			t.inputEl.addEventListener('blur', () => {
-				this.fileName = exportFileName(this.fileName, this.file.basename);
+				this.fileName = exportFileName(this.fileName, this.defaultName);
 				t.setValue(this.fileName);
 			});
 		});
@@ -466,11 +500,31 @@ export class ExportPdfModal extends Modal {
 		}, delay);
 	}
 
-	private async bytesFor(o: ExportOptions): Promise<ArrayBuffer> {
+	/**
+	 * The PDF for these options. The preview and Export share one build when
+	 * they ask for the same options, and the rendered note is reused when only
+	 * the page layout changed. Closing the window stops the build before it
+	 * makes the PDF.
+	 */
+	private bytesFor(o: ExportOptions): Promise<ArrayBuffer> {
 		const key = JSON.stringify(o);
-		if (this.built?.key === key) return this.built.bytes;
-		const bytes = await this.exporter.build(this.file, o);
-		this.built = { key, bytes };
+		if (this.building?.key === key) return this.building.bytes;
+		const bytes = this.exporter.build(this.file, o, {
+			...(this.selection === null ? {} : { markdown: this.selection }),
+			cache: this.renders,
+			stopped: () => this.closed,
+			onStage: (stage) => {
+				if (!this.closed && !this.busy) this.statusEl.setText(STAGE_TEXT[stage]);
+			},
+			onSettled: (settled) => {
+				this.settled = settled;
+			},
+		});
+		const entry = { key, bytes };
+		this.building = entry;
+		bytes.catch(() => {
+			if (this.building === entry) this.building = null;
+		});
 		return bytes;
 	}
 
@@ -484,7 +538,7 @@ export class ExportPdfModal extends Modal {
 	private async preview(): Promise<void> {
 		const token = ++this.token;
 		const o = this.opts;
-		this.statusEl.setText('Rendering preview…');
+		this.statusEl.setText(STAGE_TEXT.print);
 		this.previewEl.addClass('is-stale');
 		try {
 			const bytes = await this.bytesFor(o);
@@ -495,17 +549,13 @@ export class ExportPdfModal extends Modal {
 				await doc.destroy();
 				return;
 			}
-			const pages: PreviewPage[] = [];
+			const sources: Array<{ page: PdfJsPage; size: Size }> = [];
 			for (let n = 1; n <= doc.numPages; n++) {
 				const page = await doc.getPage(n);
 				const base = page.getViewport({ scale: 1 });
-				const viewport = page.getViewport({ scale: PREVIEW_WIDTH_PX / base.width });
-				const canvas = createEl('canvas', { cls: 'lumin-export-page' });
-				canvas.width = Math.floor(viewport.width * this.ratio());
-				canvas.height = Math.floor(viewport.height * this.ratio());
-				canvas.style.setProperty('--lumin-page-w', `${Math.floor(viewport.width)}px`);
-				pages.push({ page, viewport, canvas, drawn: false });
+				sources.push({ page, size: { width: base.width, height: base.height } });
 			}
+			const pages = this.layoutPages(sources);
 			if (token !== this.token) {
 				await doc.destroy();
 				return;
@@ -527,10 +577,14 @@ export class ExportPdfModal extends Modal {
 			for (const p of pages) this.previewEl.appendChild(p.canvas);
 			this.previewEl.scrollTop = scrollTopFor(this.pageBoxes(), anchor);
 			if (old) void old.destroy();
-			this.statusEl.setText(`${doc.numPages} page${doc.numPages === 1 ? '' : 's'} · ${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}`);
+			const unfinished = this.settled ? '' : ' · Some content was still loading when the pages were made';
+			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${unfinished}`);
+			this.pageTotalEl.setText(`of ${doc.numPages}`);
+			this.pageInput.max = String(doc.numPages);
 			this.drawVisible();
+			this.showCurrentPage();
 		} catch (e) {
-			if (token !== this.token) return;
+			if (token !== this.token || e instanceof ExportStoppedError) return;
 			this.statusEl.setText(`Preview failed: ${describeError(e)}`);
 		} finally {
 			if (token === this.token) this.previewEl.removeClass('is-stale');
@@ -539,6 +593,114 @@ export class ExportPdfModal extends Modal {
 
 	private ratio(): number {
 		return window.devicePixelRatio || 1;
+	}
+
+	/** Above the pages: what the preview shows, the page in view, and the zoom. */
+	private renderToolbar(container: HTMLElement): void {
+		const bar = container.createDiv({ cls: 'lumin-export-toolbar' });
+		this.statusEl = bar.createDiv({ cls: 'lumin-export-status' });
+		const button = (parent: HTMLElement, icon: string, label: string, onClick: () => void): void => {
+			const b = parent.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': label } });
+			setIcon(b, icon);
+			b.addEventListener('click', onClick);
+		};
+		const pager = bar.createDiv({ cls: 'lumin-export-pager' });
+		button(pager, 'chevron-up', 'Previous page', () => this.goToPage(this.currentPage() - 1));
+		this.pageInput = pager.createEl('input', { type: 'number', attr: { min: '1', step: '1', 'aria-label': 'Page' } });
+		this.pageInput.addEventListener('change', () => {
+			const i = pageIndex(this.pageInput.value, this.previewPages.length);
+			if (i === null) this.showCurrentPage();
+			else this.goToPage(i);
+		});
+		this.pageTotalEl = pager.createSpan({ cls: 'lumin-export-pager-total' });
+		button(pager, 'chevron-down', 'Next page', () => this.goToPage(this.currentPage() + 1));
+
+		const zoom = bar.createDiv({ cls: 'lumin-export-zoom' });
+		button(zoom, 'zoom-out', 'Zoom out', () => this.setZoom(stepZoom(zoomPercent(this.scale()), -1)));
+		this.zoomSelect = zoom.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Zoom' } });
+		for (const [value, label] of Object.entries(ZOOM_LABELS)) this.zoomSelect.createEl('option', { value, text: label });
+		for (const step of ZOOM_STEPS) this.zoomSelect.createEl('option', { value: String(step), text: `${step}%` });
+		this.zoomSelect.value = String(this.zoom);
+		this.zoomSelect.addEventListener('change', () => this.setZoom(parseZoom(this.zoomSelect.value)));
+		button(zoom, 'zoom-in', 'Zoom in', () => this.setZoom(stepZoom(zoomPercent(this.scale()), 1)));
+	}
+
+	/** The width and height the pages can use inside the preview, without its padding. */
+	private viewSize(): Size {
+		const cs = activeWindow.getComputedStyle(this.previewEl);
+		const px = (v: string): number => Number.parseFloat(v) || 0;
+		return {
+			width: Math.max(0, this.previewEl.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)),
+			height: Math.max(0, this.previewEl.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom)),
+		};
+	}
+
+	/** CSS pixels per PDF point for the current zoom and view. */
+	private scale(pages: readonly Size[] = this.previewPages.map((p) => p.size)): number {
+		return zoomScale(this.zoom, pages, this.viewSize());
+	}
+
+	/** A blank canvas of the right size for every page, at the current zoom. Nothing is drawn yet. */
+	private layoutPages(sources: ReadonlyArray<{ page: PdfJsPage; size: Size }>): PreviewPage[] {
+		const scale = this.scale(sources.map((s) => s.size));
+		this.lastViewWidth = this.viewSize().width;
+		return sources.map(({ page, size }) => {
+			const viewport = page.getViewport({ scale });
+			const canvas = createEl('canvas', { cls: 'lumin-export-page' });
+			canvas.width = Math.floor(viewport.width * this.ratio());
+			canvas.height = Math.floor(viewport.height * this.ratio());
+			canvas.style.setProperty('--lumin-page-w', `${Math.floor(viewport.width)}px`);
+			return { page, size, viewport, canvas, drawn: false };
+		});
+	}
+
+	/** Lays the same pages out again at a new size, keeping the place the reader was at. */
+	private relayout(): void {
+		if (this.previewPages.length === 0) return;
+		const anchor = scrollAnchor(this.pageBoxes(), this.previewEl.scrollTop);
+		const pages = this.layoutPages(this.previewPages);
+		this.previewPages = pages;
+		this.previewEl.empty();
+		for (const p of pages) this.previewEl.appendChild(p.canvas);
+		this.previewEl.scrollTop = scrollTopFor(this.pageBoxes(), anchor);
+		this.drawVisible();
+		this.showCurrentPage();
+	}
+
+	private setZoom(zoom: Zoom): void {
+		this.zoom = zoom;
+		this.zoomSelect.value = String(zoom);
+		this.relayout();
+	}
+
+	/** Fit width and fit page follow the preview's size; a fixed zoom doesn't. */
+	private onResize(): void {
+		if (typeof this.zoom === 'number') return;
+		if (this.resizeTimer !== null) window.clearTimeout(this.resizeTimer);
+		this.resizeTimer = window.setTimeout(() => {
+			this.resizeTimer = null;
+			if (Math.abs(this.viewSize().width - this.lastViewWidth) >= 1 || this.zoom === 'fit-page') this.relayout();
+		}, RESIZE_DELAY_MS);
+	}
+
+	/** The page in the middle of the view. */
+	private currentPage(): number {
+		return scrollAnchor(this.pageBoxes(), this.previewEl.scrollTop + this.previewEl.clientHeight / 2).index;
+	}
+
+	private showCurrentPage(): void {
+		if (this.previewPages.length === 0 || activeDocument.activeElement === this.pageInput) return;
+		this.pageInput.value = String(this.currentPage() + 1);
+	}
+
+	/** Scrolls the page with this index to the top of the view. */
+	private goToPage(index: number): void {
+		const boxes = this.pageBoxes();
+		const box = boxes[Math.min(boxes.length - 1, Math.max(0, index))];
+		if (!box) return;
+		const pad = Number.parseFloat(activeWindow.getComputedStyle(this.previewEl).paddingTop) || 0;
+		this.previewEl.scrollTop = Math.max(0, box.top - pad);
+		this.pageInput.value = String(Math.min(boxes.length, Math.max(1, index + 1)));
 	}
 
 	/** Each page's place in the scrolling preview. */
@@ -578,16 +740,22 @@ export class ExportPdfModal extends Modal {
 		if (this.busy) return;
 		this.busy = true;
 		this.exportBtn?.setAttr('disabled', 'true');
+		this.exportBtn?.setText('Exporting…');
+		this.statusEl.setText('Exporting… Cancel stops it, and nothing is saved.');
 		try {
 			const bytes = await this.bytesFor(this.opts);
+			// Cancel was pressed while the PDF was being made: don't save it.
+			if (this.closed) return;
 			const path = await this.exporter.save(this.file, bytes, { folder: this.exportFolder, name: this.fileName });
 			this.close();
 			this.onSaved(path);
 		} catch (e) {
+			if (this.closed || e instanceof ExportStoppedError) return;
 			this.statusEl.setText(`Export failed: ${describeError(e)}`);
 		} finally {
 			this.busy = false;
 			this.exportBtn?.removeAttribute('disabled');
+			this.exportBtn?.setText('Export');
 		}
 	}
 }
