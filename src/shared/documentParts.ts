@@ -53,7 +53,7 @@ export function headingId(text: string, used: Set<string>, prefix = ''): string 
 export function tocHtml(headings: readonly TocHeading[], depth: number, pages?: Record<string, number>): string {
 	const hs = headings.filter((h) => h.level <= depth && h.text.trim() !== '');
 	if (hs.length === 0) return '';
-	let out = `<nav class="${TOC_CLASS}"><div class="${TOC_CLASS}-title">${TOC_TITLE}</div>`;
+	let out = `<nav class="${TOC_CLASS}"><div class="${TOC_CLASS}-title" role="heading" aria-level="1">${TOC_TITLE}</div>`;
 	const open: number[] = [];
 	for (const h of hs) {
 		if (open.length === 0 || h.level > open[open.length - 1]!) {
@@ -68,7 +68,7 @@ export function tocHtml(headings: readonly TocHeading[], depth: number, pages?: 
 		}
 		const text = escapeHtml(h.text.trim());
 		const entry = pages ? `<span class="${TOC_CLASS}-text">${text}</span><span class="${TOC_CLASS}-leader"></span><span class="${TOC_CLASS}-page">${pages[h.id] ?? ''}</span>` : text;
-		out += `<li><a href="#${escapeHtml(h.id)}">${entry}</a>`;
+		out += `<li dir="auto"><a href="#${escapeHtml(h.id)}">${entry}</a>`;
 	}
 	out += '</li>';
 	while (open.length > 0) {
@@ -122,7 +122,7 @@ export function titlePageInfo(frontmatter: Record<string, unknown> | null | unde
 
 /** The title page. Printed on a page of its own, with no header or footer (see coverCss in exportHtml.ts). */
 export function titlePageHtml(info: TitlePageInfo): string {
-	const line = (cls: string, text: string | undefined): string => (text ? `<div class="${COVER_CLASS}-${cls}">${escapeHtml(text)}</div>` : '');
+	const line = (cls: string, text: string | undefined): string => (text ? `<div class="${COVER_CLASS}-${cls}" dir="auto">${escapeHtml(text)}</div>` : '');
 	return `<section class="${COVER_CLASS}">${line('title', info.title)}${line('subtitle', info.subtitle)}${line('author', info.author)}${line('date', info.date)}</section>`;
 }
 
@@ -163,6 +163,8 @@ export interface RenderedPart {
 	headings: TocHeading[];
 	/** True when the note was still changing (for example another plugin's block still loading) when the wait ran out. */
 	unsettled?: boolean;
+	/** Images left out because they were too large (D-44). */
+	imagesLeftOut?: number;
 }
 
 /** What a printed body has before the notes. */

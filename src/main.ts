@@ -14,6 +14,8 @@ import { type ActivityEntry, addActivity, lastUploadOf, renameInActivity } from 
 import { type NewExportLink, addExportLink, againPlan, dropExportLinks, linkFor, renameInExportLinks, serializeExportLinks } from './shared/exportLinks';
 import { basename } from './shared/paths';
 import { FEATURES } from './shared/features';
+import { leftOutNotice } from './shared/imageBudget';
+import { TEXT } from './shared/text';
 import { sortForExport } from './shared/documentParts';
 import { type NoteExportOptions, optionsForNote } from './shared/noteExportOptions';
 import { STATE_LABEL, canCancel, canDownload, canRefresh, canSend, canShare } from './shared/state';
@@ -129,11 +131,11 @@ export default class LuminPlugin extends Plugin {
 	// ---- commands ------------------------------------------------------------
 
 	private registerCommands(): void {
-		this.addCommand({ id: 'open-panel', name: 'Open panel', callback: () => void this.activateView() });
+		this.addCommand({ id: 'open-panel', name: TEXT.commands.openPanel, callback: () => void this.activateView() });
 
 		this.addCommand({
 			id: 'export-to-pdf',
-			name: 'Export note to PDF',
+			name: TEXT.commands.exportNote,
 			checkCallback: (checking) => {
 				const f = this.app.workspace.getActiveFile();
 				if (!f || f.extension !== 'md' || !canExportPdf()) return false;
@@ -144,7 +146,7 @@ export default class LuminPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'export-selection-to-pdf',
-			name: 'Export selection to PDF',
+			name: TEXT.commands.exportSelection,
 			editorCheckCallback: (checking, editor, ctx) => {
 				const f = ctx.file;
 				const selection = this.selectionToExport(editor);
@@ -156,7 +158,7 @@ export default class LuminPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'export-to-pdf-last-options',
-			name: 'Export note to PDF with last options',
+			name: TEXT.commands.exportNoteNow,
 			checkCallback: (checking) => {
 				const f = this.app.workspace.getActiveFile();
 				if (!f || f.extension !== 'md' || !canExportPdf()) return false;
@@ -167,13 +169,13 @@ export default class LuminPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'connect-account',
-			name: 'Connect account',
+			name: TEXT.commands.connect,
 			callback: () => this.openConnectModal(),
 		});
 
 		this.addCommand({
 			id: 'disconnect-account',
-			name: 'Disconnect account',
+			name: TEXT.commands.disconnect,
 			checkCallback: (checking) => {
 				if (!this.cloud.isConnected()) return false;
 				if (!checking) void this.disconnect();
@@ -183,7 +185,7 @@ export default class LuminPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'share-to-workspace',
-			name: 'Upload PDF',
+			name: TEXT.commands.upload,
 			checkCallback: (checking) => {
 				const path = this.activePdfPath();
 				if (!path || !canShare(this.store.stateOf(path))) return false;
@@ -196,7 +198,7 @@ export default class LuminPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'open-in-lumin',
-			name: 'Open document on the web',
+			name: TEXT.commands.openOnWeb,
 			checkCallback: (checking) => {
 				const r = this.activeRecord();
 				if (!r?.url) return false;
@@ -210,7 +212,7 @@ export default class LuminPlugin extends Plugin {
 	private registerSigningCommands(): void {
 		this.addCommand({
 			id: 'send-for-signature',
-			name: 'Send for signature',
+			name: TEXT.commands.send,
 			checkCallback: (checking) => {
 				const path = this.activePdfPath();
 				if (!path || !canSend(this.store.stateOf(path))) return false;
@@ -221,7 +223,7 @@ export default class LuminPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'cancel-signature-request',
-			name: 'Cancel signature request',
+			name: TEXT.commands.cancelSignature,
 			checkCallback: (checking) => {
 				const r = this.activeRecord();
 				if (!r || !canCancel(r.status)) return false;
@@ -232,7 +234,7 @@ export default class LuminPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'refresh-status',
-			name: 'Refresh status',
+			name: TEXT.commands.refresh,
 			checkCallback: (checking) => {
 				if (!this.cloud.isConnected()) return false;
 				if (!checking) {
@@ -245,7 +247,7 @@ export default class LuminPlugin extends Plugin {
 
 		this.addCommand({
 			id: 'download-signed-copy',
-			name: 'Download signed copy',
+			name: TEXT.commands.downloadSigned,
 			checkCallback: (checking) => {
 				const r = this.activeRecord();
 				if (!r || !canDownload(r.status)) return false;
@@ -263,7 +265,7 @@ export default class LuminPlugin extends Plugin {
 				if (!f || f.extension !== 'md' || selection === null || !canExportPdf()) return;
 				menu.addItem((i) =>
 					i
-						.setTitle('Export selection to PDF')
+						.setTitle(TEXT.menus.exportSelection)
 						.setIcon('file-output')
 						.onClick(() => this.exportPdf(f, selection)),
 				);
@@ -276,7 +278,7 @@ export default class LuminPlugin extends Plugin {
 				if (notes.length < 2 || !canExportPdf()) return;
 				menu.addItem((i) =>
 					i
-						.setTitle(`Export ${notes.length} notes to PDF`)
+						.setTitle(TEXT.menus.exportNotes(notes.length))
 						.setIcon('file-output')
 						.onClick(() => this.exportPdfMany(sortForExport(notes), null)),
 				);
@@ -290,7 +292,7 @@ export default class LuminPlugin extends Plugin {
 					if (notes.length === 0) return;
 					menu.addItem((i) =>
 						i
-							.setTitle('Export folder to PDF')
+							.setTitle(TEXT.menus.exportFolder)
 							.setIcon('file-output')
 							.onClick(() => this.exportPdfMany(notes, file.isRoot() ? this.app.vault.getName() : file.name)),
 					);
@@ -299,7 +301,7 @@ export default class LuminPlugin extends Plugin {
 				if (file instanceof TFile && file.extension === 'md' && canExportPdf()) {
 					menu.addItem((i) =>
 						i
-							.setTitle('Export to PDF (Advanced)')
+							.setTitle(TEXT.menus.exportAdvanced)
 							.setIcon('file-output')
 							.onClick(() => this.exportPdf(file)),
 					);
@@ -310,7 +312,7 @@ export default class LuminPlugin extends Plugin {
 				if (canShare(state)) {
 					menu.addItem((i) =>
 						i
-							.setTitle('Upload to Lumin')
+							.setTitle(TEXT.menus.upload)
 							.setIcon('upload-cloud')
 							.onClick(() => void this.share(file.path)),
 					);
@@ -318,7 +320,7 @@ export default class LuminPlugin extends Plugin {
 				if (FEATURES.signing && canSend(state)) {
 					menu.addItem((i) =>
 						i
-							.setTitle('Send for signature with Lumin')
+							.setTitle(TEXT.menus.send)
 							.setIcon('pen-line')
 							.onClick(() => void this.send(file.path)),
 					);
@@ -357,7 +359,7 @@ export default class LuminPlugin extends Plugin {
 			this.app,
 			(key) => this.cloud.connect(key),
 			(ws) => {
-				new Notice(`Connected to ${ws.name}.`);
+				new Notice(TEXT.notices.connected(ws.name));
 				this.poller.resume();
 				this.refreshViews();
 				after?.();
@@ -369,7 +371,7 @@ export default class LuminPlugin extends Plugin {
 		await this.cloud.disconnect();
 		this.restartPolling();
 		this.refreshViews();
-		new Notice('Disconnected from Lumin. The API key was removed from this device.');
+		new Notice(TEXT.notices.disconnected);
 	}
 
 	/** The text selected in the editor, or null when nothing but white space is selected. */
@@ -425,7 +427,8 @@ export default class LuminPlugin extends Plugin {
 			optionsFor: (f) => this.exportOptionsFor(f).options,
 			lastOptions: () => this.settings.exportOptions,
 			exportFolder: this.settings.exportFolder,
-			onDone: (saved, mode, failed) => {
+			onDone: (saved, mode, failed, imagesLeftOut) => {
+				this.noticeLeftOut(imagesLeftOut);
 				// One combined PDF is handled like any other export: logged, opened, and offered for upload.
 				if (mode === 'combined' && saved.length === 1 && failed.length === 0) {
 					this.exported(saved[0]!.pdf, saved[0]);
@@ -436,9 +439,9 @@ export default class LuminPlugin extends Plugin {
 				for (const s of saved) this.logActivity({ at, kind: 'exported', path: s.pdf });
 				const paths = saved.map((s) => s.pdf);
 				if (mode === 'combined' && paths[0] && this.settings.openAfterExport) void this.run(() => this.openInNewTab(paths[0]!));
-				const done = paths.length === 1 ? `PDF saved to ${paths[0]}.` : `${paths.length} PDFs saved.`;
-				const problems = failed.length ? ` ${failed.length} could not be exported: ${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '…' : ''}` : '';
-				new Notice(paths.length === 0 && failed.length === 0 ? 'Export stopped. Nothing was saved.' : `${done}${problems}`, failed.length ? 0 : undefined);
+				const done = paths.length === 1 ? TEXT.notices.saved(paths[0]!) : TEXT.notices.savedMany(paths.length);
+				const problems = failed.length ? TEXT.notices.couldNotExport(failed.length, `${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '…' : ''}`) : '';
+				new Notice(paths.length === 0 && failed.length === 0 ? TEXT.notices.exportStopped : `${done}${problems}`, failed.length ? 0 : undefined);
 			},
 		}).open();
 	}
@@ -457,9 +460,16 @@ export default class LuminPlugin extends Plugin {
 		const notice = new Notice(message, 0);
 		try {
 			const options = this.exportOptionsFor(file).options;
-			const bytes = await exporter.build(file, options, { stopped: () => stopped });
+			let imagesLeftOut = 0;
+			const bytes = await exporter.build(file, options, {
+				stopped: () => stopped,
+				onImagesLeftOut: (count) => {
+					imagesLeftOut = count;
+				},
+			});
 			if (stopped) throw new ExportStoppedError();
 			const path = await exporter.save(file, bytes, { folder: this.settings.exportFolder });
+			this.noticeLeftOut(imagesLeftOut);
 			this.exported(path, { pdf: path, notes: [file.path], options, name: file.basename });
 		} catch (e) {
 			if (!(e instanceof ExportStoppedError)) throw e;
@@ -503,16 +513,21 @@ export default class LuminPlugin extends Plugin {
 		try {
 			let bytes: ArrayBuffer | null;
 			let options = link.options;
+			let imagesLeftOut = 0;
+			const onImagesLeftOut = (count: number): void => {
+				imagesLeftOut = count;
+			};
 			if (link.notes.length === 1) {
 				const file = files[0]!;
 				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
 				options = optionsForNote(fm, link.options, this.settings.exportPresets).options;
-				bytes = await exporter.build(file, options, { stopped: () => stopped });
+				bytes = await exporter.build(file, options, { stopped: () => stopped, onImagesLeftOut });
 			} else {
-				bytes = await exporter.buildCombined(files, options, plan.name, { headingPerNote: link.headingPerNote ?? true, stopped: () => stopped });
+				bytes = await exporter.buildCombined(files, options, plan.name, { headingPerNote: link.headingPerNote ?? true, stopped: () => stopped, onImagesLeftOut });
 			}
 			if (stopped || !bytes) throw new ExportStoppedError();
 			const path = await exporter.saveAs(plan.folder, plan.name, bytes);
+			this.noticeLeftOut(imagesLeftOut);
 			if (plan.missing.length > 0) {
 				new Notice(`Left out ${plan.missing.length === 1 ? 'a note that is' : `${plan.missing.length} notes that are`} no longer in the vault: ${plan.missing.map(basename).join(', ')}.`, 0);
 			}
@@ -523,6 +538,12 @@ export default class LuminPlugin extends Plugin {
 		} finally {
 			notice.hide();
 		}
+	}
+
+	/** Says, in a notice that stays, how many images an export left out because they were too large (D-44). */
+	private noticeLeftOut(imagesLeftOut: number): void {
+		const text = leftOutNotice(imagesLeftOut);
+		if (text) new Notice(text, 0);
 	}
 
 	/** Remembers which notes a saved PDF came from (D-42). */
@@ -554,7 +575,7 @@ export default class LuminPlugin extends Plugin {
 	/** After an export: ask whether to share the new PDF, in a modal, unless the user turned that off. */
 	private async afterExport(path: string): Promise<void> {
 		if (!this.settings.askUploadAfterExport) {
-			new Notice(`PDF saved to ${path}.`);
+			new Notice(TEXT.notices.saved(path));
 			return;
 		}
 		if (!this.cloud.isConnected()) {
@@ -575,7 +596,7 @@ export default class LuminPlugin extends Plugin {
 	private stopAskingAfterExport(): void {
 		this.settings.askUploadAfterExport = false;
 		void this.saveSettings();
-		new Notice('You won\'t be asked to upload after exporting. Turn it back on in settings: "Ask to upload after export".');
+		new Notice(TEXT.notices.noAskAfterExport);
 	}
 
 	/** Upload from the panel: connect first if needed, then the usual confirmation. */
@@ -612,7 +633,7 @@ export default class LuminPlugin extends Plugin {
 
 	async share(path: string, opts: { afterExport?: boolean } = {}): Promise<void> {
 		const r = await this.run(() => this.cloud.share(path, opts));
-		if (r) new Notice(`Uploaded to ${this.settings.workspace?.name ?? 'Lumin'}.`);
+		if (r) new Notice(TEXT.notices.uploaded(this.settings.workspace?.name ?? 'Lumin'));
 	}
 
 	/** Upload an edited, already uploaded PDF as a new Lumin document (connects first if needed). */
@@ -620,8 +641,8 @@ export default class LuminPlugin extends Plugin {
 		const go = async (): Promise<void> => {
 			const current = this.store.forNote(record.notePath) ?? record;
 			const r = await this.run(() => this.cloud.uploadNewVersion(current));
-			if (r === 'unchanged') new Notice('No changes found: the file matches the copy in Lumin.');
-			else if (r) new Notice('Uploaded a new version to Lumin.');
+			if (r === 'unchanged') new Notice(TEXT.notices.unchanged);
+			else if (r) new Notice(TEXT.notices.newVersion);
 		};
 		if (!this.cloud.isConnected()) {
 			this.openConnectModal(() => void go());
@@ -632,7 +653,7 @@ export default class LuminPlugin extends Plugin {
 
 	async send(path: string): Promise<void> {
 		if (!this.cloud.isConnected()) {
-			new Notice('Connect your Lumin account first (command: "Connect account").');
+			new Notice(TEXT.notices.connectFirst);
 			return;
 		}
 		const state = this.store.stateOf(path);
@@ -746,7 +767,7 @@ export default class LuminPlugin extends Plugin {
 	async openFile(path: string): Promise<void> {
 		const file = this.app.vault.getFileByPath(path);
 		if (file) await this.app.workspace.getLeaf(false).openFile(file);
-		else new Notice(`"${basename(path)}" is no longer in the vault. It may have been moved outside the vault or deleted.`);
+		else new Notice(TEXT.notices.missingFile(basename(path)));
 	}
 
 	async activateView(): Promise<void> {

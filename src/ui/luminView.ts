@@ -18,6 +18,8 @@ import { basename } from '../shared/paths';
 import { ACTIVITY_ICON, type ActivityEntry, describeActivity, groupByDay, lastUploadOf } from '../shared/activity';
 import { canCancel, canDownload, canRefresh, canSend } from '../shared/state';
 import type { TrackingRecord } from '../shared/types';
+import { TEXT } from '../shared/text';
+import { onActivate, rovingTabs } from './keys';
 
 export const VIEW_TYPE_LUMIN = 'lumin-panel';
 
@@ -60,13 +62,8 @@ export interface ViewHost {
 type Tab = 'files' | 'activity';
 
 const FILTERS: ZoneFilter[] = ['all', 'local', 'uploaded', 'exported'];
-const FILTER_LABEL: Record<ZoneFilter, string> = { all: 'All', local: 'Local', uploaded: 'Uploaded', exported: 'Exported' };
-const FILTER_TIP: Record<ZoneFilter, string> = {
-	all: 'Every PDF in this vault',
-	local: 'Only in this vault: never uploaded',
-	uploaded: 'Uploaded to Lumin at some point',
-	exported: 'Exported from a note with this plugin, on this device',
-};
+const FILTER_LABEL = TEXT.panel.filter;
+const FILTER_TIP = TEXT.panel.filterTip;
 
 /**
  * The Lumin panel, in two tabs:
@@ -112,13 +109,13 @@ export class LuminView extends ItemView {
 	async onOpen(): Promise<void> {
 		this.contentEl.empty();
 		this.contentEl.addClass('lumin-view');
-		this.tabsEl = this.contentEl.createDiv({ cls: 'lumin-tabs', attr: { role: 'tablist', 'aria-label': 'Lumin panel' } });
+		this.tabsEl = this.contentEl.createDiv({ cls: 'lumin-tabs', attr: { role: 'tablist', 'aria-label': TEXT.panel.tabs } });
 		this.filesEl = this.contentEl.createDiv({ cls: 'lumin-tabpanel', attr: { role: 'tabpanel', id: 'lumin-tab-files' } });
 		this.activityEl = this.contentEl.createDiv({ cls: 'lumin-tabpanel', attr: { role: 'tabpanel', id: 'lumin-tab-activity' } });
 		const search = this.filesEl.createEl('input', {
 			type: 'search',
 			cls: 'lumin-search',
-			attr: { placeholder: 'Search PDFs', 'aria-label': 'Search PDFs' },
+			attr: { placeholder: TEXT.panel.search, 'aria-label': TEXT.panel.search },
 		});
 		search.addEventListener('input', () => {
 			this.query = search.value;
@@ -170,9 +167,10 @@ export class LuminView extends ItemView {
 		const bar = this.tabsEl;
 		bar.empty();
 		const tabs: Array<[Tab, string, string]> = [
-			['files', 'Files', 'files'],
-			['activity', 'Activity', 'history'],
+			['files', TEXT.panel.files, 'files'],
+			['activity', TEXT.panel.activity, 'history'],
 		];
+		const buttons: HTMLElement[] = [];
 		for (const [id, label, icon] of tabs) {
 			const b = bar.createEl('button', {
 				cls: 'lumin-tab',
@@ -186,7 +184,22 @@ export class LuminView extends ItemView {
 				this.tab = id;
 				this.render();
 			});
+			buttons.push(b);
 		}
+		rovingTabs(
+			buttons,
+			tabs.findIndex(([id]) => id === this.tab),
+			(i) => {
+				this.tab = tabs[i]![0];
+				this.render();
+			},
+			() => this.focusSelected(this.tabsEl),
+		);
+	}
+
+	/** After the panel is built again, the focus goes back to the selected tab or chip. */
+	private focusSelected(bar: HTMLElement): void {
+		bar.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
 	}
 
 	private renderActivity(): void {
@@ -203,8 +216,8 @@ export class LuminView extends ItemView {
 			return;
 		}
 		const head = el.createDiv({ cls: 'lumin-toolbar' });
-		head.createSpan({ cls: 'lumin-activity-note', text: 'On this device only' });
-		const clear = head.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': 'Clear activity' } });
+		head.createSpan({ cls: 'lumin-activity-note', text: TEXT.panel.activityNote });
+		const clear = head.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': TEXT.panel.clearActivity } });
 		setIcon(clear, 'trash-2');
 		clear.addEventListener('click', () => this.host.clearActivity());
 
@@ -226,9 +239,7 @@ export class LuminView extends ItemView {
 				});
 				const open = (): void => this.host.actions.openFile(e.kind === 'downloaded' && e.detail ? e.detail : e.path);
 				row.addEventListener('click', open);
-				row.addEventListener('keydown', (ev) => {
-					if (ev.key === 'Enter') open();
-				});
+				onActivate(row, open);
 			}
 		}
 	}
@@ -237,7 +248,8 @@ export class LuminView extends ItemView {
 		const bar = this.toolbarEl;
 		bar.empty();
 		const counts = countByZone(this.items());
-		const chips = bar.createDiv({ cls: 'lumin-filters', attr: { role: 'tablist', 'aria-label': 'Filter by status' } });
+		const chips = bar.createDiv({ cls: 'lumin-filters', attr: { role: 'tablist', 'aria-label': TEXT.panel.filters } });
+		const shown: Array<[ZoneFilter, HTMLElement]> = [];
 		for (const f of FILTERS) {
 			// Shown once there is something to filter, or while it is the filter in use.
 			if (f === 'exported' && counts.exported === 0 && this.zone !== 'exported') continue;
@@ -251,11 +263,21 @@ export class LuminView extends ItemView {
 				this.zone = f;
 				this.render();
 			});
+			shown.push([f, b]);
 		}
+		rovingTabs(
+			shown.map(([, b]) => b),
+			Math.max(0, shown.findIndex(([f]) => f === this.zone)),
+			(i) => {
+				this.zone = shown[i]![0];
+				this.render();
+			},
+			() => this.focusSelected(this.toolbarEl),
+		);
 		const a = this.host.actions;
 		const tools = bar.createDiv({ cls: 'lumin-row-actions' });
 		if (a.uploadMany && !this.selecting && this.items().some(canSelectForUpload)) {
-			const s = tools.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': 'Select PDFs to upload' } });
+			const s = tools.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': TEXT.panel.selectToUpload } });
 			setIcon(s, 'list-checks');
 			s.addEventListener('click', () => {
 				this.selecting = true;
@@ -264,7 +286,7 @@ export class LuminView extends ItemView {
 			});
 		}
 		if (this.host.isConnected() && a.refreshAll) {
-			const r = tools.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': 'Refresh status' } });
+			const r = tools.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': TEXT.panel.refresh } });
 			setIcon(r, 'refresh-cw');
 			r.addEventListener('click', () => a.refreshAll?.());
 		}
@@ -277,7 +299,7 @@ export class LuminView extends ItemView {
 		const items = filterItems(all, this.zone, this.query);
 		this.renderSelectBar(all, items);
 		if (!this.host.isConnected()) {
-			list.createDiv({ cls: 'lumin-hint', text: 'Local files stay on this device. Upload asks you to connect your Lumin account first.' });
+			list.createDiv({ cls: 'lumin-hint', text: TEXT.panel.localHint });
 		}
 		if (items.length === 0) {
 			const empty =
@@ -321,7 +343,7 @@ export class LuminView extends ItemView {
 			}
 			this.render();
 		});
-		const cancel = buttons.createEl('button', { cls: 'lumin-primary', text: 'Cancel' });
+		const cancel = buttons.createEl('button', { cls: 'lumin-primary', text: TEXT.panel.cancel });
 		cancel.addEventListener('click', () => this.stopSelecting());
 		const go = buttons.createEl('button', { cls: 'lumin-primary mod-cta', text: n > 1 ? `Upload ${n}` : 'Upload' });
 		go.setAttr('aria-label', n === 1 ? 'Upload 1 PDF to Lumin' : `Upload ${n} PDFs to Lumin`);
@@ -350,7 +372,7 @@ export class LuminView extends ItemView {
 			return;
 		}
 
-		const main = row.createDiv({ cls: 'lumin-row-main', attr: { role: 'button', tabindex: '0', 'aria-label': `Open ${item.name}` } });
+		const main = row.createDiv({ cls: 'lumin-row-main', attr: { role: 'button', tabindex: '0', 'aria-label': TEXT.panel.open(item.name) } });
 		main.createDiv({ cls: 'lumin-row-title', text: item.name });
 
 		// The label leads the line under the name, so long names get the full width (D-29).
@@ -364,13 +386,11 @@ export class LuminView extends ItemView {
 
 		const open = (): void => a.openFile(item.missing && r ? r.notePath : item.path);
 		main.addEventListener('click', open);
-		main.addEventListener('keydown', (e) => {
-			if (e.key === 'Enter') open();
-		});
+		onActivate(main, open);
 
 		const actions = row.createDiv({ cls: 'lumin-row-actions' });
 		if (r && item.change === 'edited' && r.status !== 'signing' && a.newVersion) {
-			const nv = actions.createEl('button', { cls: 'clickable-icon lumin-action lumin-new-version', attr: { 'aria-label': 'Upload new version' } });
+			const nv = actions.createEl('button', { cls: 'clickable-icon lumin-action lumin-new-version', attr: { 'aria-label': TEXT.panel.newVersion } });
 			setIcon(nv, 'file-up');
 			nv.addEventListener('click', (e) => {
 				e.stopPropagation();
@@ -385,7 +405,7 @@ export class LuminView extends ItemView {
 			b.setAttr('title', hint);
 			if (!r.url) b.setAttr('disabled', 'true');
 		}
-		const more = actions.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': 'More actions' } });
+		const more = actions.createEl('button', { cls: 'clickable-icon lumin-action', attr: { 'aria-label': TEXT.panel.more } });
 		setIcon(more, 'more-horizontal');
 		more.addEventListener('click', (e) => {
 			e.stopPropagation();

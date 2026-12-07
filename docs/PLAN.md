@@ -9,7 +9,7 @@ _Last updated: 2026-12-07 · branch `main`_
 | Area | State |
 |------|-------|
 | MVP code (Phases 0–5) | ✅ Done |
-| Unit tests | ✅ 303 passing (`npm test`) |
+| Unit tests | ✅ 383 passing (`npm test`) |
 | Signing (send, status, cancel, signed copy) | ⏸ **Switched off** behind `FEATURES.signing` until there is a clearer plan; the API is on a paid quota ([D-28](DECISIONS.md#d-28)) |
 | UX review of the panel | ✅ Five steps built ([UX_PLAN.md](UX_PLAN.md), [D-29](DECISIONS.md#d-29)); manual pass T-9.x passed 2026-12-07 |
 | Lint (`eslint-plugin-obsidianmd`) | ✅ 0 errors, 0 warnings |
@@ -18,9 +18,9 @@ _Last updated: 2026-12-07 · branch `main`_
 | Manual checklist ([TESTING.md](TESTING.md)) | ✅ Closed 2026-12-04 (step 2) |
 | Open product/API questions | ✅ No longer gate the release (step 3 closed 2026-12-04). Unanswered ones stay listed in [PRD §10](PRD.md#10-open-questions) for the backlog |
 | Repository | ✅ Published from [nhantct-lumin/obsidian-pdf-export-live-preview](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview) (public, renamed from `nhantct-lumin/lumin-for-obsidian`). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
-| Release | ✅ [0.7.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.7.0) published 2026-12-07 (panel and upload: step 12). Earlier: [0.6.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.6.0) published 2026-12-07 (document features: step 11). Earlier: [0.5.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.5.0) published 2026-12-07 (preview and everyday speed: step 10). Earlier: [0.4.1](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.1) published 2026-12-07 (manual checks passed, watermark on turned pages: step 9). Earlier: [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
+| Release | ✅ [0.8.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.8.0) published 2026-12-07 (accessibility, languages and large exports: step 13). Earlier: [0.7.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.7.0) published 2026-12-07 (panel and upload: step 12). Earlier: [0.6.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.6.0) published 2026-12-07 (document features: step 11). Earlier: [0.5.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.5.0) published 2026-12-07 (preview and everyday speed: step 10). Earlier: [0.4.1](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.1) published 2026-12-07 (manual checks passed, watermark on turned pages: step 9). Earlier: [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
 | Directory submission | ✅ Submitted on community.obsidian.md (2026-12-04) |
-| Next | 📝 0.8.0: accessibility, languages and compatibility (step 13 in [Roadmap to 1.0.0](#roadmap-to-100)) |
+| Next | 📝 0.9.0: release candidate (step 14 in [Roadmap to 1.0.0](#roadmap-to-100)). Still open from step 13: the compatibility table for macOS, Linux and Obsidian 1.11.4 |
 
 ## Phases (done)
 
@@ -272,13 +272,20 @@ Goal: the other half of the plugin gets the same care as the export. Scope to co
 
 **Done when** T-9.x and the Phase 2 checks pass again, and rule 5 in [AGENTS.md](../AGENTS.md) still holds for every upload path.
 
-### 13. Release 0.8.0 · Accessibility, languages and compatibility — owner: dev
+### 13. Release 0.8.0 · Accessibility, languages and compatibility — owner: dev · ✅ released 2026-12-07
 
-- [ ] **13.1 Accessible PDFs (M).** Image alt text, table header cells and the document language reach the tagged PDF. Check with a PDF accessibility checker and record what it reports.
-- [ ] **13.2 Keyboard and screen reader pass (M).** The export window, the window for several notes and the panel: every control reachable and named, focus in a sensible place when a window opens.
-- [ ] **13.3 Text in one place (M).** Move UI text into one table so it can be translated. Whether to ship a translation or wait for Obsidian's own i18n API is a decision below.
-- [ ] **13.4 Other scripts (S–M).** Right-to-left text, CJK and emoji in the body, the header and the contents page.
-- [ ] **13.5 Large exports (M).** 200 notes in one PDF, image-heavy notes, a 500-page note: measure time and memory, set limits and say so in the window instead of failing.
+> ✅ Released as [0.8.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.8.0) on 2026-12-07, after T-14.1 to T-14.7 in [TESTING.md](TESTING.md) were reported passing in Obsidian that day, on Windows 11 with the latest Obsidian. The compatibility table still needs macOS, Linux and Obsidian 1.11.4, so the **Done when** below is not met yet; those runs carry over to step 14. How each part works and what the spikes found: [D-44](DECISIONS.md#d-44).
+
+- [x] **13.1 Accessible PDFs (M).** Image alt text, table header cells and the document language reach the tagged PDF. Check with a PDF accessibility checker and record what it reports.
+  - Done in code, waiting for T-14.1 and T-14.2. Every PDF is tagged now. The structure tree, read back with pdf.js, has the language, headings, lists, tables with header scope, links, images with alt text and Mermaid diagrams as one figure. No PDF/UA checker ran here (veraPDF needs Java); T-14.2 runs PAC or Acrobat's checker and records what it reports. Known gap: math.
+- [x] **13.2 Keyboard and screen reader pass (M).** The export window, the window for several notes and the panel: every control reachable and named, focus in a sensible place when a window opens.
+  - Done in code, waiting for T-14.3: arrow keys in tabs and filter chips, Enter and Space on rows, live status lines, named preview pages, focus on open (`src/ui/keys.ts`).
+- [x] **13.3 Text in one place (M).** Move UI text into one table so it can be translated. Whether to ship a translation or wait for Obsidian's own i18n API is a decision below.
+  - Started: `src/shared/text.ts` holds the commands, menus, panel, the window for several notes, the export window's tabs and status line, settings and the export and upload notices, with a sentence-case test. The export window's option rows, the upload and signing windows and `describeError` move in 0.9.0 (14.x).
+- [x] **13.4 Other scripts (S–M).** Right-to-left text, CJK and emoji in the body, the header and the contents page.
+  - Done in code, waiting for T-14.4. CJK and emoji printed correctly in the spike. Right-to-left paragraphs were aligned left and lost their list markers; fixed in the page CSS.
+- [x] **13.5 Large exports (M).** 200 notes in one PDF, image-heavy notes, a 500-page note: measure time and memory, set limits and say so in the window instead of failing.
+  - Done in code, waiting for T-14.5 and T-14.6. Measured with the plugin's page code in Electron: 485 pages printed in 3 s (749 MB peak), 200 notes in 1.2 s (574 MB), 60 photos of 2 MB in about 8 s (1.35 GB). Limits on images only: 50 MB per image, 250 MB per export.
 
 **Done when** [TESTING.md](TESTING.md) has a compatibility table, filled in for three operating systems and two Obsidian versions.
 

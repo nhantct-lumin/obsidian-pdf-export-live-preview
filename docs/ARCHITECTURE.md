@@ -54,6 +54,9 @@ Import rules. They're enforced by `eslint.config.mts` (`no-restricted-imports`, 
 | `panelItems.ts` | `buildPanelItems` (zones `local` / `uploaded`, upload date with an Activity-log fallback), `filterItems`, `countByZone`, `describeItem` (the line under a file), `zoneLabel`, `zoneTooltip`, `viewHint` |
 | `changes.ts` | `changedSinceUpload` (size / mtime against the note's snapshot), `changeSinceUpload` (`none` / `edited` / `unknown` for notes without a snapshot), `sha256Hex`, `snapshotOf` |
 | `exportLinks.ts` | Which notes each exported PDF came from and the options used ([D-42](DECISIONS.md#d-42)): `addExportLink` (cap 200), `renameInExportLinks` (files and folders), `dropExportLinks`, `serializeExportLinks` (options stored as changes from the defaults), `sanitizeExportLinks`, `againPlan` (what **Export again** does) |
+| `accessibility.ts` | For the tagged PDF and the keyboard ([D-44](DECISIONS.md#d-44)): `labelDiagrams` (a Mermaid `<svg>` becomes `role="img"` with a label), `diagramLabel`, `tabStep` (arrow keys in a row of tabs) |
+| `imageBudget.ts` | Limits on image data per export ([D-44](DECISIONS.md#d-44)): `ImageBudget` (50 MB per image, 250 MB per export, shared by the notes of a combined PDF), `sizeNotes` (the export window's status line), `leftOutNotice` |
+| `text.ts` | `TEXT`: the UI text in one table, so it can be translated ([D-44](DECISIONS.md#d-44)). New UI text goes here |
 | `activity.ts` | Activity log entries: `addActivity` (cap 200), `sanitizeActivity`, `renameInActivity`, `describeActivity`, `groupByDay`, `lastUploadOf` (duplicate-upload warning, upload-date fallback). Never holds signer details |
 
 ### `src/local/` (vault, no network)
@@ -97,6 +100,7 @@ The page carries a CSP (`default-src 'none'; img-src data:`), so printing can't 
 | File | Responsibility |
 |------|----------------|
 | `luminView.ts` | `LuminView` (ItemView, type `lumin-panel`) with two tabs. **Files**: every PDF labelled Local or "Last uploaded on …" (D-29) (built by `src/shared/panelItems.ts`), filter chips, search, **Upload**/**View** as the main action and a ⋯ menu for the rest. **Activity**: the log from `ViewHost.activity()`, grouped by day (`src/shared/activity.ts`). Depends only on the `ViewHost` interface; cloud actions are optional. |
+| `keys.ts` | Keyboard helpers: `onActivate` (Enter and Space on elements that act as buttons), `rovingTabs` (arrow keys, Home and End in tabs and chips), `focusSoon` |
 | `uploadConfirmModal.ts` | The gate's confirmation dialog (`UploadConfirmModal.ask(app, plan)`) |
 | `sendSignatureModal.ts` | Signature form (`SendSignatureModal.ask`) |
 | `connectModal.ts` | API key entry, verify-then-store |

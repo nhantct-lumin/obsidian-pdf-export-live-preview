@@ -88,9 +88,9 @@ describe('print options', () => {
 		expect(effectiveMargins(opts({ pageNumbers: false, margins: { top: 5, right: 5, bottom: 5, left: 5 } })).top).toBe(5);
 	});
 
-	it('asks for a tagged PDF with bookmarks, because Chromium builds the outline from the tags', () => {
+	it('always asks for a tagged PDF; bookmarks follow the option (Chromium builds them from the tags)', () => {
 		expect(printOptions(opts({ outline: true }))).toMatchObject({ generateDocumentOutline: true, generateTaggedPDF: true });
-		expect(printOptions(opts({ outline: false }))).toMatchObject({ generateDocumentOutline: false, generateTaggedPDF: false });
+		expect(printOptions(opts({ outline: false }))).toMatchObject({ generateDocumentOutline: false, generateTaggedPDF: true });
 	});
 
 	it('styles embedded headings like headings and stops page-top headings being tagged twice', () => {

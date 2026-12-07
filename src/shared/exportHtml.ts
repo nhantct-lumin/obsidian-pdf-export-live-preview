@@ -207,7 +207,7 @@ ${pageCss(o, ctx)}
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; font-family: ${s.font}; font-size: ${Math.round(o.fontSize * s.fontScale * 10) / 10}px; line-height: ${s.lineHeight}; color: ${s.text}; background: #fff; overflow-wrap: break-word; }
 p, ul, ol, blockquote, table, pre, .callout { margin: 0 0 ${s.paragraphGap}; }
-p { text-align: ${s.justify ? 'justify' : 'left'}; orphans: 3; widows: 3; }
+p { text-align: ${s.justify ? 'justify' : 'start'}; orphans: 3; widows: 3; }
 h1, h2, h3, h4, h5, h6, .${EMBED_HEADING_CLASS} { font-family: ${s.headingFont}; font-weight: bold; line-height: 1.25; margin: 1.2em 0 0.5em; break-after: avoid; page-break-after: avoid; overflow: clip; }
 h1, .${EMBED_HEADING_CLASS}-1 { font-size: ${h(1.8)}; } h2, .${EMBED_HEADING_CLASS}-2 { font-size: ${h(1.45)}; } h3, .${EMBED_HEADING_CLASS}-3 { font-size: ${h(1.2)}; } h4, .${EMBED_HEADING_CLASS}-4 { font-size: ${h(1.1)}; } h5, .${EMBED_HEADING_CLASS}-5 { font-size: ${h(1)}; } h6, .${EMBED_HEADING_CLASS}-6 { font-size: ${h(0.95)}; color: #57606a; }
 body > :first-child, .lumin-export > :first-child, .lumin-export > .lumin-anchor:first-child + * { margin-top: 0; }
@@ -217,6 +217,9 @@ a.tag { text-decoration: none; font-size: 0.88em; padding: 0.1em 0.55em; border-
 img, svg { max-width: 100%; height: auto; break-inside: avoid; }
 hr { border: 0; border-top: 1px solid #d0d7de; margin: 1.2em 0; }
 blockquote { border-left: 3px solid #d0d7de; padding: 0.1em 0 0.1em 1em; color: #57606a; }
+/* Right-to-left text (13.4). Obsidian marks blocks dir="auto"; lists and quotes stay left to right, so their marks move here. */
+li:dir(rtl) { margin-right: 1.5em; }
+blockquote:has(> :first-child:dir(rtl)) { border-left: 0; border-right: 3px solid #d0d7de; padding: 0.1em 1em 0.1em 0; }
 code { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.88em; background: rgba(31, 35, 40, 0.05); padding: 0.1em 0.3em; border-radius: 3px; }
 pre { background: rgba(31, 35, 40, 0.04); padding: 0.8em 1em; border-radius: 4px; white-space: pre-wrap; break-inside: avoid; tab-size: 4; }
 pre code { background: none; padding: 0; }
@@ -225,7 +228,7 @@ kbd { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.85em;
 ${TOKEN_CSS}
 table { border-collapse: collapse; width: 100%; break-inside: auto; }
 tr { break-inside: avoid; }
-th, td { border: 1px solid #d0d7de; padding: 0.35em 0.6em; text-align: left; vertical-align: top; }
+th, td { border: 1px solid #d0d7de; padding: 0.35em 0.6em; text-align: start; vertical-align: top; }
 th[align=center], td[align=center] { text-align: center; } th[align=right], td[align=right] { text-align: right; }
 th { background: rgba(31, 35, 40, 0.05); }
 ul.contains-task-list, ul:has(> li > input[type=checkbox]) { list-style: none; padding-left: 1.2em; }
@@ -607,7 +610,8 @@ export function printOptions(o: ExportOptions): PrintOptions {
 		footerTemplate: '<span></span>',
 		preferCSSPageSize: true,
 		generateDocumentOutline: o.outline,
-		generateTaggedPDF: o.outline,
+		// Always tagged: screen readers and copied text need the structure, bookmarks or not (13.1).
+		generateTaggedPDF: true,
 	};
 }
 

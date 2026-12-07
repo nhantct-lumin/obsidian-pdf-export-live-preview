@@ -32,9 +32,13 @@ import {
 	STYLE_LABELS,
 } from '../shared/exportOptions';
 import { type ExportPreset, MAX_PRESETS, MAX_PRESET_NAME_LENGTH, cleanPresetName, findPreset, matchingPreset, savePreset } from '../shared/exportPresets';
+import { tabStep } from '../shared/accessibility';
+import { sizeNotes } from '../shared/imageBudget';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
 import { DEFAULT_ZOOM, type Size, ZOOM_STEPS, type Zoom, pageIndex, parseZoom, stepZoom, zoomPercent, zoomScale } from '../shared/previewZoom';
+import { TEXT } from '../shared/text';
+import { focusSoon } from './keys';
 import { TextPromptModal } from './textPromptModal';
 
 /** Where the export window reads and writes the saved presets. */
@@ -66,10 +70,10 @@ const MARGIN_SIDE_LABELS: Record<MarginSide, string> = { top: 'Top', right: 'Rig
 /** The option tabs, in order. The watermark is on the Page tab (asked for 2026-12-04). */
 type TabId = 'page' | 'text' | 'doc' | 'marks';
 const TABS: ReadonlyArray<readonly [TabId, string]> = [
-	['page', 'Page'],
-	['text', 'Text'],
-	['doc', 'Document'],
-	['marks', 'Header and footer'],
+	['page', TEXT.exportWindow.tab.page],
+	['text', TEXT.exportWindow.tab.text],
+	['doc', TEXT.exportWindow.tab.doc],
+	['marks', TEXT.exportWindow.tab.marks],
 ];
 
 const PREVIEW_DELAY_MS = 400;
@@ -77,7 +81,7 @@ const PREVIEW_DELAY_MS = 400;
 const RESIZE_DELAY_MS = 150;
 
 const ZOOM_LABELS: Record<string, string> = { 'fit-width': 'Fit width', 'fit-page': 'Fit page' };
-const STAGE_TEXT: Record<ExportStage, string> = { render: 'Rendering the note…', print: 'Making the pages…' };
+const STAGE_TEXT: Record<ExportStage, string> = TEXT.exportWindow.stage;
 
 interface PdfJsPage {
 	getViewport(o: { scale: number }): PdfJsViewport;
@@ -117,6 +121,8 @@ export class ExportPdfModal extends Modal {
 	private readonly renders = new RenderCache();
 	/** False when the note was still changing (another plugin's block loading) when the wait ran out. */
 	private settled = true;
+	/** Images the last build left out because they were too large (D-44). */
+	private imagesLeftOut = 0;
 	private closed = false;
 	private busy = false;
 	// Not `doc`: Obsidian's Modal has a read-only `doc` getter, and assigning to
@@ -172,7 +178,8 @@ export class ExportPdfModal extends Modal {
 		const controls = layout.createDiv({ cls: 'lumin-export-controls' });
 		const right = layout.createDiv({ cls: 'lumin-export-preview-pane' });
 		this.renderToolbar(right);
-		this.previewEl = right.createDiv({ cls: 'lumin-export-preview' });
+		// Focusable, so the pages can be scrolled with the keyboard (13.2).
+		this.previewEl = right.createDiv({ cls: 'lumin-export-preview', attr: { role: 'region', 'aria-label': TEXT.exportWindow.preview, tabindex: '0' } });
 		this.previewEl.addEventListener('scroll', () => {
 			if (this.scrollFrame !== null) return;
 			this.scrollFrame = window.requestAnimationFrame(() => {
@@ -190,13 +197,15 @@ export class ExportPdfModal extends Modal {
 
 		new Setting(contentEl)
 			.setClass('lumin-export-actions')
-			.addButton((b) => b.setButtonText('Cancel').onClick(() => this.close()))
+			.addButton((b) => b.setButtonText(TEXT.exportWindow.cancel).onClick(() => this.close()))
 			.addButton((b) => {
 				this.exportBtn = b.buttonEl;
-				b.setButtonText('Export').setCta().onClick(() => void this.export());
+				b.setButtonText(TEXT.exportWindow.export).setCta().onClick(() => void this.export());
 			});
 
 		this.schedulePreview(0);
+		// The focus starts on the options tab in use, at the top of the options (13.2).
+		focusSoon(this.controlsEl.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'));
 	}
 
 	onClose(): void {
@@ -302,7 +311,7 @@ export class ExportPdfModal extends Modal {
 	 * the preview. Returns the panels by tab id.
 	 */
 	private renderTabs(container: HTMLElement): Record<TabId, HTMLElement> {
-		const bar = container.createDiv({ cls: 'lumin-tabs lumin-export-tabs', attr: { role: 'tablist', 'aria-label': 'Export options' } });
+		const bar = container.createDiv({ cls: 'lumin-tabs lumin-export-tabs', attr: { role: 'tablist', 'aria-label': TEXT.exportWindow.tabs } });
 		const buttons = {} as Record<TabId, HTMLButtonElement>;
 		const panels = {} as Record<TabId, HTMLElement>;
 		const select = (id: TabId, focus = false): void => {
@@ -320,10 +329,10 @@ export class ExportPdfModal extends Modal {
 			const b = bar.createEl('button', { cls: 'lumin-tab', text: label, attr: { role: 'tab', id: `lumin-export-tab-${id}`, 'aria-controls': `lumin-export-panel-${id}` } });
 			b.addEventListener('click', () => select(id));
 			b.addEventListener('keydown', (e) => {
-				const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-				if (!step) return;
+				const next = tabStep(e.key, i, TABS.length);
+				if (next === null) return;
 				e.preventDefault();
-				select(TABS[(i + step + TABS.length) % TABS.length]![0], true);
+				select(TABS[next]![0], true);
 			});
 			buttons[id] = b;
 			panels[id] = container.createDiv({ cls: 'lumin-export-tabpanel', attr: { role: 'tabpanel', id: `lumin-export-panel-${id}`, 'aria-labelledby': `lumin-export-tab-${id}` } });
@@ -597,6 +606,9 @@ export class ExportPdfModal extends Modal {
 			onSettled: (settled) => {
 				this.settled = settled;
 			},
+			onImagesLeftOut: (count) => {
+				this.imagesLeftOut = count;
+			},
 		});
 		const entry = { key, bytes };
 		this.building = entry;
@@ -655,15 +667,15 @@ export class ExportPdfModal extends Modal {
 			for (const p of pages) this.previewEl.appendChild(p.canvas);
 			this.previewEl.scrollTop = scrollTopFor(this.pageBoxes(), anchor);
 			if (old) void old.destroy();
-			const unfinished = this.settled ? '' : ' · Some content was still loading when the pages were made';
-			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${unfinished}`);
+			const unfinished = this.settled ? '' : TEXT.exportWindow.unfinished;
+			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}`);
 			this.pageTotalEl.setText(`of ${doc.numPages}`);
 			this.pageInput.max = String(doc.numPages);
 			this.drawVisible();
 			this.showCurrentPage();
 		} catch (e) {
 			if (token !== this.token || e instanceof ExportStoppedError) return;
-			this.statusEl.setText(`Preview failed: ${describeError(e)}`);
+			this.statusEl.setText(TEXT.exportWindow.previewFailed(describeError(e)));
 		} finally {
 			if (token === this.token) this.previewEl.removeClass('is-stale');
 		}
@@ -676,26 +688,27 @@ export class ExportPdfModal extends Modal {
 	/** Above the pages: what the preview shows, the page in view, and the zoom. */
 	private renderToolbar(container: HTMLElement): void {
 		const bar = container.createDiv({ cls: 'lumin-export-toolbar' });
-		this.statusEl = bar.createDiv({ cls: 'lumin-export-status' });
+		// Read out when it changes: building, failed, the page size, notes about the PDF (13.2).
+		this.statusEl = bar.createDiv({ cls: 'lumin-export-status', attr: { role: 'status', 'aria-live': 'polite' } });
 		const button = (parent: HTMLElement, icon: string, label: string, onClick: () => void): void => {
 			const b = parent.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': label } });
 			setIcon(b, icon);
 			b.addEventListener('click', onClick);
 		};
 		const pager = bar.createDiv({ cls: 'lumin-export-pager' });
-		button(pager, 'chevron-up', 'Previous page', () => this.goToPage(this.currentPage() - 1));
-		this.pageInput = pager.createEl('input', { type: 'number', attr: { min: '1', step: '1', 'aria-label': 'Page' } });
+		button(pager, 'chevron-up', TEXT.exportWindow.previousPage, () => this.goToPage(this.currentPage() - 1));
+		this.pageInput = pager.createEl('input', { type: 'number', attr: { min: '1', step: '1', 'aria-label': TEXT.exportWindow.pageInput } });
 		this.pageInput.addEventListener('change', () => {
 			const i = pageIndex(this.pageInput.value, this.previewPages.length);
 			if (i === null) this.showCurrentPage();
 			else this.goToPage(i);
 		});
 		this.pageTotalEl = pager.createSpan({ cls: 'lumin-export-pager-total' });
-		button(pager, 'chevron-down', 'Next page', () => this.goToPage(this.currentPage() + 1));
+		button(pager, 'chevron-down', TEXT.exportWindow.nextPage, () => this.goToPage(this.currentPage() + 1));
 
 		const zoom = bar.createDiv({ cls: 'lumin-export-zoom' });
 		button(zoom, 'zoom-out', 'Zoom out', () => this.setZoom(stepZoom(zoomPercent(this.scale()), -1)));
-		this.zoomSelect = zoom.createEl('select', { cls: 'dropdown', attr: { 'aria-label': 'Zoom' } });
+		this.zoomSelect = zoom.createEl('select', { cls: 'dropdown', attr: { 'aria-label': TEXT.exportWindow.zoom } });
 		for (const [value, label] of Object.entries(ZOOM_LABELS)) this.zoomSelect.createEl('option', { value, text: label });
 		for (const step of ZOOM_STEPS) this.zoomSelect.createEl('option', { value: String(step), text: `${step}%` });
 		this.zoomSelect.value = String(this.zoom);
@@ -722,9 +735,9 @@ export class ExportPdfModal extends Modal {
 	private layoutPages(sources: ReadonlyArray<{ page: PdfJsPage; size: Size }>): PreviewPage[] {
 		const scale = this.scale(sources.map((s) => s.size));
 		this.lastViewWidth = this.viewSize().width;
-		return sources.map(({ page, size }) => {
+		return sources.map(({ page, size }, i) => {
 			const viewport = page.getViewport({ scale });
-			const canvas = createEl('canvas', { cls: 'lumin-export-page' });
+			const canvas = createEl('canvas', { cls: 'lumin-export-page', attr: { role: 'img', 'aria-label': TEXT.exportWindow.page(i + 1, sources.length) } });
 			canvas.width = Math.floor(viewport.width * this.ratio());
 			canvas.height = Math.floor(viewport.height * this.ratio());
 			canvas.style.setProperty('--lumin-page-w', `${Math.floor(viewport.width)}px`);
@@ -818,8 +831,8 @@ export class ExportPdfModal extends Modal {
 		if (this.busy) return;
 		this.busy = true;
 		this.exportBtn?.setAttr('disabled', 'true');
-		this.exportBtn?.setText('Exporting…');
-		this.statusEl.setText('Exporting… Cancel stops it, and nothing is saved.');
+		this.exportBtn?.setText(TEXT.exportWindow.exportingButton);
+		this.statusEl.setText(TEXT.exportWindow.exporting);
 		try {
 			const bytes = await this.bytesFor(this.opts);
 			// Cancel was pressed while the PDF was being made: don't save it.
@@ -829,11 +842,11 @@ export class ExportPdfModal extends Modal {
 			this.onSaved(path, { options: { ...this.opts }, name: exportFileName(this.fileName, this.defaultName), selection: this.selection !== null });
 		} catch (e) {
 			if (this.closed || e instanceof ExportStoppedError) return;
-			this.statusEl.setText(`Export failed: ${describeError(e)}`);
+			this.statusEl.setText(TEXT.exportWindow.exportFailed(describeError(e)));
 		} finally {
 			this.busy = false;
 			this.exportBtn?.removeAttribute('disabled');
-			this.exportBtn?.setText('Export');
+			this.exportBtn?.setText(TEXT.exportWindow.export);
 		}
 	}
 }

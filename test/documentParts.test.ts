@@ -42,8 +42,8 @@ describe('table of contents (7.1)', () => {
 	it('nests by level and links to the ids', () => {
 		const html = tocHtml([h(1, 'A'), h(2, 'A1'), h(2, 'A2'), h(3, 'A2x'), h(1, 'B')], 3);
 		expect(html).toBe(
-			`<nav class="${TOC_CLASS}"><div class="${TOC_CLASS}-title">Contents</div>` +
-				'<ol><li><a href="#h-a">A</a><ol><li><a href="#h-a1">A1</a></li><li><a href="#h-a2">A2</a><ol><li><a href="#h-a2x">A2x</a></li></ol></li></ol></li><li><a href="#h-b">B</a></li></ol></nav>',
+			`<nav class="${TOC_CLASS}"><div class="${TOC_CLASS}-title" role="heading" aria-level="1">Contents</div>` +
+				'<ol><li dir="auto"><a href="#h-a">A</a><ol><li dir="auto"><a href="#h-a1">A1</a></li><li dir="auto"><a href="#h-a2">A2</a><ol><li dir="auto"><a href="#h-a2x">A2x</a></li></ol></li></ol></li><li dir="auto"><a href="#h-b">B</a></li></ol></nav>',
 		);
 	});
 
@@ -58,8 +58,8 @@ describe('table of contents (7.1)', () => {
 		const opens = html.split('<ol>').length - 1;
 		const closes = html.split('</ol>').length - 1;
 		expect(opens).toBe(closes);
-		expect(html.split('<li>').length).toBe(html.split('</li>').length);
-		expect(html).toContain('<a href="#h-deep">Deep</a></li></ol></li><li><a href="#h-mid">Mid</a>');
+		expect(html.split('<li dir="auto">').length).toBe(html.split('</li>').length);
+		expect(html).toContain('<a href="#h-deep">Deep</a></li></ol></li><li dir="auto"><a href="#h-mid">Mid</a>');
 	});
 
 	it('escapes heading text', () => {
@@ -82,7 +82,7 @@ describe('title page (7.2)', () => {
 
 	it('prints only the lines it has, escaped', () => {
 		const html = titlePageHtml({ title: 'A <b>', date: '2026' });
-		expect(html).toBe(`<section class="${COVER_CLASS}"><div class="${COVER_CLASS}-title">A &lt;b&gt;</div><div class="${COVER_CLASS}-date">2026</div></section>`);
+		expect(html).toBe(`<section class="${COVER_CLASS}"><div class="${COVER_CLASS}-title" dir="auto">A &lt;b&gt;</div><div class="${COVER_CLASS}-date" dir="auto">2026</div></section>`);
 	});
 
 	it('sits on its own page, with no margins and no header or footer', () => {

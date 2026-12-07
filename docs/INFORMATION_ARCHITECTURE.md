@@ -185,7 +185,7 @@ Main button: **Upload** for Local (connects first if needed, then the upload con
 
 **Picking PDFs to upload** ([D-43](DECISIONS.md#d-43)): the check-list icon in the toolbar (shown when there is a Local PDF) turns each row into a check box; only Local PDFs that exist can be ticked, others are dimmed with "Use Upload new version". A bar under the list shows "Pick Local PDFs to upload" or "{n} selected", **Select all** / **Clear** (the Local PDFs shown by the filter and search), **Cancel** and **Upload {n}**. **Upload** opens one confirmation, "Upload {n} PDFs to Lumin?": the files with their sizes and the total, the workspace, **Save to**, any file uploaded before ("Uploaded before on {date}. This makes another copy in Lumin."), and the files left out with the reason. After the uploads, one notice: "Uploaded {n} PDFs to {place}." plus each failure with its reason, and "Not tried: {n} more…" when an error stopped the rest.
 
-Clicking the row opens the PDF, or the tracking note if the PDF was deleted.
+Clicking the row opens the PDF, or the tracking note if the PDF was deleted. Keyboard ([D-44](DECISIONS.md#d-44)): ←/→, Home and End move between the **Files** and **Activity** tabs and between the filter chips; Enter or Space opens a row.
 
 Empty states: "No PDFs in this vault yet. Export a note with "Export to PDF (Advanced)" or add a PDF." / "No matching PDFs." / "Nothing uploaded yet. Upload a PDF to see it here." (Uploaded filter) / "No PDFs exported on this device yet, or they were moved out of the vault." (Exported filter) / "Every PDF has been uploaded to Lumin." (Local filter).
 
@@ -279,8 +279,10 @@ Changing the server clears the cached workspace. Changing the tracking folder re
 | Too large (server) | Lumin says the file is too large for your plan (20 MB on free plans, 200 MB on paid plans). |
 | Rate limit | Lumin is limiting requests right now. Try again in a minute. |
 | Workspace unknown | Workspace unknown. Open the plugin settings and select "Test connection". |
+| Images left out ([D-44](DECISIONS.md#d-44)) | {n} image(s) was/were left out of the PDF because it was/they were too large. The PDF shows a note in its/their place. (Stays until closed; in the export window the status line ends with " · {n} image(s) left out: too large".) |
+| Large PDF (export window status line) | … · {x} MB, over the 20.0 MB upload limit on free Lumin plans |
 
-The source of these strings is `src/cloud/errors.ts` (`describeError`) and `src/main.ts`.
+The source of these strings is `src/shared/text.ts` (`TEXT`, [D-44](DECISIONS.md#d-44)), `src/cloud/errors.ts` (`describeError`) and `src/main.ts`.
 
 ## 8. Glossary
 
