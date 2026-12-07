@@ -6,6 +6,7 @@
 import { type Orientation, PAGE_BREAK_HTML } from './exportMarkdown';
 import type { ExportOptions } from './exportOptions';
 import { escapeHtml } from './html';
+import { BODY_ANCHOR, type Numbering } from './pageNumbering';
 
 // ---------------------------------------------------------------- headings and contents
 
@@ -43,10 +44,13 @@ export function headingId(text: string, used: Set<string>, prefix = ''): string 
 /**
  * The contents page: a nested list of links to the headings down to `depth`.
  * A level that skips one (H1 then H3) nests one step, not two. Empty when no
- * heading is shallow enough. It has no page numbers: Chromium can't print the
- * page a link points to, so the links do the work (D-38).
+ * heading is shallow enough.
+ *
+ * With `pages`, each entry ends with its page number. Chromium can't print
+ * the page a link points to (D-38), so the first print passes `{}`: the
+ * numbers' places are kept, empty, and the second print fills them in (D-41).
  */
-export function tocHtml(headings: readonly TocHeading[], depth: number): string {
+export function tocHtml(headings: readonly TocHeading[], depth: number, pages?: Record<string, number>): string {
 	const hs = headings.filter((h) => h.level <= depth && h.text.trim() !== '');
 	if (hs.length === 0) return '';
 	let out = `<nav class="${TOC_CLASS}"><div class="${TOC_CLASS}-title">${TOC_TITLE}</div>`;
@@ -62,7 +66,9 @@ export function tocHtml(headings: readonly TocHeading[], depth: number): string 
 				open.pop();
 			}
 		}
-		out += `<li><a href="#${escapeHtml(h.id)}">${escapeHtml(h.text.trim())}</a>`;
+		const text = escapeHtml(h.text.trim());
+		const entry = pages ? `<span class="${TOC_CLASS}-text">${text}</span><span class="${TOC_CLASS}-leader"></span><span class="${TOC_CLASS}-page">${pages[h.id] ?? ''}</span>` : text;
+		out += `<li><a href="#${escapeHtml(h.id)}">${entry}</a>`;
 	}
 	out += '</li>';
 	while (open.length > 0) {
@@ -159,20 +165,37 @@ export interface RenderedPart {
 	unsettled?: boolean;
 }
 
+/** What a printed body has before the notes. */
+export function frontOf(parts: readonly RenderedPart[], o: ExportOptions, cover: TitlePageInfo | null): { cover: boolean; contents: boolean } {
+	return { cover: o.titlePage && cover !== null, contents: o.toc && tocHtml(parts.flatMap((p) => p.headings), o.tocDepth) !== '' };
+}
+
+/** An empty block where the notes start, and a link to it, so the PDF gets a destination there (D-41). */
+export const BODY_ANCHOR_HTML = `<div id="${BODY_ANCHOR}" class="lumin-anchor"><a class="lumin-anchor-link" href="#${BODY_ANCHOR}"></a></div>`;
+
+export interface BodyLayout {
+	/** Mark where the notes start, for the first of two prints. */
+	anchor?: boolean;
+	/** The numbers found by the first print. Without them, the contents keeps empty places for its numbers. */
+	numbering?: Numbering;
+}
+
 /**
  * The PDF's body: the title page (when on and given), the contents page (when
  * on and there are headings), then each note, with a page break between notes.
  */
-export function assembleBody(parts: readonly RenderedPart[], o: ExportOptions, cover: TitlePageInfo | null): { html: string; css: string } {
+export function assembleBody(parts: readonly RenderedPart[], o: ExportOptions, cover: TitlePageInfo | null, layout: BodyLayout = {}): { html: string; css: string } {
 	const pieces: string[] = [];
 	if (o.titlePage && cover) pieces.push(titlePageHtml(cover));
 	if (o.toc) {
 		const toc = tocHtml(
 			parts.flatMap((p) => p.headings),
 			o.tocDepth,
+			o.tocPageNumbers ? (layout.numbering?.headings ?? {}) : undefined,
 		);
 		if (toc) pieces.push(toc);
 	}
+	if (layout.anchor) pieces.push(BODY_ANCHOR_HTML);
 	pieces.push(parts.map((p) => p.html).join(PAGE_BREAK_HTML));
 	const css = [...new Set(parts.map((p) => p.css.trim()).filter((c) => c !== ''))].join('\n');
 	return { html: pieces.join(''), css };

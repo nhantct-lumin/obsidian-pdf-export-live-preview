@@ -71,8 +71,34 @@ export function applyPageBreaks(body: string, breakBeforeH1: boolean): string {
 	return out.join('\n');
 }
 
-export function prepareMarkdown(md: string, fileStem: string, o: ExportOptions): string {
-	const { frontmatter, body } = splitFrontmatter(md);
+/**
+ * Moves every heading down one level (`#` becomes `##`), outside fenced code.
+ * Level 6 stays level 6. Used when several notes go into one PDF under their
+ * names, so a note's own headings sit under its name in the bookmarks.
+ */
+export function shiftHeadings(body: string): string {
+	let fence: string | null = null;
+	return body
+		.split(/\r?\n/)
+		.map((line) => {
+			const f = FENCE.exec(line);
+			if (fence) {
+				if (f && f[1]![0] === fence[0] && f[1]!.length >= fence.length && line.trim() === f[1]) fence = null;
+				return line;
+			}
+			if (f) {
+				fence = f[1]!;
+				return line;
+			}
+			return line.replace(/^( {0,3})(#{1,5})(?=[ \t]|$)/, '$1$2#');
+		})
+		.join('\n');
+}
+
+export function prepareMarkdown(md: string, fileStem: string, o: ExportOptions, extra: { shiftHeadings?: boolean } = {}): string {
+	const split = splitFrontmatter(md);
+	const frontmatter = split.frontmatter;
+	const body = extra.shiftHeadings ? shiftHeadings(split.body) : split.body;
 	const parts: string[] = [];
 	if (o.titleFromFileName) parts.push(`# ${fileStem.replace(/^#+\s*/, '')}`, '');
 	if (frontmatter !== null && !o.hideFrontmatter && frontmatter.trim() !== '') {

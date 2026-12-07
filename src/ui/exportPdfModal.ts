@@ -2,25 +2,34 @@ import { type App, type DropdownComponent, Modal, Notice, Setting, type TFile, l
 import { describeError } from '../cloud/errors';
 import { type ExportStage, ExportStoppedError, type PdfExporter, RenderCache } from '../export/pdfExporter';
 import {
-	ALIGNMENTS,
-	ALIGNMENT_LABELS,
 	type Alignment,
+	ALIGNMENT_LABELS,
+	ALIGNMENTS,
+	CODE_WRAP_LABELS,
+	CODE_WRAPS,
+	type CodeWrap,
 	DEFAULT_EXPORT_OPTIONS,
 	type ExportOptions,
 	type ExportStyle,
 	MARGIN_PRESETS,
 	MARGIN_SIDES,
+	marginPreset,
+	type MarginSide,
 	MAX_FONT_SIZE,
 	MAX_MARGIN_MM,
+	MAX_WATERMARK_IMAGE_PATH,
 	MAX_WATERMARK_LENGTH,
+	MAX_WATERMARK_OPACITY,
 	MIN_FONT_SIZE,
-	type MarginSide,
+	MIN_WATERMARK_OPACITY,
+	PAGE_NUMBER_START_LABELS,
+	PAGE_NUMBER_STARTS,
 	PAGE_SIZES,
+	type PageNumberStart,
 	type PageSize,
-	STYLE_LABELS,
-	marginPreset,
 	parseMarginInput,
 	sanitizeExportOptions,
+	STYLE_LABELS,
 } from '../shared/exportOptions';
 import { type ExportPreset, MAX_PRESETS, MAX_PRESET_NAME_LENGTH, cleanPresetName, findPreset, matchingPreset, savePreset } from '../shared/exportPresets';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
@@ -393,6 +402,12 @@ export class ExportPdfModal extends Modal {
 			fields[side] = input;
 		}
 		custom.settingEl.toggle(marginPreset(o.margins) === 'custom');
+		// Colour, opacity and angle show once there is a watermark.
+		const look: Setting[] = [];
+		const showLook = (): void => {
+			const on = this.opts.watermarkText.trim() !== '' || this.opts.watermarkImage !== '';
+			for (const s of look) s.settingEl.toggle(on);
+		};
 		new Setting(el)
 			.setName('Watermark')
 			.setDesc('Text printed large and faint across every page, such as "Draft".')
@@ -400,8 +415,46 @@ export class ExportPdfModal extends Modal {
 				t.inputEl.maxLength = MAX_WATERMARK_LENGTH;
 				t.setPlaceholder('None')
 					.setValue(o.watermarkText)
-					.onChange((v) => this.change({ watermarkText: v }));
+					.onChange((v) => {
+						this.change({ watermarkText: v });
+						showLook();
+					});
 			});
+		new Setting(el)
+			.setName('Watermark image')
+			.setDesc('An image from the vault, printed faint in the middle of every page. Type its path or file name.')
+			.addText((t) => {
+				t.inputEl.maxLength = MAX_WATERMARK_IMAGE_PATH;
+				t.setPlaceholder('None').setValue(o.watermarkImage);
+				// Used when the field is left, so a half-typed path isn't looked for.
+				t.inputEl.addEventListener('change', () => {
+					this.change({ watermarkImage: t.getValue() });
+					t.setValue(this.opts.watermarkImage);
+					showLook();
+				});
+			});
+		look.push(
+			new Setting(el).setName('Watermark colour').addColorPicker((c) => c.setValue(o.watermarkColor).onChange((v) => this.change({ watermarkColor: v }))),
+			new Setting(el)
+				.setName('Watermark opacity')
+				.setDesc('In percent. Lower is fainter.')
+				.addSlider((s) =>
+					s
+						.setLimits(MIN_WATERMARK_OPACITY, MAX_WATERMARK_OPACITY, 1)
+						.setValue(o.watermarkOpacity)
+						.onChange((v) => this.change({ watermarkOpacity: v })),
+				),
+			new Setting(el)
+				.setName('Watermark angle')
+				.setDesc('In degrees. 0 is level; positive rises to the right.')
+				.addSlider((s) =>
+					s
+						.setLimits(-90, 90, 5)
+						.setValue(o.watermarkAngle)
+						.onChange((v) => this.change({ watermarkAngle: v })),
+				),
+		);
+		showLook();
 
 		el = panels.text;
 		new Setting(el).setName('Style').addDropdown((d) =>
@@ -424,27 +477,44 @@ export class ExportPdfModal extends Modal {
 			.setName('Hide properties')
 			.setDesc('Leave out the frontmatter. When off, it is printed as a code block.')
 			.addToggle((t) => t.setValue(o.hideFrontmatter).onChange((v) => this.change({ hideFrontmatter: v })));
+		new Setting(el)
+			.setName('Long code lines')
+			.setDesc('Wrap them onto the next line, or make the block\'s text smaller until they fit.')
+			.addDropdown((d) => {
+				for (const w of CODE_WRAPS) d.addOption(w, CODE_WRAP_LABELS[w]);
+				d.setValue(o.codeWrap).onChange((v) => this.change({ codeWrap: v as CodeWrap }));
+			});
+		new Setting(el)
+			.setName('Code line numbers')
+			.setDesc('Number the lines of code blocks.')
+			.addToggle((t) => t.setValue(o.codeLineNumbers).onChange((v) => this.change({ codeLineNumbers: v })));
 
 		el = panels.doc;
 		new Setting(el)
 			.setName('Title page')
 			.setDesc('A first page with the title, subtitle, author and date from the note\'s properties. It has no header or footer.')
 			.addToggle((t) => t.setValue(o.titlePage).onChange((v) => this.change({ titlePage: v })));
-		let depth: Setting | null = null;
+		const tocRows: Setting[] = [];
 		new Setting(el)
 			.setName('Table of contents')
 			.setDesc('A page of links to the headings, after the title page.')
 			.addToggle((t) =>
 				t.setValue(o.toc).onChange((v) => {
 					this.change({ toc: v });
-					depth?.settingEl.toggle(v);
+					for (const r of tocRows) r.settingEl.toggle(v);
 				}),
 			);
-		depth = new Setting(el).setName('Contents depth').addDropdown((d) => {
-			for (let i = 1; i <= 6; i++) d.addOption(String(i), i === 1 ? 'Level 1 headings' : `Levels 1 to ${i}`);
-			d.setValue(String(o.tocDepth)).onChange((v) => this.change({ tocDepth: Number(v) }));
-		});
-		depth.settingEl.toggle(o.toc);
+		tocRows.push(
+			new Setting(el).setName('Contents depth').addDropdown((d) => {
+				for (let i = 1; i <= 6; i++) d.addOption(String(i), i === 1 ? 'Level 1 headings' : `Levels 1 to ${i}`);
+				d.setValue(String(o.tocDepth)).onChange((v) => this.change({ tocDepth: Number(v) }));
+			}),
+			new Setting(el)
+				.setName('Page numbers in the contents')
+				.setDesc('The PDF is printed twice to find them, so it takes a little longer.')
+				.addToggle((t) => t.setValue(o.tocPageNumbers).onChange((v) => this.change({ tocPageNumbers: v }))),
+		);
+		for (const r of tocRows) r.settingEl.toggle(o.toc);
 		new Setting(el)
 			.setName('New page before each H1')
 			.setDesc('Type /// on its own line for a page break, or /// landscape and /// portrait to turn the pages that follow.')
@@ -490,6 +560,13 @@ export class ExportPdfModal extends Modal {
 			.addToggle((t) => t.setValue(o.pageNumbers).onChange((v) => this.change({ pageNumbers: v })));
 		fmt.controlEl.addClass('lumin-export-pagenum');
 		position('Page number position', 'pageNumberAlign');
+		new Setting(el)
+			.setName('Page 1 is')
+			.setDesc('Pages before it show no page number and aren\'t in {{total}}.')
+			.addDropdown((d) => {
+				for (const s of PAGE_NUMBER_STARTS) d.addOption(s, PAGE_NUMBER_START_LABELS[s]);
+				d.setValue(o.pageNumbersFrom).onChange((v) => this.change({ pageNumbersFrom: v as PageNumberStart }));
+			});
 	}
 
 	private schedulePreview(delay: number): void {

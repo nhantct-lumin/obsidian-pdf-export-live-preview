@@ -22,6 +22,22 @@ export type Alignment = (typeof ALIGNMENTS)[number];
 
 export const ALIGNMENT_LABELS: Record<Alignment, string> = { left: 'Left', center: 'Center', right: 'Right' };
 
+/** Which page is page 1. The pages before it show no page number (D-41). */
+export const PAGE_NUMBER_STARTS = ['first-page', 'after-title-page', 'after-contents'] as const;
+export type PageNumberStart = (typeof PAGE_NUMBER_STARTS)[number];
+
+export const PAGE_NUMBER_START_LABELS: Record<PageNumberStart, string> = {
+	'first-page': 'The first page',
+	'after-title-page': 'The page after the title page',
+	'after-contents': 'The page after the contents',
+};
+
+/** Code lines longer than the page is wide: wrap them, or make the block's text smaller until they fit. */
+export const CODE_WRAPS = ['wrap', 'shrink'] as const;
+export type CodeWrap = (typeof CODE_WRAPS)[number];
+
+export const CODE_WRAP_LABELS: Record<CodeWrap, string> = { wrap: 'Wrap long lines', shrink: 'Shrink to fit' };
+
 export interface Margins {
 	top: number;
 	right: number;
@@ -66,6 +82,22 @@ export interface ExportOptions {
 	toc: boolean;
 	/** Deepest heading level listed in the contents. */
 	tocDepth: number;
+	/** Which page is counted as page 1. */
+	pageNumbersFrom: PageNumberStart;
+	/** Show each heading's page number in the contents (printed twice to find them, D-41). */
+	tocPageNumbers: boolean;
+	/** Watermark colour, as `#rrggbb`. */
+	watermarkColor: string;
+	/** Watermark opacity in percent. */
+	watermarkOpacity: number;
+	/** Watermark angle in degrees; positive rises from left to right. */
+	watermarkAngle: number;
+	/** An image from the vault printed faint in the middle of every page. Empty for none. */
+	watermarkImage: string;
+	/** What to do with code lines too long for the page. */
+	codeWrap: CodeWrap;
+	/** Number the lines of code blocks. */
+	codeLineNumbers: boolean;
 }
 
 /**
@@ -111,6 +143,9 @@ export function parseMarginInput(text: string): number | null {
 }
 
 export const MAX_WATERMARK_LENGTH = 40;
+export const MIN_WATERMARK_OPACITY = 3;
+export const MAX_WATERMARK_OPACITY = 60;
+export const MAX_WATERMARK_IMAGE_PATH = 300;
 export const MIN_FONT_SIZE = 9;
 export const MAX_FONT_SIZE = 18;
 export const MAX_MARGIN_MM = 50;
@@ -138,6 +173,14 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	titlePage: false,
 	toc: false,
 	tocDepth: 3,
+	pageNumbersFrom: 'after-title-page',
+	tocPageNumbers: true,
+	watermarkColor: '#000000',
+	watermarkOpacity: 9,
+	watermarkAngle: 35,
+	watermarkImage: '',
+	codeWrap: 'wrap',
+	codeLineNumbers: false,
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -155,6 +198,25 @@ function align(v: unknown, fallback: Alignment): Alignment {
 
 function bool(v: unknown, fallback: boolean): boolean {
 	return typeof v === 'boolean' ? v : fallback;
+}
+
+function choice<T extends string>(v: unknown, choices: readonly T[], fallback: T): T {
+	return (choices as readonly unknown[]).includes(v) ? (v as T) : fallback;
+}
+
+/** A colour as `#rrggbb` in lower case (`#abc` is widened), or the fallback. */
+export function hexColor(v: unknown, fallback: string): string {
+	if (typeof v !== 'string') return fallback;
+	const t = v.trim().toLowerCase();
+	if (/^#[0-9a-f]{6}$/.test(t)) return t;
+	const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(t);
+	return short ? `#${short[1]!.repeat(2)}${short[2]!.repeat(2)}${short[3]!.repeat(2)}` : fallback;
+}
+
+/** A vault path as typed: trimmed, with forward slashes and no leading slash. */
+export function cleanVaultPath(v: unknown): string {
+	if (typeof v !== 'string') return '';
+	return v.trim().replace(/\\/g, '/').replace(/^\/+/, '').slice(0, MAX_WATERMARK_IMAGE_PATH);
 }
 
 /** Merges stored data over the defaults and drops anything invalid. */
@@ -188,6 +250,14 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		titlePage: bool(r.titlePage, d.titlePage),
 		toc: bool(r.toc, d.toc),
 		tocDepth: Math.round(clamp(r.tocDepth, 1, 6, d.tocDepth)),
+		pageNumbersFrom: choice(r.pageNumbersFrom, PAGE_NUMBER_STARTS, d.pageNumbersFrom),
+		tocPageNumbers: bool(r.tocPageNumbers, d.tocPageNumbers),
+		watermarkColor: hexColor(r.watermarkColor, d.watermarkColor),
+		watermarkOpacity: Math.round(clamp(r.watermarkOpacity, MIN_WATERMARK_OPACITY, MAX_WATERMARK_OPACITY, d.watermarkOpacity)),
+		watermarkAngle: Math.round(clamp(r.watermarkAngle, -90, 90, d.watermarkAngle)),
+		watermarkImage: cleanVaultPath(r.watermarkImage),
+		codeWrap: choice(r.codeWrap, CODE_WRAPS, d.codeWrap),
+		codeLineNumbers: bool(r.codeLineNumbers, d.codeLineNumbers),
 	};
 }
 

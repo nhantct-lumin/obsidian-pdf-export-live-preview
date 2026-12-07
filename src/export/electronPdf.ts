@@ -37,7 +37,8 @@ interface NodePath {
 
 type NodeRequire = (id: string) => unknown;
 
-function nodeRequire(): NodeRequire | null {
+/** Node's `require` in Obsidian's desktop app, or null elsewhere. */
+export function nodeRequire(): NodeRequire | null {
 	const r = (window as unknown as { require?: NodeRequire }).require;
 	return typeof r === 'function' ? r : null;
 }

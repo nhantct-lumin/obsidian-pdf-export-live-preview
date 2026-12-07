@@ -418,6 +418,11 @@ export default class LuminPlugin extends Plugin {
 			lastOptions: () => this.settings.exportOptions,
 			exportFolder: this.settings.exportFolder,
 			onDone: (paths, mode, failed) => {
+				// One combined PDF is handled like any other export: logged, opened, and offered for upload.
+				if (mode === 'combined' && paths.length === 1 && failed.length === 0) {
+					this.exported(paths[0]!);
+					return;
+				}
 				const at = new Date().toISOString();
 				for (const path of paths) this.logActivity({ at, kind: 'exported', path });
 				if (mode === 'combined' && paths[0] && this.settings.openAfterExport) void this.run(() => this.openInNewTab(paths[0]!));

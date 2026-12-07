@@ -1,8 +1,10 @@
 import { type App, Component, FileSystemAdapter, MarkdownRenderer, type TFile, arrayBufferToBase64, finishRenderMath, getIcon } from 'obsidian';
 import { type RenderedPart, type TocHeading, headingId, orientationRuns } from '../shared/documentParts';
-import { EMBED_HEADING_CLASS, calloutIconIds, isRedundantEmbedTitle, mathCss } from '../shared/exportHtml';
+import { prepareCodeBlocks } from '../shared/codeBlocks';
+import { EMBED_HEADING_CLASS, calloutIconIds, isRedundantEmbedTitle, mathCss, mathFontPath } from '../shared/exportHtml';
 import { ORIENT_CLASS, type Orientation } from '../shared/exportMarkdown';
 import { RENDER_POLL_MS, RENDER_WAIT_MS, waitState } from '../shared/renderWait';
+import { readMathFonts } from './mathFonts';
 
 /**
  * Renders Markdown to standalone HTML with Obsidian's own renderer.
@@ -13,7 +15,7 @@ import { RENDER_POLL_MS, RENDER_WAIT_MS, waitState } from '../shared/renderWait'
  * Local zone: reads the vault only, never the network.
  */
 
-const IMAGE_TYPES: Record<string, string> = {
+export const IMAGE_TYPES: Record<string, string> = {
 	png: 'image/png',
 	jpg: 'image/jpeg',
 	jpeg: 'image/jpeg',
@@ -81,9 +83,11 @@ export class NoteRenderer {
 			await this.inlineImages(el, sourcePath);
 			const css = el.querySelector('mjx-container') ? await this.mathStyles() : '';
 			const xs = new XMLSerializer();
-			const html = Array.from(el.childNodes)
-				.map((n) => xs.serializeToString(n))
-				.join('');
+			const html = prepareCodeBlocks(
+				Array.from(el.childNodes)
+					.map((n) => xs.serializeToString(n))
+					.join(''),
+			);
 			return settled ? { html, css, headings } : { html, css, headings, unsettled: true };
 		} finally {
 			component.unload();
@@ -174,7 +178,8 @@ export class NoteRenderer {
 	/**
 	 * MathJax lays out math with a stylesheet it keeps in the app's <head>, not
 	 * on the elements, so the export page printed math as a run of characters.
-	 * Flush it (as Obsidian's API asks after rendering math) and copy its rules.
+	 * Flush it (as Obsidian's API asks after rendering math) and copy its rules,
+	 * with MathJax's fonts read from Obsidian's app package (D-41).
 	 */
 	private async mathStyles(): Promise<string> {
 		await finishRenderMath();
@@ -185,7 +190,8 @@ export class NoteRenderer {
 			if (sheet) for (const rule of Array.from(sheet.cssRules)) rules.push(rule.cssText);
 			else if (style.textContent) rules.push(style.textContent);
 		}
-		return mathCss(rules);
+		const files = rules.map(mathFontPath).filter((p): p is string => p !== null);
+		return mathCss(rules, readMathFonts(files));
 	}
 
 	/** A diagram that didn't draw in time keeps its source, with a visible note, like a missing image. */
