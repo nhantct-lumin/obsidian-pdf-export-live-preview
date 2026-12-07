@@ -1,3 +1,4 @@
+import { TEXT } from './text';
 import { changeSinceUpload, type ChangeState } from './changes';
 import { type ExportLink, sourceLabel } from './exportLinks';
 import { basename } from './paths';
@@ -12,11 +13,11 @@ import type { DocState, TrackingRecord } from './types';
  *
  * The labels describe what the plugin did, not the state of Lumin: the API
  * can't read a document back, so "Last uploaded on 2 Dec" is all the plugin
- * knows (D-29).
+ * knows.
  */
 
 export type Zone = 'local' | 'uploaded';
-/** The filters above the list. `exported`: PDFs this plugin exported on this device (D-42). */
+/** The filters above the list. `exported`: PDFs this plugin exported on this device. */
 export type ZoneFilter = 'all' | Zone | 'exported';
 
 export interface PdfFile {
@@ -45,7 +46,7 @@ export interface PanelItem {
 	exported: ExportLink | null;
 }
 
-export const ZONE_LABEL: Record<Zone, string> = { local: 'Local', uploaded: 'Uploaded' };
+export const ZONE_LABEL: Record<Zone, string> = TEXT.labels.zone;
 
 /**
  * Fallback for notes written before `lumin_uploaded_at` existed: the time of
@@ -131,7 +132,7 @@ export function countByZone(items: readonly PanelItem[]): Record<ZoneFilter, num
 	return { all: items.length, uploaded, local: items.length - uploaded, exported };
 }
 
-/** Only Local PDFs that are in the vault can be picked for an upload of several (D-43). */
+/** Only Local PDFs that are in the vault can be picked for an upload of several. */
 export function canSelectForUpload(i: PanelItem): boolean {
 	return i.zone === 'local' && !i.missing;
 }
@@ -156,7 +157,7 @@ export function longDate(ms: number): string {
 /** The label at the start of a row's line: "Local", "Last uploaded on 2 Dec" or "Uploaded". */
 export function zoneLabel(i: PanelItem, now: number): string {
 	if (i.zone === 'local') return ZONE_LABEL.local;
-	return i.uploadedAt !== null ? `Last uploaded on ${shortDate(i.uploadedAt, now)}` : ZONE_LABEL.uploaded;
+	return i.uploadedAt !== null ? TEXT.panelLines.lastUploaded(shortDate(i.uploadedAt, now)) : ZONE_LABEL.uploaded;
 }
 
 /**
@@ -168,16 +169,16 @@ export function describeItem(i: PanelItem, now: number): string {
 	const parts = [zoneLabel(i, now)];
 	const r = i.record;
 	if (!r) {
-		parts.push(i.exported ? `Exported from ${sourceLabel(i.exported)}` : i.folder || 'Vault root');
+		parts.push(i.exported ? TEXT.panelLines.exportedFrom(sourceLabel(i.exported)) : i.folder || TEXT.panelLines.vaultRoot);
 		return parts.join(' · ');
 	}
 	if (r.status !== 'shared') parts.push(STATE_LABEL[r.status]);
 	if (r.status === 'signing' && r.expiresAt) {
 		const due = Date.parse(r.expiresAt);
-		if (Number.isFinite(due)) parts.push(`Due ${shortDate(due, now)}`);
+		if (Number.isFinite(due)) parts.push(TEXT.panelLines.due(shortDate(due, now)));
 	}
-	if (i.missing) parts.push('Local file deleted');
-	else if (i.change === 'edited') parts.push('Edited since upload');
+	if (i.missing) parts.push(TEXT.panelLines.deleted);
+	else if (i.change === 'edited') parts.push(TEXT.panelLines.edited);
 	return parts.join(' · ');
 }
 
@@ -185,30 +186,28 @@ export function describeItem(i: PanelItem, now: number): string {
 export function exportedFrom(i: PanelItem): string | null {
 	const l = i.exported;
 	if (!l) return null;
-	const what = l.notes.length === 1 ? l.notes[0]! : `${l.notes.length} notes`;
+	const what = l.notes.length === 1 ? l.notes[0]! : TEXT.panelLines.notes(l.notes.length);
 	const ms = Date.parse(l.at);
-	const part = l.selection ? 'Exported from a selection in' : 'Exported from';
-	return `${part} ${what}${Number.isFinite(ms) ? ` on ${longDate(ms)}` : ''}.`;
+	return TEXT.panelLines.exportedFromTip(what, l.selection === true, Number.isFinite(ms) ? longDate(ms) : null);
 }
 
 /** Tooltip for a row's label: what "Local" or "Uploaded" means for this file. */
 export function zoneTooltip(i: PanelItem): string {
 	const from = exportedFrom(i);
-	if (i.zone === 'local') return from ? `Only in this vault. Nothing was uploaded. ${from}` : 'Only in this vault. Nothing was uploaded.';
+	if (i.zone === 'local') return from ? `${TEXT.panelLines.localTip} ${from}` : TEXT.panelLines.localTip;
 	const where = i.record?.location ? ` (${i.record.location})` : '';
-	const when = i.uploadedAt !== null ? `Last uploaded to Lumin on ${longDate(i.uploadedAt)}${where}.` : `Uploaded to Lumin${where}.`;
-	const parts = [when, "The copy in Lumin is separate: changes here or in Lumin don't sync, and earlier uploads stay in Lumin."];
+	const when = i.uploadedAt !== null ? TEXT.panelLines.lastUploadedTip(longDate(i.uploadedAt), where) : TEXT.panelLines.uploadedTip(where);
+	const parts = [when, TEXT.panelLines.separate];
 	if (from) parts.push(from);
-	if (i.missing) parts.push('The file was deleted from this vault.');
-	else if (i.change === 'edited') parts.push('This file was edited since, so Lumin has the earlier version.');
-	else if (i.change === 'unknown') parts.push("Uploaded before the plugin tracked edits, so it can't tell whether this file changed.");
+	if (i.missing) parts.push(TEXT.panelLines.deletedTip);
+	else if (i.change === 'edited') parts.push(TEXT.panelLines.editedTip);
+	else if (i.change === 'unknown') parts.push(TEXT.panelLines.unknownTip);
 	return parts.join(' ');
 }
 
 /** Tooltip and accessible name for the View button: which copy it opens. */
 export function viewHint(i: PanelItem, now: number): string {
-	if (!i.record?.url) return 'No Lumin link for this document';
-	const copy = i.uploadedAt !== null ? `the copy uploaded on ${shortDate(i.uploadedAt, now)}` : 'the uploaded copy';
-	const base = `Open ${copy} in Lumin`;
-	return i.change === 'edited' ? `${base}. This file was edited since, so Lumin has the earlier version.` : base;
+	if (!i.record?.url) return TEXT.panelLines.noLink;
+	const base = TEXT.panelLines.view(i.uploadedAt !== null ? shortDate(i.uploadedAt, now) : null);
+	return i.change === 'edited' ? `${base}. ${TEXT.panelLines.editedTip}` : base;
 }

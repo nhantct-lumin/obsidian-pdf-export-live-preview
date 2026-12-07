@@ -57,7 +57,7 @@ export class NoteRenderer {
 	 * extra CSS that HTML needs (MathJax's layout rules, when there is math), and
 	 * the headings with the ids given to them for the contents page. `idPrefix`
 	 * keeps ids apart when several notes go into one PDF. `budget` limits the
-	 * image data, shared by the notes of one PDF (D-44).
+	 * image data, shared by the notes of one PDF.
 	 */
 	async render(markdown: string, sourcePath: string, idPrefix = '', budget = new ImageBudget()): Promise<RenderedPart> {
 		// Rendered inside the document, off screen: Mermaid measures text while it
@@ -187,7 +187,7 @@ export class NoteRenderer {
 	 * MathJax lays out math with a stylesheet it keeps in the app's <head>, not
 	 * on the elements, so the export page printed math as a run of characters.
 	 * Flush it (as Obsidian's API asks after rendering math) and copy its rules,
-	 * with MathJax's fonts read from Obsidian's app package (D-41).
+	 * with MathJax's fonts read from Obsidian's app package.
 	 */
 	private async mathStyles(): Promise<string> {
 		await finishRenderMath();
@@ -276,7 +276,7 @@ export class NoteRenderer {
 				img.setAttribute('src', `data:${type};base64,${arrayBufferToBase64(data)}`);
 				img.removeAttribute('srcset');
 				// An image with no alt attribute is a Figure without a description in the tagged PDF;
-				// the file's name is what Obsidian itself uses for embeds. alt="" (decorative) is kept (13.1).
+				// the file's name is what Obsidian itself uses for embeds. alt="" (decorative) is kept.
 				if (!img.hasAttribute('alt')) img.setAttribute('alt', file.basename);
 				continue;
 			}

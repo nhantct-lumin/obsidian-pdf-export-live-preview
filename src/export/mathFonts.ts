@@ -2,7 +2,7 @@ import { apiVersion } from 'obsidian';
 import { nodeRequire } from './electronPdf';
 
 /**
- * MathJax's TeX fonts for the printed page (step 11.3, D-41). Obsidian keeps
+ * MathJax's TeX fonts for the printed page. Obsidian keeps
  * them inside its own app package, which the export page can't load from. They
  * are read from that package on disk, with Node's file system (Electron reads
  * files inside `.asar` packages), and put into the page as `data:` URLs.

@@ -1,3 +1,4 @@
+import { TEXT } from '../shared/text';
 import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath } from 'obsidian';
 import { type BodyLayout, type RenderedPart, type TitlePageInfo, assembleBody, frontOf, titlePageInfo } from '../shared/documentParts';
 import { type PrintContext, buildDocument, localDate, printOptions } from '../shared/exportHtml';
@@ -30,7 +31,7 @@ export type ExportStage = 'render' | 'print';
 /** Thrown when an export was stopped before its PDF was made. Nothing is saved. */
 export class ExportStoppedError extends Error {
 	constructor() {
-		super('Export stopped. Nothing was saved.');
+		super(TEXT.notices.exportStopped);
 		this.name = 'ExportStoppedError';
 	}
 }
@@ -68,7 +69,7 @@ export interface BuildRun {
 	stopped?: () => boolean;
 	/** Told after the note is rendered (or taken from the cache) whether it had finished: false when it was still changing when the wait ran out. */
 	onSettled?: (settled: boolean) => void;
-	/** Told how many images were left out because they were too large (D-44). */
+	/** Told how many images were left out because they were too large. */
 	onImagesLeftOut?: (count: number) => void;
 }
 
@@ -123,7 +124,7 @@ export class PdfExporter {
 		run: { headingPerNote: boolean; onProgress?: (done: number, total: number) => void; stopped?: () => boolean; onImagesLeftOut?: (count: number) => void },
 	): Promise<ArrayBuffer | null> {
 		const parts: RenderedPart[] = [];
-		// One image budget for the whole PDF (D-44).
+		// One image budget for the whole PDF.
 		const budget = new ImageBudget();
 		const partOptions: ExportOptions = { ...o, titleFromFileName: run.headingPerNote };
 		for (const [i, file] of files.entries()) {
@@ -154,7 +155,7 @@ export class PdfExporter {
 	/**
 	 * Prints the parts. When the contents shows page numbers, or the page total
 	 * leaves out the title page or contents, it prints once to find where the
-	 * headings landed and prints again with the numbers (D-41). If the second
+	 * headings landed and prints again with the numbers. If the second
 	 * print moved a heading, it prints a third time with the new numbers.
 	 */
 	private async print(parts: RenderedPart[], o: ExportOptions, title: string, cover: TitlePageInfo | null, info: DocumentInfo = {}, stop: () => void = () => undefined): Promise<ArrayBuffer> {
@@ -191,10 +192,10 @@ export class PdfExporter {
 	/** The watermark image from the vault, as a data: URL. A path or a file name both work. */
 	private async watermarkImage(path: string): Promise<string> {
 		const file = this.app.vault.getFileByPath(path) ?? this.app.metadataCache.getFirstLinkpathDest(path, '');
-		if (!file) throw new Error(`The watermark image wasn't found: ${path}`);
+		if (!file) throw new Error(TEXT.errors.watermarkMissing(path));
 		const type = IMAGE_TYPES[file.extension.toLowerCase()];
-		if (!type) throw new Error(`The watermark image must be a PNG, JPEG, GIF, WebP or SVG file: ${file.path}`);
-		if (file.stat.size > MAX_WATERMARK_IMAGE_BYTES) throw new Error(`The watermark image is larger than 1 MB: ${file.path}`);
+		if (!type) throw new Error(TEXT.errors.watermarkType(file.path));
+		if (file.stat.size > MAX_WATERMARK_IMAGE_BYTES) throw new Error(TEXT.errors.watermarkSize(file.path));
 		return `data:${type};base64,${arrayBufferToBase64(await this.app.vault.readBinary(file))}`;
 	}
 

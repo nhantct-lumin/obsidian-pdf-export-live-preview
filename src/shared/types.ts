@@ -17,7 +17,7 @@ export type DocState =
 /** States a tracking note can hold (a file in `local` has no note). */
 export type TrackedState = Exclude<DocState, 'local'>;
 
-/** Signature request statuses returned by the Lumin API (docs/RESEARCH.md). */
+/** Signature request statuses returned by the Lumin API. */
 export const API_REQUEST_STATUSES = [
 	'WAITING_FOR_PROCESSING',
 	'NEED_TO_SIGN',

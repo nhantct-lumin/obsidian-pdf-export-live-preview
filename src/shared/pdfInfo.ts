@@ -1,9 +1,9 @@
 /**
- * PDF details (step 11.6): author, subject and keywords. Chromium writes only
+ * PDF details: author, subject and keywords. Chromium writes only
  * the title (from <title>) and the language (from <html lang>), so the other
  * details are added after printing, as an incremental update: a new document
  * information dictionary and a short cross-reference section appended to the
- * file, which leaves every byte Chromium wrote in place (D-41). Pure, no Obsidian.
+ * file, which leaves every byte Chromium wrote in place. Pure, no Obsidian.
  */
 
 export interface DocumentDetails {

@@ -1,3 +1,4 @@
+import { TEXT } from '../shared/text';
 import { type App, Modal, Setting } from 'obsidian';
 
 export interface ConfirmOptions {
@@ -8,7 +9,7 @@ export interface ConfirmOptions {
 	onNever?: () => void;
 }
 
-export const NEVER_TEXT = "Don't show this again";
+export const NEVER_TEXT = TEXT.common.never;
 
 /** A plain yes/no dialog for non-upload actions such as canceling a request. */
 export class ConfirmModal extends Modal {
@@ -43,7 +44,7 @@ export class ConfirmModal extends Modal {
 			);
 		}
 		buttons
-			.addButton((b) => b.setButtonText(this.opts.cancelText ?? 'Back').onClick(() => this.finish(false)))
+			.addButton((b) => b.setButtonText(this.opts.cancelText ?? TEXT.common.back).onClick(() => this.finish(false)))
 			.addButton((b) => {
 				b.setButtonText(this.confirmText).onClick(() => this.finish(true));
 				if (this.opts.cta) b.setCta();

@@ -1,6 +1,7 @@
 import { type App, Modal, Setting } from 'obsidian';
 import type { UploadManyPlan, UploadPlan } from '../cloud/uploadGate';
 import { formatBytes } from '../shared/paths';
+import { TEXT } from '../shared/text';
 import { NEVER_TEXT } from './confirmModal';
 import { type UploadDestination, destinationKey, destinationLabel } from '../settings';
 
@@ -34,26 +35,26 @@ export class UploadConfirmModal extends Modal {
 		const signing = p.kind === 'sign';
 		const afterExport = p.context === 'export';
 		const newVersion = p.context === 'newVersion';
-		this.setTitle(signing ? 'Send for signature?' : afterExport ? 'Upload to Lumin?' : newVersion ? 'Upload new version?' : 'Upload to Lumin?');
+		this.setTitle(signing ? TEXT.upload.sendTitle : afterExport ? TEXT.upload.uploadTitle : newVersion ? TEXT.upload.newVersionTitle : TEXT.upload.uploadTitle);
 		if (afterExport) {
 			contentEl.createEl('p', {
 				cls: 'lumin-modal-intro',
-				text: `Your PDF was saved to ${p.filePath}. Upload it to Lumin now, or later from the Lumin panel.`,
+				text: TEXT.upload.afterExportIntro(p.filePath),
 			});
 		}
 		if (newVersion) {
 			contentEl.createEl('p', {
 				cls: 'lumin-modal-intro',
-				text: 'This file changed since it was sent to Lumin. Lumin can\'t replace a document, so the current file is uploaded as a new document and the panel links to it. The previous document stays in Lumin; delete it there if you no longer need it.',
+				text: TEXT.upload.newVersionIntro,
 			});
 		}
 
 		if (p.previousUploadAt && !newVersion) {
 			const ms = Date.parse(p.previousUploadAt);
-			const when = Number.isFinite(ms) ? ` on ${new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+			const when = Number.isFinite(ms) ? TEXT.upload.onDate(new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })) : '';
 			contentEl.createEl('p', {
 				cls: 'lumin-modal-warning',
-				text: `This file was uploaded before${when}. Uploading again creates another copy in Lumin.`,
+				text: TEXT.upload.uploadedBefore(when),
 			});
 		}
 
@@ -62,29 +63,29 @@ export class UploadConfirmModal extends Modal {
 			dl.createEl('dt', { text: k });
 			dl.createEl('dd', { text: v });
 		};
-		item('File', p.fileName);
-		item('Size', formatBytes(p.size));
-		item('Workspace', p.workspace.name);
-		if (p.uploadToWorkspace && p.destinationChoices.length === 0) item('Save to', destinationLabel(p.destination));
-		if (signing && p.title) item('Title', p.title);
-		if (signing && p.expiresAt) item('Due', p.expiresAt.toLocaleDateString());
+		item(TEXT.upload.file, p.fileName);
+		item(TEXT.upload.size, formatBytes(p.size));
+		item(TEXT.upload.workspace, p.workspace.name);
+		if (p.uploadToWorkspace && p.destinationChoices.length === 0) item(TEXT.upload.saveTo, destinationLabel(p.destination));
+		if (signing && p.title) item(TEXT.upload.title, p.title);
+		if (signing && p.expiresAt) item(TEXT.upload.due, p.expiresAt.toLocaleDateString());
 
 		const steps: string[] = [];
-		if (p.uploadToWorkspace) steps.push('A copy of this file is uploaded to Lumin. The file in your vault stays as it is.');
+		if (p.uploadToWorkspace) steps.push(TEXT.upload.stepUpload);
 		if (signing) {
-			steps.push('A copy is sent to Lumin to create the signature request.');
+			steps.push(TEXT.upload.stepSend);
 			steps.push(
 				p.signingOrder
-					? 'Lumin emails the signers below, one group at a time in the order shown.'
-					: 'Lumin emails every signer below now.',
+					? TEXT.upload.stepEmailInOrder
+					: TEXT.upload.stepEmailAll,
 			);
 		}
 		if (p.uploadToWorkspace && p.destinationChoices.length > 0) {
 			const byKey = new Map<string, UploadDestination>();
 			for (const d of [p.destination, ...p.destinationChoices]) if (!byKey.has(destinationKey(d))) byKey.set(destinationKey(d), d);
 			new Setting(contentEl)
-				.setName('Save to')
-				.setDesc('Where this file is placed in Lumin. The default comes from settings.')
+				.setName(TEXT.upload.saveTo)
+				.setDesc(TEXT.upload.saveToDesc)
 				.addDropdown((dd) => {
 					for (const [key, d] of byKey) dd.addOption(key, destinationLabel(d));
 					dd.setValue(destinationKey(this.chosen)).onChange((key) => {
@@ -97,7 +98,7 @@ export class UploadConfirmModal extends Modal {
 		for (const s of steps) ul.createEl('li', { text: s });
 
 		if (signing) {
-			contentEl.createDiv({ text: `Recipients (${p.recipients.length})`, cls: 'setting-item-name' });
+			contentEl.createDiv({ text: TEXT.upload.recipients(p.recipients.length), cls: 'setting-item-name' });
 			const list = contentEl.createEl('ol', { cls: 'lumin-recipients' });
 			for (const r of [...p.recipients].sort((a, b) => a.order - b.order)) {
 				list.createEl('li', { text: `${r.name} <${r.email}>${p.signingOrder ? ` (order ${r.order})` : ''}` });
@@ -115,10 +116,10 @@ export class UploadConfirmModal extends Modal {
 			);
 		}
 		buttons
-			.addButton((b) => b.setButtonText(afterExport ? 'Not now' : 'Cancel').onClick(() => this.finish(false)))
+			.addButton((b) => b.setButtonText(afterExport ? TEXT.upload.notNow : TEXT.upload.cancel).onClick(() => this.finish(false)))
 			.addButton((b) =>
 				b
-					.setButtonText(signing ? (p.uploadToWorkspace ? 'Upload and send' : 'Send') : 'Upload')
+					.setButtonText(signing ? (p.uploadToWorkspace ? TEXT.upload.uploadAndSend : TEXT.upload.send) : TEXT.upload.upload)
 					.setCta()
 					.onClick(() =>
 						this.finish(destinationKey(this.chosen) === destinationKey(p.destination) ? true : this.chosen),
@@ -144,7 +145,7 @@ export class UploadConfirmModal extends Modal {
 }
 
 /**
- * The confirmation for uploading several PDFs (D-43): every file with its
+ * The confirmation for uploading several PDFs: every file with its
  * size, the total, the workspace, where they are saved, and the files left out.
  * Same answers as UploadConfirmModal.
  */
@@ -169,7 +170,7 @@ export class UploadManyConfirmModal extends Modal {
 		const p = this.plan;
 		const n = p.items.length;
 		const { contentEl } = this;
-		this.setTitle(n === 1 ? 'Upload 1 PDF to Lumin?' : `Upload ${n} PDFs to Lumin?`);
+		this.setTitle(TEXT.upload.manyTitle(n));
 
 		const total = p.items.reduce((sum, i) => sum + i.size, 0);
 		const dl = contentEl.createEl('dl', { cls: 'lumin-modal-summary' });
@@ -177,9 +178,9 @@ export class UploadManyConfirmModal extends Modal {
 			dl.createEl('dt', { text: k });
 			dl.createEl('dd', { text: v });
 		};
-		item('Files', `${n} (${formatBytes(total)} in all)`);
-		item('Workspace', p.workspace.name);
-		if (p.destinationChoices.length === 0) item('Save to', destinationLabel(p.destination));
+		item(TEXT.upload.files, TEXT.upload.filesTotal(n, formatBytes(total)));
+		item(TEXT.upload.workspace, p.workspace.name);
+		if (p.destinationChoices.length === 0) item(TEXT.upload.saveTo, destinationLabel(p.destination));
 
 		const list = contentEl.createEl('ul', { cls: 'lumin-upload-list' });
 		for (const i of p.items) {
@@ -188,13 +189,13 @@ export class UploadManyConfirmModal extends Modal {
 			li.createSpan({ cls: 'lumin-upload-size', text: formatBytes(i.size) });
 			if (i.previousUploadAt) {
 				const ms = Date.parse(i.previousUploadAt);
-				const when = Number.isFinite(ms) ? ` on ${new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
-				li.createDiv({ cls: 'lumin-modal-warning', text: `Uploaded before${when}. This makes another copy in Lumin.` });
+				const when = Number.isFinite(ms) ? TEXT.upload.onDate(new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })) : '';
+				li.createDiv({ cls: 'lumin-modal-warning', text: TEXT.upload.uploadedBeforeShort(when) });
 			}
 		}
 
 		if (p.skipped.length > 0) {
-			contentEl.createDiv({ cls: 'setting-item-name', text: `Left out (${p.skipped.length})` });
+			contentEl.createDiv({ cls: 'setting-item-name', text: TEXT.upload.leftOut(p.skipped.length) });
 			const out = contentEl.createEl('ul', { cls: 'lumin-upload-list is-skipped' });
 			for (const s of p.skipped) out.createEl('li', { text: `${s.fileName}: ${s.reason}` });
 		}
@@ -203,8 +204,8 @@ export class UploadManyConfirmModal extends Modal {
 			const byKey = new Map<string, UploadDestination>();
 			for (const d of [p.destination, ...p.destinationChoices]) if (!byKey.has(destinationKey(d))) byKey.set(destinationKey(d), d);
 			new Setting(contentEl)
-				.setName('Save to')
-				.setDesc('Where these files are placed in Lumin. The default comes from settings.')
+				.setName(TEXT.upload.saveTo)
+				.setDesc(TEXT.upload.saveToDescMany)
 				.addDropdown((dd) => {
 					for (const [key, d] of byKey) dd.addOption(key, destinationLabel(d));
 					dd.setValue(destinationKey(this.chosen)).onChange((key) => {
@@ -215,14 +216,14 @@ export class UploadManyConfirmModal extends Modal {
 
 		contentEl.createEl('p', {
 			cls: 'lumin-modal-intro',
-			text: 'A copy of each file is uploaded to Lumin, one after the other. The files in your vault stay as they are. If one fails, the others still go.',
+			text: TEXT.upload.manyIntro,
 		});
 
 		new Setting(contentEl)
-			.addButton((b) => b.setButtonText('Cancel').onClick(() => this.finish(false)))
+			.addButton((b) => b.setButtonText(TEXT.upload.cancel).onClick(() => this.finish(false)))
 			.addButton((b) =>
 				b
-					.setButtonText(n === 1 ? 'Upload' : `Upload ${n}`)
+					.setButtonText(n === 1 ? TEXT.upload.upload : TEXT.upload.uploadN(n))
 					.setCta()
 					.onClick(() => this.finish(destinationKey(this.chosen) === destinationKey(p.destination) ? true : this.chosen)),
 			);

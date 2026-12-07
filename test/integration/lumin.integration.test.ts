@@ -5,7 +5,7 @@
  * `.env.local` at the repo root). LUMIN_ENV=sandbox|production (default production).
  *
  * The signature tests also need LUMIN_TEST_SIGNING=1. Lumin's signature API is
- * on a paid quota and the feature is switched off in the plugin (D-28), so they
+ * on a paid quota and the feature is switched off in the plugin, so they
  * don't run by default.
  *
  * What it does in the key's workspace:

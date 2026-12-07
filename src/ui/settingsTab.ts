@@ -30,13 +30,13 @@ type Key =
 	| 'exportFolder'
 	| 'openAfterExport';
 
-const EXPORT_FOLDER_PLACEHOLDER = 'Next to the note';
+const EXPORT_FOLDER_PLACEHOLDER = UI_TEXT.settings.nextToNote;
 
 const TEXT = UI_TEXT.settings;
 
 const SERVER_OPTIONS: Record<string, string> = {
-	production: `Production (${new URL(BASE_URLS.production).host})`,
-	sandbox: `Sandbox (${new URL(BASE_URLS.sandbox).host})`,
+	production: UI_TEXT.settings.production(new URL(BASE_URLS.production).host),
+	sandbox: UI_TEXT.settings.sandbox(new URL(BASE_URLS.sandbox).host),
 };
 
 function asText(v: unknown): string {
@@ -59,15 +59,15 @@ export class LuminSettingTab extends PluginSettingTab {
 		return [
 			{
 				type: 'group',
-				heading: 'Account',
+				heading: UI_TEXT.settings.account,
 				items: [
-					{ name: 'Connection', aliases: ['API key', 'connect', 'disconnect'], render: (setting) => this.renderConnection(setting) },
+					{ name: UI_TEXT.settings.connection, aliases: ['API key', 'connect', 'disconnect'], render: (setting) => this.renderConnection(setting) },
 					{ ...TEXT.server, control: { type: 'dropdown', key: 'environment', options: SERVER_OPTIONS } },
 				],
 			},
 			{
 				type: 'group',
-				heading: 'Export to PDF',
+				heading: UI_TEXT.settings.exportHeading,
 				items: [
 					{ ...TEXT.exportFolder, aliases: ['output folder', 'save PDF'], control: { type: 'folder', key: 'exportFolder', placeholder: EXPORT_FOLDER_PLACEHOLDER } },
 					{ ...TEXT.openAfterExport, control: { type: 'toggle', key: 'openAfterExport' } },
@@ -77,12 +77,12 @@ export class LuminSettingTab extends PluginSettingTab {
 			},
 			{
 				type: 'group',
-				heading: 'Uploads',
+				heading: UI_TEXT.settings.uploads,
 				items: [
 					{ ...TEXT.location, aliases: ['space', 'save uploads to'], render: (setting) => this.renderLocation(setting) },
 					{ ...TEXT.confirm, control: { type: 'toggle', key: 'confirmShareUploads' } },
 					{ ...TEXT.afterExport, control: { type: 'toggle', key: 'askUploadAfterExport' } },
-					// Status checks and signed copies belong to signing, which is off (D-28).
+					// Status checks and signed copies belong to signing, which is off.
 					...(FEATURES.signing
 						? [{ ...TEXT.poll, control: { type: 'number' as const, key: 'pollMinutes', min: MIN_POLL_MINUTES, step: 1 } }]
 						: []),
@@ -90,7 +90,7 @@ export class LuminSettingTab extends PluginSettingTab {
 			},
 			{
 				type: 'group',
-				heading: 'Files',
+				heading: UI_TEXT.settings.files,
 				items: [
 					{ ...TEXT.tracking, control: { type: 'folder', key: 'trackingFolder', placeholder: DEFAULT_SETTINGS.trackingFolder } },
 					...(FEATURES.signing
@@ -198,12 +198,12 @@ export class LuminSettingTab extends PluginSettingTab {
 			setting.controlEl.empty();
 			const list = this.plugin.settings.exportPresets;
 			if (list.length === 0) {
-				setting.controlEl.createSpan({ cls: 'lumin-muted', text: 'No presets yet' });
+				setting.controlEl.createSpan({ cls: 'lumin-muted', text: UI_TEXT.settings.noPresets });
 				return;
 			}
 			if (!list.some((p) => p.name === selected)) selected = list[0]!.name;
 			setting.addDropdown((d) => {
-				d.selectEl.setAttr('aria-label', 'Preset');
+				d.selectEl.setAttr('aria-label', UI_TEXT.settings.preset);
 				for (const p of list) d.addOption(p.name, p.name);
 				d.setValue(selected).onChange((v) => {
 					selected = v;
@@ -212,19 +212,19 @@ export class LuminSettingTab extends PluginSettingTab {
 			setting.addExtraButton((b) =>
 				b
 					.setIcon('pencil')
-					.setTooltip('Rename preset')
+					.setTooltip(UI_TEXT.settings.renamePreset)
 					.onClick(async () => {
 						const typed = await TextPromptModal.ask(this.app, {
-							title: 'Rename preset',
-							label: 'Name',
+							title: UI_TEXT.settings.renamePreset,
+							label: UI_TEXT.settings.presetName,
 							value: selected,
 							maxLength: MAX_PRESET_NAME_LENGTH,
-							confirmText: 'Rename',
+							confirmText: UI_TEXT.settings.rename,
 						});
 						if (typed === null) return;
 						const next = renamePreset(this.plugin.settings.exportPresets, selected, typed);
 						if (!next) {
-							new Notice(typed.trim() === '' ? 'The preset needs a name.' : 'Another preset already has that name.');
+							new Notice(typed.trim() === '' ? UI_TEXT.settings.presetNeedsName : UI_TEXT.settings.presetNameTaken);
 							return;
 						}
 						const index = this.plugin.settings.exportPresets.findIndex((p) => p.name === selected);
@@ -237,14 +237,14 @@ export class LuminSettingTab extends PluginSettingTab {
 			setting.addExtraButton((b) =>
 				b
 					.setIcon('trash-2')
-					.setTooltip('Delete preset')
+					.setTooltip(UI_TEXT.settings.deletePreset)
 					.onClick(async () => {
 						const ok = await ConfirmModal.ask(
 							this.app,
-							'Delete preset?',
-							`The preset "${selected}" will be deleted. PDFs you already exported are not changed.`,
-							'Delete',
-							{ cancelText: 'Cancel' },
+							UI_TEXT.settings.deletePresetTitle,
+							UI_TEXT.settings.deletePresetBody(selected),
+							UI_TEXT.settings.delete,
+							{ cancelText: UI_TEXT.settings.cancel },
 						);
 						if (!ok) return;
 						this.plugin.settings.exportPresets = deletePreset(this.plugin.settings.exportPresets, selected);
@@ -270,11 +270,11 @@ export class LuminSettingTab extends PluginSettingTab {
 			setting.addExtraButton((b) =>
 				b
 					.setIcon('refresh-cw')
-					.setTooltip('Load spaces')
+					.setTooltip(UI_TEXT.settings.loadSpaces)
 					.onClick(async () => {
 						try {
 							const spaces = await this.plugin.cloud.listSpaces(true);
-							new Notice(spaces.length === 0 ? 'No Spaces in this workspace.' : `Found ${spaces.length} Space${spaces.length === 1 ? '' : 's'}.`);
+							new Notice(spaces.length === 0 ? UI_TEXT.settings.noSpaces : UI_TEXT.settings.foundSpaces(spaces.length));
 						} catch (e) {
 							new Notice(describeError(e));
 						} finally {
@@ -294,24 +294,24 @@ export class LuminSettingTab extends PluginSettingTab {
 			setting.controlEl.empty();
 			setting.setDesc(
 				connected
-					? `Connected${ws ? ` to ${ws.name}` : ''}. The API key is kept in Obsidian secret storage on this device.`
-					: 'Not connected. Nothing is sent to Lumin until you connect and choose to upload a file.',
+					? UI_TEXT.settings.connected(ws?.name ?? null)
+					: UI_TEXT.settings.notConnected,
 			);
 			if (!connected) {
 				setting.addButton((b) =>
 					b
-						.setButtonText('Connect')
+						.setButtonText(UI_TEXT.settings.connect)
 						.setCta()
 						.onClick(() => this.plugin.openConnectModal(draw)),
 				);
 				return;
 			}
 			setting.addButton((b) =>
-				b.setButtonText('Test connection').onClick(async () => {
+				b.setButtonText(UI_TEXT.settings.testConnection).onClick(async () => {
 					b.setDisabled(true);
 					try {
 						const w = await this.plugin.cloud.testConnection();
-						new Notice(`Connected to ${w.name}.`);
+						new Notice(UI_TEXT.notices.connected(w.name));
 					} catch (e) {
 						new Notice(describeError(e));
 					} finally {
@@ -321,7 +321,7 @@ export class LuminSettingTab extends PluginSettingTab {
 			);
 			setting.addButton((b) =>
 				b
-					.setButtonText('Disconnect')
+					.setButtonText(UI_TEXT.settings.disconnect)
 					.setClass('mod-warning')
 					.onClick(async () => {
 						await this.plugin.disconnect();
@@ -338,14 +338,14 @@ export class LuminSettingTab extends PluginSettingTab {
 		containerEl.empty();
 		const s = this.plugin.settings;
 
-		new Setting(containerEl).setName('Account').setHeading();
-		this.renderConnection(new Setting(containerEl).setName('Connection'));
+		new Setting(containerEl).setName(UI_TEXT.settings.account).setHeading();
+		this.renderConnection(new Setting(containerEl).setName(UI_TEXT.settings.connection));
 		new Setting(containerEl)
 			.setName(TEXT.server.name)
 			.setDesc(TEXT.server.desc)
 			.addDropdown((d) => d.addOptions(SERVER_OPTIONS).setValue(s.environment).onChange((v) => this.apply('environment', v)));
 
-		new Setting(containerEl).setName('Export to PDF').setHeading();
+		new Setting(containerEl).setName(UI_TEXT.settings.exportHeading).setHeading();
 		new Setting(containerEl)
 			.setName(TEXT.exportFolder.name)
 			.setDesc(TEXT.exportFolder.desc)
@@ -357,7 +357,7 @@ export class LuminSettingTab extends PluginSettingTab {
 		this.renderPresets(new Setting(containerEl).setName(TEXT.presets.name).setDesc(TEXT.presets.desc));
 		this.renderCss(new Setting(containerEl).setName(TEXT.css.name).setDesc(TEXT.css.desc));
 
-		new Setting(containerEl).setName('Uploads').setHeading();
+		new Setting(containerEl).setName(UI_TEXT.settings.uploads).setHeading();
 		this.renderLocation(new Setting(containerEl).setName(TEXT.location.name).setDesc(TEXT.location.desc));
 		new Setting(containerEl)
 			.setName(TEXT.confirm.name)
@@ -378,7 +378,7 @@ export class LuminSettingTab extends PluginSettingTab {
 				});
 		}
 
-		new Setting(containerEl).setName('Files').setHeading();
+		new Setting(containerEl).setName(UI_TEXT.settings.files).setHeading();
 		new Setting(containerEl)
 			.setName(TEXT.tracking.name)
 			.setDesc(TEXT.tracking.desc)

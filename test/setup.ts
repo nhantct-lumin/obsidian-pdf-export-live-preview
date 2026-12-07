@@ -24,7 +24,7 @@ export function setup(opts: { confirm?: boolean | UploadDestination; connected?:
 		settings: () => s,
 		saveSettings: save,
 		now: () => now,
-		// The signature flow is switched off in the shipped plugin (D-28). These
+		// The signature flow is switched off in the shipped plugin. These
 		// tests keep covering the code, so they turn it on. See features.test.ts.
 		signingEnabled: () => true,
 	};

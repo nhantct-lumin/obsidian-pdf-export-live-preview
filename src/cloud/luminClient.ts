@@ -1,3 +1,4 @@
+import { TEXT } from '../shared/text';
 import { type RequestUrlParam, type RequestUrlResponse, requestUrl } from 'obsidian';
 import type { ApiEnvironment, CachedSpace } from '../settings';
 import { FileTooLargeError, LuminApiError, NetworkError, NotConnectedError } from './errors';
@@ -63,7 +64,7 @@ export interface SendRequestInput {
 	signers: SignerInput[];
 	expiresAt: Date;
 	signingType: 'SAME_TIME' | 'ORDER';
-	/** Mapped to custom_email.title (docs/DECISIONS.md D-07). */
+	/** Mapped to custom_email.title. */
 	emailHeading?: string;
 }
 
@@ -135,7 +136,7 @@ export class LuminClient {
 			const data = Array.isArray(j.data) ? j.data : [];
 			for (const sp of data) {
 				if (typeof sp.space_id === 'string' && sp.space_id !== '') {
-					out.push({ id: sp.space_id, name: typeof sp.name === 'string' && sp.name !== '' ? sp.name : 'Untitled space' });
+					out.push({ id: sp.space_id, name: typeof sp.name === 'string' && sp.name !== '' ? sp.name : TEXT.errors.untitledSpace });
 				}
 			}
 			const total = typeof j.total_count === 'number' ? j.total_count : out.length;

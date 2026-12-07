@@ -6,3 +6,16 @@ coverage/
 .env
 .env.*
 data.json
+
+# Internal project docs: kept on the maintainer's machine, not published (1.0.0)
+/AGENTS.md
+/CLAUDE.md
+/docs/ARCHITECTURE.md
+/docs/DECISIONS.md
+/docs/INFORMATION_ARCHITECTURE.md
+/docs/PLAN.md
+/docs/PRD.md
+/docs/README.md
+/docs/RESEARCH.md
+/docs/TESTING.md
+/docs/UX_PLAN.md

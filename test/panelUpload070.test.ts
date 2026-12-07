@@ -21,7 +21,7 @@ const link = (over: Partial<ExportLink> = {}): ExportLink => ({
 	...over,
 });
 
-describe('export links (12.1, D-42)', () => {
+describe('export links', () => {
 	it('keeps one link per PDF, newest first, and a limited number', () => {
 		let list = addExportLink([], link());
 		list = addExportLink(list, link({ pdf: 'Exports/Other.pdf' }));
@@ -87,7 +87,7 @@ describe('export links (12.1, D-42)', () => {
 	});
 });
 
-describe('exported PDFs in the panel (12.2)', () => {
+describe('exported PDFs in the panel', () => {
 	const pdfs = [
 		{ path: 'Exports/Plan.pdf', size: 10, mtime: 3 },
 		{ path: 'Scans/Receipt.pdf', size: 10, mtime: 2 },
@@ -110,7 +110,7 @@ describe('exported PDFs in the panel (12.2)', () => {
 	});
 });
 
-describe('picking PDFs to upload (12.3)', () => {
+describe('picking PDFs to upload', () => {
 	it('only Local PDFs in the vault can be picked', () => {
 		const items = buildPanelItems(
 			[
@@ -136,7 +136,7 @@ const many = (over: Partial<UploadManyPlan> = {}): UploadManyPlan => ({
 	...over,
 });
 
-describe('UploadGate.approveMany (12.3, D-43)', () => {
+describe('UploadGate.approveMany', () => {
 	it('always asks, once, and returns one ticket per file', async () => {
 		const confirm = vi.fn(async () => true);
 		const confirmMany = vi.fn(async (): Promise<boolean | UploadDestination> => true);
@@ -187,7 +187,7 @@ function manySetup(answer: boolean | UploadDestination = true) {
 
 const uploaded = (id: string) => jsonResponse(201, { id, name: `${id}.pdf`, size: 1, preview_url: `https://app.luminpdf.com/viewer/${id}`, location: { type: 'workspace', workspace_id: 'ws_1' } });
 
-describe('CloudService.shareMany (12.3, D-43)', () => {
+describe('CloudService.shareMany', () => {
 	it('uploads each file with its own request after one confirmation, and leaves out what it can\'t upload', async () => {
 		const t = manySetup();
 		let n = 0;
@@ -240,7 +240,7 @@ describe('CloudService.shareMany (12.3, D-43)', () => {
 	});
 });
 
-describe('error messages say what to do next (12.4)', () => {
+describe('error messages say what to do next', () => {
 	it.each([
 		[new LuminApiError(429, 'rate_limited', '', 30), 'Try again in 30 seconds.'],
 		[new LuminApiError(429, 'rate_limited', '', null), 'Try again in a minute.'],

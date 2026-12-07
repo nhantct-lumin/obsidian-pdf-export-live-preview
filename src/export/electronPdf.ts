@@ -1,3 +1,4 @@
+import { TEXT } from '../shared/text';
 import { Platform } from 'obsidian';
 import type { PrintOptions } from '../shared/exportHtml';
 
@@ -58,7 +59,7 @@ function browserWindow(req: NodeRequire): BrowserWindowCtor | null {
 
 export class PdfExportUnavailableError extends Error {
 	constructor() {
-		super('Export to PDF needs the Obsidian desktop app.');
+		super(TEXT.errors.desktopOnly);
 		this.name = 'PdfExportUnavailableError';
 	}
 }

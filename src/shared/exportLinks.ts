@@ -1,9 +1,10 @@
+import { TEXT } from './text';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, sanitizeExportOptions } from './exportOptions';
 import { basename, cleanFolder, exportFileName } from './paths';
 
 /**
  * Which notes each exported PDF came from, and the options used, so the panel
- * can link a PDF to its note and offer **Export again** (D-42). Kept in the
+ * can link a PDF to its note and offer **Export again**. Kept in the
  * plugin's data.json on this device, never in the PDF.
  */
 
@@ -142,14 +143,14 @@ export interface AgainPlan {
  * where the new copy goes. Throws with a message for the notice when it can't.
  */
 export function againPlan(link: ExportLink, exists: (path: string) => boolean): AgainPlan {
-	if (link.selection) throw new Error('This PDF was made from selected text, so it can\'t be exported again. Export the note instead.');
+	if (link.selection) throw new Error(TEXT.notices.fromSelection);
 	const notes = link.notes.filter(exists);
 	const missing = link.notes.filter((n) => !exists(n));
 	if (notes.length === 0) {
 		throw new Error(
 			link.notes.length === 1
-				? `The note "${basename(link.notes[0]!)}" is no longer in the vault, so this PDF can't be exported again.`
-				: 'None of the notes in this PDF are in the vault any more, so it can\'t be exported again.',
+				? TEXT.notices.noteGone(basename(link.notes[0]!))
+				: TEXT.notices.notesGone,
 		);
 	}
 	const i = link.pdf.lastIndexOf('/');

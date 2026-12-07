@@ -20,7 +20,7 @@ import { optionsForNote } from '../src/shared/noteExportOptions';
 const opts = (over: Partial<ExportOptions> = {}): ExportOptions => ({ ...DEFAULT_EXPORT_OPTIONS, ...over });
 const h = (level: number, text: string, id = `h-${text.toLowerCase()}`) => ({ level, text, id });
 
-describe('heading ids (7.1)', () => {
+describe('heading ids', () => {
 	it('makes readable, unique ids', () => {
 		const used = new Set<string>();
 		expect(headingId('Getting started', used)).toBe('h-getting-started');
@@ -33,7 +33,7 @@ describe('heading ids (7.1)', () => {
 	});
 });
 
-describe('table of contents (7.1)', () => {
+describe('table of contents', () => {
 	it('is empty without headings', () => {
 		expect(tocHtml([], 3)).toBe('');
 		expect(tocHtml([h(4, 'Deep')], 3)).toBe('');
@@ -67,7 +67,7 @@ describe('table of contents (7.1)', () => {
 	});
 });
 
-describe('title page (7.2)', () => {
+describe('title page', () => {
 	it('reads title, subtitle, author and date from properties', () => {
 		expect(titlePageInfo({ title: 'Plan', subtitle: 'Draft 2', author: ['Ann', 'Bo'], date: '2026-12-05' }, 'file')).toEqual({
 			title: 'Plan',
@@ -94,7 +94,7 @@ describe('title page (7.2)', () => {
 	});
 });
 
-describe('orientation (7.3)', () => {
+describe('orientation', () => {
 	it('turns /// landscape and /// portrait into markers, not inside code', () => {
 		const md = ['a', '/// landscape', 'b', '```', '/// portrait', '```', '///   Portrait', 'c'].join('\n');
 		const out = applyPageBreaks(md, false);
@@ -144,7 +144,7 @@ describe('assembling the PDF body', () => {
 	});
 });
 
-describe('several notes (7.4)', () => {
+describe('several notes', () => {
 	it('sorts like the file explorer: by path, numbers in order, case ignored', () => {
 		const files = ['b/Note 10.md', 'b/note 2.md', 'a.md', 'B/Note 1.md'].map((path) => ({ path }));
 		expect(sortForExport(files).map((f) => f.path)).toEqual(['a.md', 'B/Note 1.md', 'b/note 2.md', 'b/Note 10.md']);
@@ -175,7 +175,7 @@ describe('new options round-trip', () => {
 	});
 });
 
-describe('more styles (7.5)', () => {
+describe('more styles', () => {
 	it('adds report and large print', () => {
 		expect(EXPORT_STYLES).toEqual(['clean', 'formal', 'compact', 'report', 'large']);
 		expect(sanitizeExportOptions({ style: 'large' }).style).toBe('large');

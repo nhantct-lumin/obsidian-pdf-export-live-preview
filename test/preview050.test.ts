@@ -54,7 +54,7 @@ Text.
 More.
 `;
 
-describe('render once, print many (10.1)', () => {
+describe('render once, print many', () => {
 	it('lists another value for every option', () => {
 		expect(Object.keys(OTHER).sort()).toEqual(Object.keys(DEFAULT_EXPORT_OPTIONS).sort());
 		for (const k of Object.keys(OTHER) as Array<keyof ExportOptions>) expect(OTHER[k]).not.toEqual(DEFAULT_EXPORT_OPTIONS[k]);
@@ -72,7 +72,7 @@ describe('render once, print many (10.1)', () => {
 	});
 });
 
-describe('preview zoom (10.2)', () => {
+describe('preview zoom', () => {
 	const a4 = { width: 595, height: 842 };
 	const a4turned = { width: 842, height: 595 };
 
@@ -115,7 +115,7 @@ describe('preview zoom (10.2)', () => {
 	});
 });
 
-describe('waiting for other plugins (10.3)', () => {
+describe('waiting for other plugins', () => {
 	it('is done once nothing has changed for a moment, and gives up at the deadline', () => {
 		expect(waitState(0, QUIET_MS - 1, 5000)).toBe('wait');
 		expect(waitState(0, QUIET_MS, 5000)).toBe('done');

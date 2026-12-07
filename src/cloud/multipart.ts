@@ -3,7 +3,7 @@
  * ArrayBuffer body and has no FormData support.
  *
  * Nested values use bracket notation (`signers[0][email_address]`,
- * `location[type]`). See docs/DECISIONS.md D-09; this is the single place to
+ * `location[type]`). This is the single place to
  * change if the API expects another convention.
  */
 

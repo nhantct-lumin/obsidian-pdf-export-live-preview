@@ -24,7 +24,7 @@ describe('watermark', () => {
 		expect(pageCss(opts({ watermarkText: '   ' }))).not.toContain('top-left-corner');
 	});
 
-	it('is an image in a margin box of every kind of page, and no element in the note (D-39)', () => {
+	it('is an image in a margin box of every kind of page, and no element in the note', () => {
 		const page = buildDocument('<p>x</p>', 'T', opts({ watermarkText: ' Draft ' }));
 		expect(page).toContain('<div class="lumin-export"><p>x</p></div></body>');
 		const img = images(pageCss(opts({ watermarkText: ' Draft ' })));
@@ -72,7 +72,7 @@ describe('watermark', () => {
 		expect(watermarkSvg(look('Confidential'), { width: 210, height: 297 }, even)).toContain('font-size="23.46"');
 	});
 
-	it('takes its colour, opacity and angle from the options (11.4)', () => {
+	it('takes its colour, opacity and angle from the options', () => {
 		const l = watermarkLook(opts({ watermarkText: 'Draft', watermarkColor: '#c00000', watermarkOpacity: 20, watermarkAngle: -10 }));
 		expect(l).toEqual({ text: 'Draft', color: '#c00000', opacity: 0.2, angle: -10 });
 		const svg = watermarkSvg(l!, { width: 210, height: 297 }, even);
@@ -84,7 +84,7 @@ describe('watermark', () => {
 		expect(watermarkLook(opts())).toBeNull();
 	});
 
-	it('can be an image from the vault, in the middle of the page, with or without text (11.4)', () => {
+	it('can be an image from the vault, in the middle of the page, with or without text', () => {
 		const data = 'data:image/png;base64,AAAA';
 		expect(watermarkLook(opts(), data)).toMatchObject({ text: '', image: data });
 		const svg = watermarkSvg(look('', { image: data, opacity: 0.15 }), { width: 210, height: 297 }, even);

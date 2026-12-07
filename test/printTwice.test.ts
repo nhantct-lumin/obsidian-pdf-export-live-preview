@@ -42,7 +42,7 @@ beforeEach(() => {
 	vi.mocked(readPrintedPages).mockReset();
 });
 
-describe('printing twice for page numbers (11.1, 11.2)', () => {
+describe('printing twice for page numbers', () => {
 	it('prints once when nothing needs the first print', async () => {
 		const { exporter, file } = setup();
 		await exporter.build(file, opts());
@@ -88,7 +88,7 @@ describe('printing twice for page numbers (11.1, 11.2)', () => {
 	});
 });
 
-describe('watermark image (11.4)', () => {
+describe('watermark image', () => {
 	it('is read from the vault and put in the page as a data: URL', async () => {
 		const { exporter, file } = setup({}, { 'Assets/logo.png': { size: 3, extension: 'png' } });
 		const html = decode(await exporter.build(file, opts({ watermarkImage: 'Assets/logo.png' })));
@@ -103,7 +103,7 @@ describe('watermark image (11.4)', () => {
 	});
 });
 
-describe('PDF details (11.6)', () => {
+describe('PDF details', () => {
 	it('takes the language from the note\'s properties', async () => {
 		const { exporter, file } = setup({ lang: 'vi', author: 'Ann' });
 		const html = decode(await exporter.build(file, opts()));

@@ -6,7 +6,7 @@ import { FREE_UPLOAD_BYTES, ImageBudget, MAX_IMAGE_BYTES, MAX_IMAGES_TOTAL_BYTES
 
 const MB = 1024 * 1024;
 
-describe('diagramLabel (13.1)', () => {
+describe('diagramLabel', () => {
 	it('names the kind of diagram', () => {
 		expect(diagramLabel('flowchart-v2')).toBe('Flowchart diagram');
 		expect(diagramLabel('sequence')).toBe('Sequence diagram');
@@ -24,7 +24,7 @@ describe('diagramLabel (13.1)', () => {
 	});
 });
 
-describe('labelDiagrams (13.1)', () => {
+describe('labelDiagrams', () => {
 	it('makes a Mermaid diagram one image with a label', () => {
 		const out = labelDiagrams('<svg id="m1" role="graphics-document document" aria-roledescription="flowchart-v2" viewBox="0 0 10 10"><g></g></svg>');
 		expect(out).toContain('role="img"');
@@ -59,7 +59,7 @@ describe('labelDiagrams (13.1)', () => {
 	});
 });
 
-describe('ImageBudget (13.5)', () => {
+describe('ImageBudget', () => {
 	it('takes images up to the limits', () => {
 		const budget = new ImageBudget();
 		expect(budget.take(10 * MB)).toEqual({ ok: true });
@@ -93,7 +93,7 @@ describe('ImageBudget (13.5)', () => {
 	});
 });
 
-describe('sizeNotes and leftOutNotice (13.5)', () => {
+describe('sizeNotes and leftOutNotice', () => {
 	it('says nothing for a small PDF with every image', () => {
 		expect(sizeNotes(MB, 0)).toBe('');
 		expect(leftOutNotice(0)).toBeNull();
@@ -112,7 +112,7 @@ describe('sizeNotes and leftOutNotice (13.5)', () => {
 	});
 });
 
-describe('right-to-left text in the page CSS (13.4)', () => {
+describe('right-to-left text in the page CSS', () => {
 	const html = buildDocument('<p dir="auto">שלום</p>', 't', DEFAULT_EXPORT_OPTIONS);
 
 	it('aligns paragraphs and table cells to the start of the line, not the left', () => {
@@ -126,7 +126,7 @@ describe('right-to-left text in the page CSS (13.4)', () => {
 	});
 });
 
-describe('tabStep (13.2)', () => {
+describe('tabStep', () => {
 	it('moves to the next and previous tab, wrapping around', () => {
 		expect(tabStep('ArrowRight', 0, 3)).toBe(1);
 		expect(tabStep('ArrowRight', 2, 3)).toBe(0);

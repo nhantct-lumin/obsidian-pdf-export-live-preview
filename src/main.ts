@@ -20,7 +20,7 @@ import { sortForExport } from './shared/documentParts';
 import { type NoteExportOptions, optionsForNote } from './shared/noteExportOptions';
 import { STATE_LABEL, canCancel, canDownload, canRefresh, canSend, canShare } from './shared/state';
 import type { TrackingRecord } from './shared/types';
-import { type LuminSettings, sanitizeSettings } from './settings';
+import { type LuminSettings, SETTINGS_VERSION, sanitizeSettings, unknownFields } from './settings';
 import { BatchExportModal } from './ui/batchExportModal';
 import { ConfirmModal } from './ui/confirmModal';
 import { ConnectModal } from './ui/connectModal';
@@ -32,6 +32,8 @@ import { UploadConfirmModal, UploadManyConfirmModal } from './ui/uploadConfirmMo
 
 export default class LuminPlugin extends Plugin {
 	settings!: LuminSettings;
+	/** Fields in data.json this version doesn't know (from a newer version), kept when saving. */
+	private otherData: Record<string, unknown> = {};
 	vaultPort!: ObsidianVaultPort;
 	store!: TrackingStore;
 	client!: LuminClient;
@@ -39,7 +41,9 @@ export default class LuminPlugin extends Plugin {
 	poller!: StatusPoller;
 
 	async onload(): Promise<void> {
-		this.settings = sanitizeSettings(await this.loadData());
+		const stored: unknown = await this.loadData();
+		this.settings = sanitizeSettings(stored);
+		this.otherData = unknownFields(stored);
 		this.vaultPort = new ObsidianVaultPort(this.app);
 		this.store = new TrackingStore(this.vaultPort, () => this.settings.trackingFolder);
 
@@ -77,7 +81,7 @@ export default class LuminPlugin extends Plugin {
 		});
 
 		this.registerView(VIEW_TYPE_LUMIN, (leaf) => new LuminView(leaf, this.viewHost()));
-		this.addRibbonIcon('file-signature', 'Open Lumin panel', () => void this.activateView());
+		this.addRibbonIcon('file-signature', TEXT.notices.ribbon, () => void this.activateView());
 		this.addSettingTab(new LuminSettingTab(this.app, this));
 		this.registerCommands();
 		this.registerFileMenu();
@@ -104,7 +108,7 @@ export default class LuminPlugin extends Plugin {
 	}
 
 	async saveSettings(): Promise<void> {
-		await this.saveData({ ...this.settings, exports: serializeExportLinks(this.settings.exports) });
+		await this.saveData({ ...this.otherData, ...this.settings, exports: serializeExportLinks(this.settings.exports), dataVersion: SETTINGS_VERSION });
 	}
 
 	async reloadTracking(): Promise<void> {
@@ -120,7 +124,7 @@ export default class LuminPlugin extends Plugin {
 		}
 		const dropped = await this.store.handleDelete(path);
 		if (dropped && !dropped.sourceMissing) {
-			new Notice(`Tracking note deleted. "${dropped.sourcePath.split('/').pop() ?? dropped.sourcePath}" now shows as Local. Its copy in Lumin wasn't deleted.`);
+			new Notice(TEXT.notices.trackingDeleted(dropped.sourcePath.split('/').pop() ?? dropped.sourcePath));
 		}
 	}
 
@@ -208,7 +212,7 @@ export default class LuminPlugin extends Plugin {
 		});
 	}
 
-	/** Send, cancel, refresh and download. Registered only while signing is on (D-28). */
+	/** Send, cancel, refresh and download. Registered only while signing is on. */
 	private registerSigningCommands(): void {
 		this.addCommand({
 			id: 'send-for-signature',
@@ -451,8 +455,8 @@ export default class LuminPlugin extends Plugin {
 		const exporter = this.pdfExporter();
 		let stopped = false;
 		const message = createFragment((f) => {
-			f.appendText(`Exporting "${file.basename}" to PDF… `);
-			const stop = f.createEl('button', { text: 'Stop' });
+			f.appendText(TEXT.notices.exporting(file.basename));
+			const stop = f.createEl('button', { text: TEXT.notices.stop });
 			stop.addEventListener('click', () => {
 				stopped = true;
 			});
@@ -483,28 +487,28 @@ export default class LuminPlugin extends Plugin {
 		return new PdfExporter(this.app, () => this.settings.exportCss);
 	}
 
-	/** The remembered options, changed by the note's own `pdf_` properties (D-37). */
+	/** The remembered options, changed by the note's own `pdf_` properties. */
 	private exportOptionsFor(file: TFile): NoteExportOptions {
 		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
 		return optionsForNote(fm, this.settings.exportOptions, this.settings.exportPresets);
 	}
 
 	/**
-	 * Export again (D-42): the PDF's notes, with the options it was made with
+	 * Export again: the PDF's notes, with the options it was made with
 	 * and their current `pdf_` properties, saved next to it as a new copy.
 	 */
 	async exportAgain(pdfPath: string): Promise<void> {
 		const link = linkFor(this.settings.exports, pdfPath);
-		if (!link) throw new Error('This plugin has no record of how this PDF was made, so it can\'t export it again. Export the note instead.');
+		if (!link) throw new Error(TEXT.notices.noRecord);
 		const plan = againPlan(link, (p) => this.app.vault.getFileByPath(p) !== null);
 		const files = plan.notes.map((p) => this.app.vault.getFileByPath(p)).filter((f): f is TFile => f !== null);
 		const exporter = this.pdfExporter();
 		let stopped = false;
-		const what = files.length === 1 ? `"${files[0]!.basename}"` : `${files.length} notes`;
+		const what = files.length === 1 ? `"${files[0]!.basename}"` : TEXT.notices.notesCount(files.length);
 		const notice = new Notice(
 			createFragment((f) => {
-				f.appendText(`Exporting ${what} again… `);
-				f.createEl('button', { text: 'Stop' }).addEventListener('click', () => {
+				f.appendText(TEXT.notices.exportingAgain(what));
+				f.createEl('button', { text: TEXT.notices.stop }).addEventListener('click', () => {
 					stopped = true;
 				});
 			}),
@@ -529,7 +533,7 @@ export default class LuminPlugin extends Plugin {
 			const path = await exporter.saveAs(plan.folder, plan.name, bytes);
 			this.noticeLeftOut(imagesLeftOut);
 			if (plan.missing.length > 0) {
-				new Notice(`Left out ${plan.missing.length === 1 ? 'a note that is' : `${plan.missing.length} notes that are`} no longer in the vault: ${plan.missing.map(basename).join(', ')}.`, 0);
+				new Notice(TEXT.notices.notesLeftOut(plan.missing.length, plan.missing.map(basename).join(', ')), 0);
 			}
 			this.exported(path, { ...link, pdf: path, notes: plan.notes, options });
 		} catch (e) {
@@ -540,13 +544,13 @@ export default class LuminPlugin extends Plugin {
 		}
 	}
 
-	/** Says, in a notice that stays, how many images an export left out because they were too large (D-44). */
+	/** Says, in a notice that stays, how many images an export left out because they were too large. */
 	private noticeLeftOut(imagesLeftOut: number): void {
 		const text = leftOutNotice(imagesLeftOut);
 		if (text) new Notice(text, 0);
 	}
 
-	/** Remembers which notes a saved PDF came from (D-42). */
+	/** Remembers which notes a saved PDF came from. */
 	private remember(link: NewExportLink, at = new Date().toISOString()): void {
 		this.settings.exports = addExportLink(this.settings.exports, { ...link, at });
 	}
@@ -581,10 +585,10 @@ export default class LuminPlugin extends Plugin {
 		if (!this.cloud.isConnected()) {
 			const connect = await ConfirmModal.ask(
 				this.app,
-				'Upload to Lumin?',
-				`Your PDF was saved to ${path}. Connect your Lumin account to upload it, or upload it later from the Lumin panel.`,
-				'Connect and upload',
-				{ cancelText: 'Not now', cta: true, onNever: () => this.stopAskingAfterExport() },
+				TEXT.notices.uploadTitle,
+				TEXT.notices.savedConnectToUpload(path),
+				TEXT.notices.connectAndUpload,
+				{ cancelText: TEXT.notices.notNow, cta: true, onNever: () => this.stopAskingAfterExport() },
 			);
 			if (connect) this.openConnectModal(() => void this.share(path, { afterExport: true }));
 			return;
@@ -608,20 +612,20 @@ export default class LuminPlugin extends Plugin {
 		void this.share(path);
 	}
 
-	/** Upload several Local PDFs from the panel after one confirmation (D-43). Connects first if needed. */
+	/** Upload several Local PDFs from the panel after one confirmation. Connects first if needed. */
 	uploadMany(paths: string[]): void {
 		const go = async (): Promise<void> => {
 			const r = await this.run(() => this.cloud.shareMany(paths));
 			if (!r) return;
 			const n = r.uploaded.length;
 			if (!r.confirmed) {
-				if (r.skipped.length > 0) new Notice(`Nothing to upload. ${describeLeftOut(r.skipped)}`, 0);
+				if (r.skipped.length > 0) new Notice(TEXT.notices.nothingToUpload(describeLeftOut(r.skipped)), 0);
 				return;
 			}
-			const parts = [n === 0 ? 'Nothing was uploaded.' : `Uploaded ${n} ${n === 1 ? 'PDF' : 'PDFs'} to ${r.location ?? 'Lumin'}.`];
+			const parts = [n === 0 ? TEXT.notices.nothingUploaded : TEXT.notices.uploadedMany(n, r.location ?? 'Lumin')];
 			for (const f of r.failed.slice(0, 3)) parts.push(`${basename(f.path)}: ${f.message}`);
-			if (r.failed.length > 3) parts.push(`${r.failed.length - 3} more failed.`);
-			if (r.notTried.length > 0) parts.push(`Not tried: ${r.notTried.length} more. Upload them again when the problem above is fixed.`);
+			if (r.failed.length > 3) parts.push(TEXT.notices.moreFailed(r.failed.length - 3));
+			if (r.notTried.length > 0) parts.push(TEXT.notices.notTried(r.notTried.length));
 			new Notice(parts.join(' '), r.failed.length > 0 ? 0 : undefined);
 		};
 		if (!this.cloud.isConnected()) {
@@ -661,7 +665,7 @@ export default class LuminPlugin extends Plugin {
 		if (!form) return;
 		const r = await this.run(() => this.cloud.sendForSignature(path, form));
 		if (r) {
-			new Notice(`Sent for signature to ${form.signers.length} ${form.signers.length === 1 ? 'signer' : 'signers'}.`);
+			new Notice(TEXT.notices.sent(form.signers.length));
 			this.restartPolling();
 		}
 	}
@@ -669,38 +673,36 @@ export default class LuminPlugin extends Plugin {
 	async cancel(r: TrackingRecord): Promise<void> {
 		const ok = await ConfirmModal.ask(
 			this.app,
-			'Cancel signature request?',
-			`Signers will no longer be able to sign "${r.title ?? r.sourcePath}". This can't be undone.`,
-			'Cancel request',
+			TEXT.notices.cancelSignatureTitle,
+			TEXT.notices.cancelSignatureBody(r.title ?? r.sourcePath),
+			TEXT.notices.cancelRequest,
 		);
 		if (!ok) return;
 		const updated = await this.run(() => this.cloud.cancel(r));
-		if (updated) new Notice('Signature request canceled.');
+		if (updated) new Notice(TEXT.notices.canceled);
 	}
 
 	async refresh(r: TrackingRecord): Promise<void> {
 		const next = await this.run(() => this.cloud.refresh(r));
-		if (next) new Notice(next.status === r.status ? 'Status is unchanged.' : `Status: ${STATE_LABEL[next.status].toLowerCase()}.`);
+		if (next) new Notice(next.status === r.status ? TEXT.notices.statusUnchanged : TEXT.notices.status(STATE_LABEL[next.status].toLowerCase()));
 	}
 
 	async refreshAll(): Promise<void> {
 		const pending = this.cloud.pendingRecords().length;
 		if (pending === 0) {
-			new Notice('No documents are out for signature.');
+			new Notice(TEXT.notices.nothingPending);
 			return;
 		}
 		const res = await this.run(() => this.cloud.refreshAll());
 		if (res) {
-			const parts = [`Checked ${pending} ${pending === 1 ? 'request' : 'requests'}`, `${res.updated} updated`];
-			if (res.failed > 0) parts.push(`${res.failed} failed`);
-			new Notice(`${parts.join(', ')}.`);
+			new Notice(TEXT.notices.checked(pending, res.updated, res.failed));
 		}
 	}
 
 	async download(r: TrackingRecord): Promise<void> {
 		const next = await this.run(() => this.cloud.downloadSigned(r));
 		if (next?.signedCopyPath) {
-			new Notice(`Signed copy saved to ${next.signedCopyPath}.`);
+			new Notice(TEXT.notices.signedSaved(next.signedCopyPath));
 			await this.openFile(next.signedCopyPath);
 		}
 	}
@@ -736,7 +738,7 @@ export default class LuminPlugin extends Plugin {
 				...(canExportPdf() ? { exportAgain: (path: string) => void this.run(() => this.exportAgain(path)) } : {}),
 				view: (r) => this.openInLumin(r),
 				newVersion: (r) => this.newVersion(r),
-				// Without these the panel shows no signing action (D-28).
+				// Without these the panel shows no signing action.
 				...(FEATURES.signing
 					? {
 							send: (path: string) => void this.send(path),
@@ -785,6 +787,5 @@ export default class LuminPlugin extends Plugin {
 /** "Left out: a.pdf (already uploaded); b.pdf (no longer in the vault)." */
 function describeLeftOut(skipped: ReadonlyArray<{ path: string; reason: string }>): string {
 	const shown = skipped.slice(0, 3).map((s) => `${basename(s.path)} (${s.reason})`);
-	const more = skipped.length > shown.length ? `, and ${skipped.length - shown.length} more` : '';
-	return `Left out: ${shown.join('; ')}${more}.`;
+	return TEXT.notices.leftOutList(shown.join('; '), skipped.length - shown.length);
 }

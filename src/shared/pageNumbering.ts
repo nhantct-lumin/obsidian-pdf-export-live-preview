@@ -1,5 +1,5 @@
 /**
- * Page numbers that Chromium can't work out in one pass (D-41): the page each
+ * Page numbers that Chromium can't work out in one pass: the page each
  * contents entry points to, and the page total when the numbering starts after
  * the title page or the contents. The export prints once, reads where the
  * headings landed, and prints again with the numbers filled in. Pure, no Obsidian.

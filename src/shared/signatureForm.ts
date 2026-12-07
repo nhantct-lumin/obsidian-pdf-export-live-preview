@@ -1,3 +1,5 @@
+import { TEXT } from './text';
+
 /** The "Send for signature" form and its validation (pure, no network). */
 
 export interface SignerForm {
@@ -52,27 +54,27 @@ export function defaultForm(title: string, now: Date): SignatureForm {
 export function validateForm(f: SignatureForm, now: Date): { ok: true; value: ValidatedForm } | { ok: false; errors: string[] } {
 	const errors: string[] = [];
 	const title = f.title.trim();
-	if (title === '') errors.push('Enter a title.');
-	if (title.length > MAX_TITLE) errors.push(`The title must be ${MAX_TITLE} characters or fewer.`);
+	if (title === '') errors.push(TEXT.signatureForm.title);
+	if (title.length > MAX_TITLE) errors.push(TEXT.signatureForm.titleTooLong(MAX_TITLE));
 
 	const signers = f.signers
 		.map((s) => ({ name: s.name.trim(), email: s.email.trim(), order: Math.max(1, Math.round(s.order) || 1) }))
 		.filter((s) => s.name !== '' || s.email !== '');
-	if (signers.length === 0) errors.push('Add at least one signer.');
+	if (signers.length === 0) errors.push(TEXT.signatureForm.noSigners);
 	signers.forEach((s, i) => {
-		if (s.name === '') errors.push(`Signer ${i + 1}: enter a name.`);
-		if (!isEmail(s.email)) errors.push(`Signer ${i + 1}: enter a valid email address.`);
+		if (s.name === '') errors.push(TEXT.signatureForm.name(i + 1));
+		if (!isEmail(s.email)) errors.push(TEXT.signatureForm.email(i + 1));
 	});
 	const emails = signers.map((s) => s.email.toLowerCase());
-	if (new Set(emails).size !== emails.length) errors.push('Each signer needs a different email address.');
+	if (new Set(emails).size !== emails.length) errors.push(TEXT.signatureForm.sameEmail);
 
 	// End of the chosen day, local time.
 	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f.dueDate);
 	let expiresAt: Date | null = null;
-	if (!m) errors.push('Choose a due date.');
+	if (!m) errors.push(TEXT.signatureForm.dueDate);
 	else {
 		expiresAt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59);
-		if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= now.getTime()) errors.push('The due date must be in the future.');
+		if (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= now.getTime()) errors.push(TEXT.signatureForm.duePast);
 	}
 
 	if (errors.length > 0 || !expiresAt) return { ok: false, errors };

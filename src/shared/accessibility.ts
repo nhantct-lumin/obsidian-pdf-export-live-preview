@@ -1,10 +1,10 @@
 /**
  * Small changes to the rendered note so the tagged PDF reads well in a screen
- * reader (step 13.1, D-44). Pure string work on the serialized HTML.
+ * reader. Pure string work on the serialized HTML.
  */
 
 /**
- * Arrow keys in a row of tabs (13.2): the tab to move to, or null when the key
+ * Arrow keys in a row of tabs: the tab to move to, or null when the key
  * isn't one that moves. Wraps around at both ends, like the ARIA tabs pattern.
  */
 export function tabStep(key: string, index: number, count: number): number | null {

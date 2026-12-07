@@ -11,6 +11,7 @@
  * Pure string work, no Obsidian.
  */
 
+import { TEXT } from './text';
 import { escapeHtml } from './html';
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
@@ -30,10 +31,10 @@ function note(text: string): string {
 function imageNote(alt: string): string {
 	// Obsidian's size suffix (`alt|300`) isn't part of the description.
 	const clean = alt.replace(/\|[^|]*$/, '').trim();
-	return note(`Image not included${clean ? `: ${clean}` : ''}`);
+	return note(TEXT.pdf.webImage(clean));
 }
 
-const WEB_CONTENT_NOTE = 'Web content not included';
+const WEB_CONTENT_NOTE = TEXT.pdf.webContent;
 
 /** Runs `fn` over the text outside fenced code blocks and inline code. */
 export function mapOutsideCode(md: string, fn: (text: string) => string): string {
@@ -151,7 +152,7 @@ export function dropEmbeds(md: string, embeds: ReadonlyArray<{ original: string;
 	return mapOutsideCode(md, (text) => {
 		let s = text;
 		for (const e of embeds) {
-			if (e.original) s = s.split(e.original).join(note(`Embedded note not included, it loads content from the web: ${e.name}`));
+			if (e.original) s = s.split(e.original).join(note(TEXT.pdf.webEmbed(e.name)));
 		}
 		return s;
 	});

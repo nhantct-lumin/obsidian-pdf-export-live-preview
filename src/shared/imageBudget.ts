@@ -2,7 +2,7 @@ import { formatBytes } from './paths';
 import { TEXT } from './text';
 
 /**
- * How much image data one export may put in the print page (step 13.5, D-44).
+ * How much image data one export may put in the print page.
  * Images are inlined as base64, so the page holds about 1.3× their size, and
  * Chromium decodes them again to print. In the spike, 122 MB of JPEG photos
  * took 1.35 GB of memory and made a 123 MB PDF; past these limits an image is
