@@ -141,14 +141,14 @@ None of them have a default hotkey.
 │ [▤ Files]  [⟲ Activity]                    │  tabs (D-26)
 ├── Files ───────────────────────────────────┤
 │ [ Search PDFs                          ]   │
-│ (All 5) (Local 3) (Uploaded 2)             │  filter chips (D-29)
+│ (All 5) (Local 3) (Uploaded 2) (Exported 1)│ ☑ ⟳ filter chips (D-29); ☑ pick to upload (D-43)
 │ Local files stay on this device…           │  hint, only when not connected
 │ NDA.pdf                       [View]  ⋯    │  title gets the full width
 │ ⇧ Last uploaded on 2 Dec                   │  label first; tooltip explains (D-29)
 │ Report.pdf                   ⇪ [View]  ⋯   │  ⇪ Upload new version (only when edited)
 │ ⇧ Last uploaded on 28 Nov · Edited since…  │  warning colour (D-27)
 │ Lease.pdf                     [Upload] ⋯   │
-│ ▭ Local · Vault root                       │  label and folder
+│ ▭ Local · Vault root                       │  label and folder, or "Exported from <note>" (D-42)
 │ ~~Old.pdf~~                   [View]  ⋯    │
 │ ⇧ Last uploaded on 1 Nov · Local file del… │
 ├── Activity ────────────────────────────────┤
@@ -180,10 +180,14 @@ Main button: **Upload** for Local (connects first if needed, then the upload con
 | Cancel signature request | `canCancel` |
 | Upload new version | Uploaded, local file exists; disabled while out for signature ([D-27](DECISIONS.md#d-27)). Says "(no changes found)" only when the snapshot matches, not for notes without one |
 | Open tracking note | Uploaded |
+| Open note (or "Open note: <name>" for each note of a combined PDF, up to 5) | The plugin exported the PDF on this device ([D-42](DECISIONS.md#d-42)) |
+| Export again | As above, and not made from a selection, on desktop |
+
+**Picking PDFs to upload** ([D-43](DECISIONS.md#d-43)): the check-list icon in the toolbar (shown when there is a Local PDF) turns each row into a check box; only Local PDFs that exist can be ticked, others are dimmed with "Use Upload new version". A bar under the list shows "Pick Local PDFs to upload" or "{n} selected", **Select all** / **Clear** (the Local PDFs shown by the filter and search), **Cancel** and **Upload {n}**. **Upload** opens one confirmation, "Upload {n} PDFs to Lumin?": the files with their sizes and the total, the workspace, **Save to**, any file uploaded before ("Uploaded before on {date}. This makes another copy in Lumin."), and the files left out with the reason. After the uploads, one notice: "Uploaded {n} PDFs to {place}." plus each failure with its reason, and "Not tried: {n} more…" when an error stopped the rest.
 
 Clicking the row opens the PDF, or the tracking note if the PDF was deleted.
 
-Empty states: "No PDFs in this vault yet. Export a note with "Export to PDF (Advanced)" or add a PDF." / "No matching PDFs." / "Nothing uploaded yet. Upload a PDF to see it here." (Uploaded filter) / "Every PDF has been uploaded to Lumin." (Local filter).
+Empty states: "No PDFs in this vault yet. Export a note with "Export to PDF (Advanced)" or add a PDF." / "No matching PDFs." / "Nothing uploaded yet. Upload a PDF to see it here." (Uploaded filter) / "No PDFs exported on this device yet, or they were moved out of the vault." (Exported filter) / "Every PDF has been uploaded to Lumin." (Local filter).
 
 ### 6.2 Flows
 

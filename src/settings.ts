@@ -3,6 +3,7 @@
  * Obsidian's SecretStorage (see src/cloud/credentials.ts).
  */
 import { type ActivityEntry, sanitizeActivity } from './shared/activity';
+import { type ExportLink, sanitizeExportLinks } from './shared/exportLinks';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, sanitizeExportOptions } from './shared/exportOptions';
 import { type ExportPreset, sanitizePresets } from './shared/exportPresets';
 import { cleanFolder } from './shared/paths';
@@ -74,6 +75,8 @@ export interface LuminSettings {
 	exportPresets: ExportPreset[];
 	/** Activity log for the panel, newest first. On this device only; no signer details. */
 	activity: ActivityEntry[];
+	/** Which notes each exported PDF came from, and the options used (D-42). On this device only. */
+	exports: ExportLink[];
 }
 
 export const DEFAULT_SETTINGS: LuminSettings = {
@@ -92,6 +95,7 @@ export const DEFAULT_SETTINGS: LuminSettings = {
 	exportCss: '',
 	exportPresets: [],
 	activity: [],
+	exports: [],
 };
 
 export const MAX_EXPORT_CSS_LENGTH = 20000;
@@ -100,7 +104,7 @@ export const MIN_POLL_MINUTES = 1;
 
 /** Merges stored data over defaults and drops unknown or invalid fields. */
 export function sanitizeSettings(raw: unknown): LuminSettings {
-	const s: LuminSettings = { ...DEFAULT_SETTINGS, exportOptions: sanitizeExportOptions(null), exportPresets: [], activity: [] };
+	const s: LuminSettings = { ...DEFAULT_SETTINGS, exportOptions: sanitizeExportOptions(null), exportPresets: [], activity: [], exports: [] };
 	if (!raw || typeof raw !== 'object') return s;
 	const r = raw as Record<string, unknown>;
 	if (r.environment === 'production' || r.environment === 'sandbox') s.environment = r.environment;
@@ -125,5 +129,6 @@ export function sanitizeSettings(raw: unknown): LuminSettings {
 	if (typeof r.exportCss === 'string') s.exportCss = r.exportCss.slice(0, MAX_EXPORT_CSS_LENGTH);
 	s.exportPresets = sanitizePresets(r.exportPresets);
 	s.activity = sanitizeActivity(r.activity);
+	s.exports = sanitizeExportLinks(r.exports);
 	return s;
 }

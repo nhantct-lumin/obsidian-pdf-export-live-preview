@@ -18,9 +18,9 @@ _Last updated: 2026-12-07 · branch `main`_
 | Manual checklist ([TESTING.md](TESTING.md)) | ✅ Closed 2026-12-04 (step 2) |
 | Open product/API questions | ✅ No longer gate the release (step 3 closed 2026-12-04). Unanswered ones stay listed in [PRD §10](PRD.md#10-open-questions) for the backlog |
 | Repository | ✅ Published from [nhantct-lumin/obsidian-pdf-export-live-preview](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview) (public, renamed from `nhantct-lumin/lumin-for-obsidian`). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
-| Release | ✅ [0.6.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.6.0) published 2026-12-07 (document features: step 11). Earlier: [0.5.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.5.0) published 2026-12-07 (preview and everyday speed: step 10). Earlier: [0.4.1](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.1) published 2026-12-07 (manual checks passed, watermark on turned pages: step 9). Earlier: [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
+| Release | ✅ [0.7.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.7.0) published 2026-12-07 (panel and upload: step 12). Earlier: [0.6.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.6.0) published 2026-12-07 (document features: step 11). Earlier: [0.5.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.5.0) published 2026-12-07 (preview and everyday speed: step 10). Earlier: [0.4.1](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.1) published 2026-12-07 (manual checks passed, watermark on turned pages: step 9). Earlier: [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
 | Directory submission | ✅ Submitted on community.obsidian.md (2026-12-04) |
-| Next | 📝 0.7.0: panel and upload (step 12 in [Roadmap to 1.0.0](#roadmap-to-100)) |
+| Next | 📝 0.8.0: accessibility, languages and compatibility (step 13 in [Roadmap to 1.0.0](#roadmap-to-100)) |
 
 ## Phases (done)
 
@@ -255,14 +255,20 @@ Goal: close the gaps that 0.2.0 to 0.4.0 wrote down as "known gap" or "not done"
 
 **Done when** the fidelity note and a title page + contents document export with nothing in [TESTING.md](TESTING.md) marked as a known gap, or the gap has a decision entry saying it stays.
 
-### 12. Release 0.7.0 · Panel and upload — owner: dev
+### 12. Release 0.7.0 · Panel and upload — owner: dev · ✅ released 2026-12-07
 
 Goal: the other half of the plugin gets the same care as the export. Scope to confirm from user issues; anything the Lumin API unlocks by then (see [Parked](#parked-not-startable-by-the-team-alone)) goes in here first.
 
-- [ ] **12.1 Export again (M).** A PDF made by the plugin remembers its note and options, and the panel offers **Export again**, which makes a new copy and never overwrites. Needs a decision entry on where that link is kept.
-- [ ] **12.2 Exported PDFs in the panel (S).** A filter for PDFs the plugin exported, and a link from a row to its note.
-- [ ] **12.3 Upload several PDFs (M).** Select rows and upload them with one confirmation that lists every file, size and destination. Each still needs its own `UploadGate` ticket.
-- [ ] **12.4 Error messages people hit (S–M).** Go through upload failures reported in issues and in the integration test, and make each notice say what to do next.
+> ✅ Released as [0.7.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.7.0) on 2026-12-07, after T-13.1 to T-13.6 in [TESTING.md](TESTING.md) were reported passing in Obsidian that day. The repository had no issues, and no API change unlocked a parked item, so the scope is the four items below. Decisions: [D-42](DECISIONS.md#d-42) (where the link to the note is kept) and [D-43](DECISIONS.md#d-43) (several uploads).
+
+- [x] **12.1 Export again (M).** A PDF made by the plugin remembers its note and options, and the panel offers **Export again**, which makes a new copy and never overwrites. Needs a decision entry on where that link is kept.
+  - Done in code, waiting for T-13.1 and T-13.2: the link is kept in `data.json` ([D-42](DECISIONS.md#d-42)), `src/shared/exportLinks.ts`. Every way of exporting records it; renames and moves follow it.
+- [x] **12.2 Exported PDFs in the panel (S).** A filter for PDFs the plugin exported, and a link from a row to its note.
+  - Done in code, waiting for T-13.3: an **Exported** chip, "Exported from <note>" on the row's line, **⋯ → Open note**.
+- [x] **12.3 Upload several PDFs (M).** Select rows and upload them with one confirmation that lists every file, size and destination. Each still needs its own `UploadGate` ticket.
+  - Done in code, waiting for T-13.4 and T-13.5: `UploadGate.approveMany`, `CloudService.shareMany`, `UploadManyConfirmModal` ([D-43](DECISIONS.md#d-43)). Up to 50 files; the confirmation can't be turned off.
+- [x] **12.4 Error messages people hit (S–M).** Go through upload failures reported in issues and in the integration test, and make each notice say what to do next.
+  - Done in code, waiting for T-13.6. There were no issues to go through, so this went through every message `describeError` gives instead: rate limits say when to try again (from `Retry-After`), a refused file says to check that the PDF opens, a missing document says to upload again, an unreadable reply says to report it, a moved file is named.
 
 **Done when** T-9.x and the Phase 2 checks pass again, and rule 5 in [AGENTS.md](../AGENTS.md) still holds for every upload path.
 

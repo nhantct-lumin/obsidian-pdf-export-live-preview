@@ -52,10 +52,36 @@ export interface UploadPlan {
  */
 export type ConfirmFn = (plan: Readonly<UploadPlan>) => Promise<boolean | UploadDestination>;
 
+/** One file in an upload of several (D-43). */
+export interface UploadManyItem {
+	filePath: string;
+	fileName: string;
+	size: number;
+	/** When this file was last uploaded from this device, if it was (ISO). */
+	previousUploadAt?: string;
+}
+
+/** Several Local PDFs uploaded to one place after one confirmation (D-43). */
+export interface UploadManyPlan {
+	items: UploadManyItem[];
+	workspace: CachedWorkspace;
+	destination: UploadDestination;
+	destinationChoices: UploadDestination[];
+	/** Files that were picked but are left out, with the reason, to show in the confirmation. */
+	skipped: Array<{ fileName: string; reason: string }>;
+}
+
+/** Shows the confirmation for several files. Same answers as `ConfirmFn`. */
+export type ConfirmManyFn = (plan: Readonly<UploadManyPlan>) => Promise<boolean | UploadDestination>;
+
+/** The most files one confirmation can cover. */
+export const MAX_UPLOAD_MANY = 50;
+
 export class UploadGate {
 	constructor(
 		private readonly confirm: ConfirmFn,
 		private readonly options: () => { confirmShareUploads: boolean },
+		private readonly confirmMany?: ConfirmManyFn,
 	) {}
 
 	/** Returns a ticket if the user approved (or approval is not required), else null. */
@@ -78,10 +104,7 @@ export class UploadGate {
 			if (answer === false) return null;
 			if (answer !== true) {
 				if (!plan.uploadToWorkspace) throw new GateError('Nothing is uploaded, so there is no destination to choose.');
-				const key = destinationKey(answer);
-				const allowed = [plan.destination, ...plan.destinationChoices].find((d) => destinationKey(d) === key);
-				if (!allowed) throw new GateError('The chosen destination was not offered.');
-				destination = allowed;
+				destination = chosen(plan, answer);
 			}
 		}
 		return issueTicket({
@@ -95,4 +118,48 @@ export class UploadGate {
 			destination: plan.uploadToWorkspace ? destination : null,
 		});
 	}
+
+	/**
+	 * Several files after one confirmation that lists them all (D-43). Always
+	 * asks, whatever **Confirm before uploading** says. Returns one ticket per
+	 * file, in the order given, or null if the user cancels.
+	 */
+	async approveMany(plan: UploadManyPlan): Promise<GateTicket[] | null> {
+		if (!this.confirmMany) throw new GateError('Uploading several files needs a confirmation.');
+		if (plan.items.length === 0) throw new GateError('Nothing to upload.');
+		if (plan.items.length > MAX_UPLOAD_MANY) throw new GateError(`Up to ${MAX_UPLOAD_MANY} files can be uploaded at once.`);
+		if (new Set(plan.items.map((i) => i.filePath)).size !== plan.items.length) throw new GateError('A file is listed twice.');
+		const big = plan.items.find((i) => i.size > MAX_UPLOAD_BYTES);
+		if (big) throw new FileTooLargeError(big.size, MAX_UPLOAD_BYTES);
+		const answer = await this.confirmMany(
+			Object.freeze({
+				...plan,
+				items: plan.items.map((i) => ({ ...i })),
+				destinationChoices: plan.destinationChoices.map((d) => ({ ...d })),
+				skipped: plan.skipped.map((s) => ({ ...s })),
+			}),
+		);
+		if (answer === false) return null;
+		const destination = answer === true ? plan.destination : chosen(plan, answer);
+		return plan.items.map((i) =>
+			issueTicket({
+				kind: 'share',
+				filePath: i.filePath,
+				fileName: i.fileName,
+				size: i.size,
+				workspaceId: plan.workspace.id,
+				recipients: [],
+				includesWorkspaceUpload: true,
+				destination,
+			}),
+		);
+	}
+}
+
+/** The destination picked in a confirmation, which must be one it offered. */
+function chosen(plan: { destination: UploadDestination; destinationChoices: UploadDestination[] }, answer: UploadDestination): UploadDestination {
+	const key = destinationKey(answer);
+	const allowed = [plan.destination, ...plan.destinationChoices].find((d) => destinationKey(d) === key);
+	if (!allowed) throw new GateError('The chosen destination was not offered.');
+	return allowed;
 }

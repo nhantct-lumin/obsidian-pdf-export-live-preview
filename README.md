@@ -81,11 +81,15 @@ After the export, a window asks whether to upload the PDF to Lumin now, or **Not
 
 Open it from the ribbon icon or with **Open panel**. It has two tabs.
 
-**Files**: every PDF in your vault in one list, newest activity first. Filter by **All**, **Local** or **Uploaded**, or search by name.
+**Files**: every PDF in your vault in one list, newest activity first. Filter by **All**, **Local**, **Uploaded** or **Exported** (PDFs this plugin exported on this device), or search by name.
 
-- **Local · <folder>**: only in this vault. Main button: **Upload**.
+- **Local · <folder>**, or **Local · Exported from <note>** for a PDF the plugin made: only in this vault. Main button: **Upload**.
 - **Last uploaded on <date>**: a copy was uploaded to Lumin on that date, plus **Edited since upload** if the file changed afterwards. Main button: **View** opens that copy; hover it to see which upload it is. Notes from older versions may show just **Uploaded** when the date wasn't recorded.
-- **⋯** has the rest: open the PDF, upload a new version, open the tracking note.
+- **⋯** has the rest: open the PDF, open the note it was exported from, **Export again**, upload a new version, open the tracking note.
+
+**Export again** makes a new PDF from the same note with the options it was made with (the note's current `pdf_` properties still apply), saved next to the old PDF as a new copy. The plugin remembers which note each PDF came from in its own data on this device, not in the PDF; PDFs exported elsewhere or before 0.7.0 don't have it. A PDF exported from selected text has no **Export again**.
+
+**Upload several PDFs**: select the check-list icon above the list, tick the Local PDFs you want (or **Select all**), then **Upload**. One confirmation lists every file and its size, the workspace and where they go; it is always shown. If Lumin refuses one file the others still go, and a notice at the end says what was uploaded and what wasn't.
 
 Hover a label for details. Uploaded documents whose local file was deleted stay in the list, struck through.
 
@@ -140,8 +144,9 @@ The notes stay readable if you remove the plugin. Renaming or moving a PDF updat
 
 - **Which files are sent to Lumin, and when** (a copy is uploaded; the file in your vault stays as it is):
   - **Upload**: the one PDF you picked, after you confirm. You can turn this confirmation off in settings, except after an export, for a new version, and for a file that was uploaded before.
+  - **Upload several**: the PDFs you ticked, after one confirmation that lists them all. This confirmation can't be turned off.
   - **Never sent**: your notes, tracking notes, other files and vault structure.
-- **File list.** To show every PDF in one panel, the plugin reads the list of files in your vault (names, sizes and dates, through `vault.getFiles()`) and keeps the PDFs. This stays on your device. It doesn't read the contents of your notes, and the list is never sent anywhere.
+- **File list.** To show every PDF in one panel, the plugin reads the list of files in your vault (names, sizes and dates, through `vault.getFiles()`) and keeps the PDFs. This stays on your device. It doesn't read the contents of your notes, and the list is never sent anywhere. Which note each exported PDF came from, and the options used, are kept in the plugin's `data.json` on this device, never in the PDF.
 - **No telemetry.** The plugin collects no usage data and does not update itself.
 - **Your API key** is stored in Obsidian's secret storage on this device. It is never written to your vault or to the plugin's `data.json`. **Disconnect account** removes it.
 

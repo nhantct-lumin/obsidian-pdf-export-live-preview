@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-42**
+**Next ID: D-44**
 
 ## Index
 
@@ -396,3 +396,23 @@ Each entry records a choice that the code alone doesn't explain, especially wher
   - **Heading order.** Headings get `overflow: clip` instead of `contain: paint`. Both stop Chromium tagging a heading pushed to the next page twice (its bookmark read "4. Callouts4. Callouts"), but paint containment also put every heading's text after its section's text in the PDF's text, so copying or reading it aloud came out in the wrong order. Measured on a 60-section test: 9 doubled bookmarks with neither, 0 with either; 45 to 60 headings out of order with `contain: paint` or `contain: layout`, 0 with `overflow: clip`.
   - **Watermark under blocks.** The watermark (D-39) turned out to be painted under the page's content, so code blocks, tables and callouts hid it. Their backgrounds are now see-through colours that look the same on white paper.
 - **Consequences:** Exports with a contents page or a title page and "of {{total}}" print twice, about 0.5 s more for a short note in the spike; a preview change does too. A PDF with details carries a small update section at its end, which every reader handles. If Obsidian moves or renames its MathJax fonts, math falls back to the 0.5.0 look without an error. Changing the default page 1 changes existing exports with a title page; **Page 1 is → The first page** brings the old numbering back.
+
+<a id="d-42"></a>
+## D-42 · Which note a PDF came from is kept in the plugin's data, not in the PDF
+
+- **Date:** 2026-12-07 · **Status:** Accepted
+- **Context:** Step 12.1 asks for **Export again** on a PDF the plugin made, and 12.2 for a filter of those PDFs and a link to the note. Something has to remember, for each exported PDF, its notes and the options used. Candidates: a hidden entry in the PDF (its Info dictionary, which 0.6.0 already writes), a tracking note, a property or sidecar file next to the PDF, or the plugin's `data.json`.
+- **Decision:** `data.json` keeps an `exports` list (`src/shared/exportLinks.ts`): for each PDF its vault path, the note or notes it came from, the options used, the file name asked for, the time, and whether it was a selection or a combined PDF. At most 200 entries, newest first, like the Activity log. The options are stored as the changes from the defaults, which keeps `data.json` small; an option whose default changes in a later version takes the new default on **Export again**. Vault renames and moves update both the PDF's and the notes' paths, folders included; deleting the PDF drops its entry. A deleted note keeps the entry, and **Export again** then says the note is gone.
+  - Not in the PDF: the PDF is what people upload and send, and the vault path of a note and the export settings are nobody else's business. Reading the panel would also mean opening every PDF.
+  - Not a tracking note or a file next to the PDF: one more file per export in the vault, for something only the plugin reads. Tracking notes stay for uploads (D-29).
+  - **Export again** builds a new PDF from the stored options, with the note's current `pdf_` properties applied on top as in any export (D-37), and saves it next to the old PDF under the name first asked for. `availablePath` picks a free name, so nothing is overwritten. A PDF made from a selection has no **Export again**: the selection is gone. A combined PDF is made again from the notes that still exist; the notice names the ones that are missing.
+- **Consequences:** The link is per device, like the Activity log: PDFs exported on another device, or before 0.7.0, show no note and no **Export again**. If `.obsidian` is synced, the list travels with it. Replacing a PDF by hand with another file of the same name keeps the link; the plugin can't tell.
+
+<a id="d-43"></a>
+## D-43 · Uploading several PDFs: one confirmation, one ticket per file
+
+- **Date:** 2026-12-07 · **Status:** Accepted
+- **Context:** Step 12.3: select rows in the panel and upload them together. Rule 5 in AGENTS.md says every upload needs an `UploadGate` ticket, and a ticket covers one file (D-19).
+- **Decision:** `UploadGate.approveMany` shows one confirmation that lists every file with its size, the total, the workspace and the place to save, and returns one ticket per file, all for the destination picked. Each upload still spends its own ticket, so the client checks every file against what was shown. The confirmation is always shown for several files, even with **Confirm before uploading** off: the list is the point of it. Only Local PDFs can be selected; files over the size limit or no longer in the vault are named in the confirmation as left out. At most 50 files at once.
+  - Files are uploaded one after the other. A file Lumin refuses is reported and the rest continue. A rejected API key, no connection or Lumin limiting requests stops the rest, since they would fail the same way; nothing already uploaded is undone.
+- **Consequences:** One notice at the end says how many were uploaded and which failed, with the reason. Each upload gets its own tracking note and Activity entry, as a single upload does.

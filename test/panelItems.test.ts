@@ -66,7 +66,7 @@ describe('panel list', () => {
 
 	it('filters by zone and search, and counts zones', () => {
 		const items = buildPanelItems(pdfs, [rec('Contracts/NDA.pdf', { title: 'Mutual NDA with Acme' })]);
-		expect(countByZone(items)).toEqual({ all: 3, uploaded: 1, local: 2 });
+		expect(countByZone(items)).toEqual({ all: 3, uploaded: 1, local: 2, exported: 0 });
 		expect(filterItems(items, 'local', '').map((i) => i.path)).toEqual(['Lease.pdf', 'Old/Draft.pdf']);
 		expect(filterItems(items, 'all', 'acme').map((i) => i.path)).toEqual(['Contracts/NDA.pdf']);
 		expect(filterItems(items, 'uploaded', 'lease')).toEqual([]);

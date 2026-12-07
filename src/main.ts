@@ -11,6 +11,8 @@ import { ObsidianVaultPort } from './local/obsidianVaultPort';
 import { isPdfPath, listPdfs } from './local/pdfIndex';
 import { TrackingStore } from './local/trackingStore';
 import { type ActivityEntry, addActivity, lastUploadOf, renameInActivity } from './shared/activity';
+import { type NewExportLink, addExportLink, againPlan, dropExportLinks, linkFor, renameInExportLinks, serializeExportLinks } from './shared/exportLinks';
+import { basename } from './shared/paths';
 import { FEATURES } from './shared/features';
 import { sortForExport } from './shared/documentParts';
 import { type NoteExportOptions, optionsForNote } from './shared/noteExportOptions';
@@ -24,7 +26,7 @@ import { ExportPdfModal } from './ui/exportPdfModal';
 import { LuminView, VIEW_TYPE_LUMIN, type ViewHost } from './ui/luminView';
 import { SendSignatureModal } from './ui/sendSignatureModal';
 import { LuminSettingTab } from './ui/settingsTab';
-import { UploadConfirmModal } from './ui/uploadConfirmModal';
+import { UploadConfirmModal, UploadManyConfirmModal } from './ui/uploadConfirmModal';
 
 export default class LuminPlugin extends Plugin {
 	settings!: LuminSettings;
@@ -47,6 +49,7 @@ export default class LuminPlugin extends Plugin {
 		const gate = new UploadGate(
 			(plan) => UploadConfirmModal.ask(this.app, plan, plan.context === 'export' ? () => this.stopAskingAfterExport() : undefined),
 			() => ({ confirmShareUploads: this.settings.confirmShareUploads }),
+			(plan) => UploadManyConfirmModal.ask(this.app, plan),
 		);
 		this.cloud = new CloudService({
 			client: this.client,
@@ -83,10 +86,10 @@ export default class LuminPlugin extends Plugin {
 				this.app.vault.on('rename', (f, old) => {
 					void this.store.handleRename(f.path, old);
 					const moved = renameInActivity(this.settings.activity, old, f.path);
-					if (moved) {
-						this.settings.activity = moved;
-						void this.saveSettings();
-					}
+					if (moved) this.settings.activity = moved;
+					const links = renameInExportLinks(this.settings.exports, old, f.path);
+					if (links) this.settings.exports = links;
+					if (moved || links) void this.saveSettings();
 				}),
 			);
 			this.registerEvent(this.app.vault.on('delete', (f) => void this.onDelete(f.path)));
@@ -99,7 +102,7 @@ export default class LuminPlugin extends Plugin {
 	}
 
 	async saveSettings(): Promise<void> {
-		await this.saveData(this.settings);
+		await this.saveData({ ...this.settings, exports: serializeExportLinks(this.settings.exports) });
 	}
 
 	async reloadTracking(): Promise<void> {
@@ -108,6 +111,11 @@ export default class LuminPlugin extends Plugin {
 
 	/** A deleted tracking note makes its PDF Local again; say that the copy in Lumin stays. */
 	private async onDelete(path: string): Promise<void> {
+		const links = dropExportLinks(this.settings.exports, path);
+		if (links) {
+			this.settings.exports = links;
+			void this.saveSettings();
+		}
 		const dropped = await this.store.handleDelete(path);
 		if (dropped && !dropped.sourceMissing) {
 			new Notice(`Tracking note deleted. "${dropped.sourcePath.split('/').pop() ?? dropped.sourcePath}" now shows as Local. Its copy in Lumin wasn't deleted.`);
@@ -382,7 +390,7 @@ export default class LuminPlugin extends Plugin {
 				this.settings.exportOptions = o;
 				void this.saveSettings();
 			},
-			(path) => this.exported(path),
+			(path, used) => this.exported(path, { pdf: path, notes: [file.path], ...used }),
 			{
 				exportFolder: this.settings.exportFolder,
 				noteProperties: start.used,
@@ -417,18 +425,20 @@ export default class LuminPlugin extends Plugin {
 			optionsFor: (f) => this.exportOptionsFor(f).options,
 			lastOptions: () => this.settings.exportOptions,
 			exportFolder: this.settings.exportFolder,
-			onDone: (paths, mode, failed) => {
+			onDone: (saved, mode, failed) => {
 				// One combined PDF is handled like any other export: logged, opened, and offered for upload.
-				if (mode === 'combined' && paths.length === 1 && failed.length === 0) {
-					this.exported(paths[0]!);
+				if (mode === 'combined' && saved.length === 1 && failed.length === 0) {
+					this.exported(saved[0]!.pdf, saved[0]);
 					return;
 				}
 				const at = new Date().toISOString();
-				for (const path of paths) this.logActivity({ at, kind: 'exported', path });
+				for (const s of saved) this.remember(s, at);
+				for (const s of saved) this.logActivity({ at, kind: 'exported', path: s.pdf });
+				const paths = saved.map((s) => s.pdf);
 				if (mode === 'combined' && paths[0] && this.settings.openAfterExport) void this.run(() => this.openInNewTab(paths[0]!));
-				const saved = paths.length === 1 ? `PDF saved to ${paths[0]}.` : `${paths.length} PDFs saved.`;
+				const done = paths.length === 1 ? `PDF saved to ${paths[0]}.` : `${paths.length} PDFs saved.`;
 				const problems = failed.length ? ` ${failed.length} could not be exported: ${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '…' : ''}` : '';
-				new Notice(paths.length === 0 && failed.length === 0 ? 'Export stopped. Nothing was saved.' : `${saved}${problems}`, failed.length ? 0 : undefined);
+				new Notice(paths.length === 0 && failed.length === 0 ? 'Export stopped. Nothing was saved.' : `${done}${problems}`, failed.length ? 0 : undefined);
 			},
 		}).open();
 	}
@@ -446,10 +456,11 @@ export default class LuminPlugin extends Plugin {
 		});
 		const notice = new Notice(message, 0);
 		try {
-			const bytes = await exporter.build(file, this.exportOptionsFor(file).options, { stopped: () => stopped });
+			const options = this.exportOptionsFor(file).options;
+			const bytes = await exporter.build(file, options, { stopped: () => stopped });
 			if (stopped) throw new ExportStoppedError();
 			const path = await exporter.save(file, bytes, { folder: this.settings.exportFolder });
-			this.exported(path);
+			this.exported(path, { pdf: path, notes: [file.path], options, name: file.basename });
 		} catch (e) {
 			if (!(e instanceof ExportStoppedError)) throw e;
 			new Notice(e.message);
@@ -468,8 +479,60 @@ export default class LuminPlugin extends Plugin {
 		return optionsForNote(fm, this.settings.exportOptions, this.settings.exportPresets);
 	}
 
-	/** After a PDF is saved: log it, open it when asked to, and offer the upload. */
-	private exported(path: string): void {
+	/**
+	 * Export again (D-42): the PDF's notes, with the options it was made with
+	 * and their current `pdf_` properties, saved next to it as a new copy.
+	 */
+	async exportAgain(pdfPath: string): Promise<void> {
+		const link = linkFor(this.settings.exports, pdfPath);
+		if (!link) throw new Error('This plugin has no record of how this PDF was made, so it can\'t export it again. Export the note instead.');
+		const plan = againPlan(link, (p) => this.app.vault.getFileByPath(p) !== null);
+		const files = plan.notes.map((p) => this.app.vault.getFileByPath(p)).filter((f): f is TFile => f !== null);
+		const exporter = this.pdfExporter();
+		let stopped = false;
+		const what = files.length === 1 ? `"${files[0]!.basename}"` : `${files.length} notes`;
+		const notice = new Notice(
+			createFragment((f) => {
+				f.appendText(`Exporting ${what} again… `);
+				f.createEl('button', { text: 'Stop' }).addEventListener('click', () => {
+					stopped = true;
+				});
+			}),
+			0,
+		);
+		try {
+			let bytes: ArrayBuffer | null;
+			let options = link.options;
+			if (link.notes.length === 1) {
+				const file = files[0]!;
+				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+				options = optionsForNote(fm, link.options, this.settings.exportPresets).options;
+				bytes = await exporter.build(file, options, { stopped: () => stopped });
+			} else {
+				bytes = await exporter.buildCombined(files, options, plan.name, { headingPerNote: link.headingPerNote ?? true, stopped: () => stopped });
+			}
+			if (stopped || !bytes) throw new ExportStoppedError();
+			const path = await exporter.saveAs(plan.folder, plan.name, bytes);
+			if (plan.missing.length > 0) {
+				new Notice(`Left out ${plan.missing.length === 1 ? 'a note that is' : `${plan.missing.length} notes that are`} no longer in the vault: ${plan.missing.map(basename).join(', ')}.`, 0);
+			}
+			this.exported(path, { ...link, pdf: path, notes: plan.notes, options });
+		} catch (e) {
+			if (!(e instanceof ExportStoppedError)) throw e;
+			new Notice(e.message);
+		} finally {
+			notice.hide();
+		}
+	}
+
+	/** Remembers which notes a saved PDF came from (D-42). */
+	private remember(link: NewExportLink, at = new Date().toISOString()): void {
+		this.settings.exports = addExportLink(this.settings.exports, { ...link, at });
+	}
+
+	/** After a PDF is saved: remember its notes, log it, open it when asked to, and offer the upload. */
+	private exported(path: string, link?: NewExportLink): void {
+		if (link) this.remember(link);
 		this.logActivity({ at: new Date().toISOString(), kind: 'exported', path });
 		if (this.settings.openAfterExport) void this.run(() => this.openInNewTab(path));
 		void this.afterExport(path);
@@ -522,6 +585,29 @@ export default class LuminPlugin extends Plugin {
 			return;
 		}
 		void this.share(path);
+	}
+
+	/** Upload several Local PDFs from the panel after one confirmation (D-43). Connects first if needed. */
+	uploadMany(paths: string[]): void {
+		const go = async (): Promise<void> => {
+			const r = await this.run(() => this.cloud.shareMany(paths));
+			if (!r) return;
+			const n = r.uploaded.length;
+			if (!r.confirmed) {
+				if (r.skipped.length > 0) new Notice(`Nothing to upload. ${describeLeftOut(r.skipped)}`, 0);
+				return;
+			}
+			const parts = [n === 0 ? 'Nothing was uploaded.' : `Uploaded ${n} ${n === 1 ? 'PDF' : 'PDFs'} to ${r.location ?? 'Lumin'}.`];
+			for (const f of r.failed.slice(0, 3)) parts.push(`${basename(f.path)}: ${f.message}`);
+			if (r.failed.length > 3) parts.push(`${r.failed.length - 3} more failed.`);
+			if (r.notTried.length > 0) parts.push(`Not tried: ${r.notTried.length} more. Upload them again when the problem above is fixed.`);
+			new Notice(parts.join(' '), r.failed.length > 0 ? 0 : undefined);
+		};
+		if (!this.cloud.isConnected()) {
+			this.openConnectModal(() => void go());
+			return;
+		}
+		void go();
 	}
 
 	async share(path: string, opts: { afterExport?: boolean } = {}): Promise<void> {
@@ -615,6 +701,7 @@ export default class LuminPlugin extends Plugin {
 			store: this.store,
 			listPdfs: () => listPdfs(this.vaultPort),
 			isConnected: () => this.cloud.isConnected(),
+			exportLink: (path) => linkFor(this.settings.exports, path),
 			activity: () => this.settings.activity,
 			clearActivity: () => {
 				this.settings.activity = [];
@@ -624,6 +711,8 @@ export default class LuminPlugin extends Plugin {
 			actions: {
 				openFile: (path) => void this.openFile(path),
 				upload: (path) => this.upload(path),
+				uploadMany: (paths) => this.uploadMany(paths),
+				...(canExportPdf() ? { exportAgain: (path: string) => void this.run(() => this.exportAgain(path)) } : {}),
 				view: (r) => this.openInLumin(r),
 				newVersion: (r) => this.newVersion(r),
 				// Without these the panel shows no signing action (D-28).
@@ -657,6 +746,7 @@ export default class LuminPlugin extends Plugin {
 	async openFile(path: string): Promise<void> {
 		const file = this.app.vault.getFileByPath(path);
 		if (file) await this.app.workspace.getLeaf(false).openFile(file);
+		else new Notice(`"${basename(path)}" is no longer in the vault. It may have been moved outside the vault or deleted.`);
 	}
 
 	async activateView(): Promise<void> {
@@ -669,4 +759,11 @@ export default class LuminPlugin extends Plugin {
 		}
 		await workspace.revealLeaf(leaf);
 	}
+}
+
+/** "Left out: a.pdf (already uploaded); b.pdf (no longer in the vault)." */
+function describeLeftOut(skipped: ReadonlyArray<{ path: string; reason: string }>): string {
+	const shown = skipped.slice(0, 3).map((s) => `${basename(s.path)} (${s.reason})`);
+	const more = skipped.length > shown.length ? `, and ${skipped.length - shown.length} more` : '';
+	return `Left out: ${shown.join('; ')}${more}.`;
 }
