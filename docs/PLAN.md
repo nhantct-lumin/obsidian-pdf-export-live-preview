@@ -18,9 +18,9 @@ _Last updated: 2026-12-07 · branch `main`_
 | Manual checklist ([TESTING.md](TESTING.md)) | ✅ Closed 2026-12-04 (step 2) |
 | Open product/API questions | ✅ No longer gate the release (step 3 closed 2026-12-04). Unanswered ones stay listed in [PRD §10](PRD.md#10-open-questions) for the backlog |
 | Repository | ✅ Published from [nhantct-lumin/obsidian-pdf-export-live-preview](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview) (public, renamed from `nhantct-lumin/lumin-for-obsidian`). The copy in `luminpdf/lumin-for-Obsidian` is kept as `upstream` ([D-30](DECISIONS.md#d-30)) |
-| Release | ✅ [0.5.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.5.0) published 2026-12-07 (preview and everyday speed: step 10). Earlier: [0.4.1](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.1) published 2026-12-07 (manual checks passed, watermark on turned pages: step 9). Earlier: [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
+| Release | ✅ [0.6.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.6.0) published 2026-12-07 (document features: step 11). Earlier: [0.5.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.5.0) published 2026-12-07 (preview and everyday speed: step 10). Earlier: [0.4.1](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.1) published 2026-12-07 (manual checks passed, watermark on turned pages: step 9). Earlier: [0.4.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.4.0) published 2026-12-06 (longer documents: step 7). Earlier: [0.3.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.3.0) published 2026-12-05 (export control: step 6). Earlier: [0.2.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.2.0) published 2026-12-04 (export fidelity, watermark, option tabs; release notes from the changelog). Earlier: [0.1.3](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.1.3) published 2026-12-03 with the new name and ID ([D-31](DECISIONS.md#d-31)). 0.1.0 and 0.1.1 were released from the org repo |
 | Directory submission | ✅ Submitted on community.obsidian.md (2026-12-04) |
-| Next | 📝 0.6.0: finish the document features (step 11 in [Roadmap to 1.0.0](#roadmap-to-100)) |
+| Next | 📝 0.7.0: panel and upload (step 12 in [Roadmap to 1.0.0](#roadmap-to-100)) |
 
 ## Phases (done)
 
@@ -238,18 +238,20 @@ Goal: the live preview, which the plugin is named after, stays quick on long not
 
 **Done when** changing the paper size on the 40-page test note updates the preview without rendering the note again, and T-6.11 still passes.
 
-### 11. Release 0.6.0 · Finish the document features — owner: dev
+### 11. Release 0.6.0 · Finish the document features — owner: dev · ✅ released 2026-12-07
 
 Goal: close the gaps that 0.2.0 to 0.4.0 wrote down as "known gap" or "not done".
 
-- [ ] **11.1 Page numbers in the contents (M–L, spike first).** Chromium can't print them in one pass ([D-38](DECISIONS.md#d-38)). Print once, read each heading's page from the PDF, then print again with the numbers. Ship only if the second pass is reliable; the links stay either way.
-- [ ] **11.2 Page numbers that start after the title page (S–M, spike first).** Today the title page counts as page 1. Also "Page 1" starting after the contents.
-- [ ] **11.3 Math fonts (M).** Large operators are small and the root bar sits loose because the TeX fonts aren't in the page (step 5.7). Put MathJax's fonts in the page as `data:` URLs, which the CSP already allows.
-- [ ] **11.4 Watermark options (S–M).** Colour, opacity and angle; an image from the vault as a watermark ([D-34](DECISIONS.md#d-34) left both out).
-- [ ] **11.5 Combined PDFs (M).** A contents page that lists the notes, and the upload offer after exporting several notes.
-- [ ] **11.6 PDF details (S).** Author, subject and keywords from the note's properties, and the document language.
-- [ ] **11.7 Code blocks (S).** A choice between wrapping long lines and shrinking them, and line numbers.
-- [ ] **11.8 Heading order in the PDF's text (S–M).** A heading's text comes after its section when text is copied or extracted (side effect of step 5.2b). Revisit now that the header band no longer uses Chromium's templates.
+> ✅ Released as [0.6.0](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/tag/0.6.0) on 2026-12-07, after T-12.1 to T-12.8 in [TESTING.md](TESTING.md) were reported passing in Obsidian that day. How each part works and what the spikes found: [D-41](DECISIONS.md#d-41).
+
+- [x] **11.1 Page numbers in the contents (M–L, spike first).** Chromium can't print them in one pass ([D-38](DECISIONS.md#d-38)). Print once, read each heading's page from the PDF, then print again with the numbers. Ship only if the second pass is reliable; the links stay either way.
+- [x] **11.2 Page numbers that start after the title page (S–M, spike first).** Today the title page counts as page 1. Also "Page 1" starting after the contents.
+- [x] **11.3 Math fonts (M).** Large operators are small and the root bar sits loose because the TeX fonts aren't in the page (step 5.7). Put MathJax's fonts in the page as `data:` URLs, which the CSP already allows.
+- [x] **11.4 Watermark options (S–M).** Colour, opacity and angle; an image from the vault as a watermark ([D-34](DECISIONS.md#d-34) left both out).
+- [x] **11.5 Combined PDFs (M).** A contents page that lists the notes, and the upload offer after exporting several notes.
+- [x] **11.6 PDF details (S).** Author, subject and keywords from the note's properties, and the document language.
+- [x] **11.7 Code blocks (S).** A choice between wrapping long lines and shrinking them, and line numbers.
+- [x] **11.8 Heading order in the PDF's text (S–M).** A heading's text comes after its section when text is copied or extracted (side effect of step 5.2b). Revisit now that the header band no longer uses Chromium's templates.
 
 **Done when** the fidelity note and a title page + contents document export with nothing in [TESTING.md](TESTING.md) marked as a known gap, or the gap has a decision entry saying it stays.
 
