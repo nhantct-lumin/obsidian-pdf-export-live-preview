@@ -4,6 +4,23 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
+The first stable release. Nothing changes in how the plugin works: this release fixes the names your notes, hotkeys and settings rely on, adds a user guide, and keeps your settings safe across versions.
+
+### What stable means
+From this version, these stay as they are until a 2.0.0: the `pdf_` note properties, the `///` page break and `{{…}}` placeholders, the tracking note properties, the command IDs (so your hotkeys keep working), and the settings in `data.json`. The full list is in [docs/FORMATS.md](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/blob/main/docs/FORMATS.md).
+
+### Added
+- **A user guide and a troubleshooting page**: [docs/GUIDE.md](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/blob/main/docs/GUIDE.md) and [docs/TROUBLESHOOTING.md](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/blob/main/docs/TROUBLESHOOTING.md).
+- `CONTRIBUTING.md` for contributors, and `SECURITY.md` with how to report a vulnerability privately and what the plugin does with your data.
+
+### Changed
+- **Settings carry a format version.** Settings from every earlier release (0.1.0 onwards) load with nothing lost. From this version on, going back to an earlier version and forward again loses no settings.
+- All text the plugin shows is kept in one place, ready for translation. No text changed.
+- The README, which is the plugin's page in Obsidian, is now only about using the plugin, and lists every command.
+- The repository holds only the plugin, its user docs and what contributors need.
+
 ## [0.8.0] - 2026-12-07
 
 PDFs that screen readers can read, the panel and the export windows by keyboard, right-to-left text, and large images that no longer break an export.
@@ -116,7 +133,7 @@ Exported PDFs now look much closer to the note in Obsidian: bookmarks, code colo
 - The options in the export window are split into three tabs: **Page**, **Text** and **Header and footer**. The watermark is on the **Page** tab.
 - The export preview draws only the pages in view and keeps its scroll position when an option changes, so long notes update faster.
 - Exported PDFs show tags as tags, keyboard keys as keys, and H4–H6 at decreasing sizes.
-- The window that offers to upload after an export has a **Don't show this again** button, both before and after connecting to Lumin. Turn the offer back on with **Ask to upload after export** in settings ([D-33](docs/DECISIONS.md#d-33)).
+- The window that offers to upload after an export has a **Don't show this again** button, both before and after connecting to Lumin. Turn the offer back on with **Ask to upload after export** in settings.
 - Code blocks in exported PDFs have syntax colours.
 - Mermaid diagrams print as diagrams instead of their source code. A diagram that can't be drawn in time keeps its source, marked "[Diagram not rendered]".
 - Callouts print in their own colour, with their icon, as in Obsidian's default theme. Folded callouts print their content too.
@@ -133,13 +150,13 @@ Exported PDFs now look much closer to the note in Obsidian: bookmarks, code colo
 ## [0.1.4] - 2026-12-03
 
 ### Changed
-- Releases are now built by GitHub Actions, and `main.js`, `manifest.json` and `styles.css` carry GitHub artifact attestations, so you can check they were built from this repository ([D-32](docs/DECISIONS.md#d-32)). No change to the plugin itself.
+- Releases are now built by GitHub Actions, and `main.js`, `manifest.json` and `styles.css` carry GitHub artifact attestations, so you can check they were built from this repository. No change to the plugin itself.
 - The README's Disclosures say that the PDF panel reads the vault's file list, on your device only.
 
 ## [0.1.3] - 2026-12-03
 
 ### Changed
-- Renamed the plugin to **PDF Export with Live Preview**, with the new ID `pdf-export-live-preview` ([D-31](docs/DECISIONS.md#d-31)). If you installed an earlier build by hand, reinstall it into `.obsidian/plugins/pdf-export-live-preview/` and set your settings and hotkeys again. Your API key stays connected.
+- Renamed the plugin to **PDF Export with Live Preview**, with the new ID `pdf-export-live-preview`. If you installed an earlier build by hand, reinstall it into `.obsidian/plugins/pdf-export-live-preview/` and set your settings and hotkeys again. Your API key stays connected.
 - The README now leads with Export to PDF; uploading to Lumin is described after it.
 
 ## [0.1.2] - 2026-12-03
@@ -170,7 +187,7 @@ First release.
 - Readable error notices for network failures, rejected or expired keys, oversized files, rate limiting and server errors. Automatic retry on HTTP 429/503.
 
 ### Switched off
-- **Sending for signature** (send, status checks, cancel, signed copy) is built and tested but switched off, because Lumin's signature API is on a paid quota ([D-28](docs/DECISIONS.md#d-28)). The plugin makes no request to the signature endpoints.
+- **Sending for signature** (send, status checks, cancel, signed copy) is built and tested but switched off, because Lumin's signature API is on a paid quota. The plugin makes no request to the signature endpoints.
 
 ### Security and privacy
 - No network request until you connect, and then only when you act.
@@ -184,7 +201,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.8.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.0.0...main
+[1.0.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.8.0...1.0.0
 [0.8.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.5.0...0.6.0
