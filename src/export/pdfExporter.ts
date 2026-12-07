@@ -6,6 +6,7 @@ import { type ExportOptions, renderKey } from '../shared/exportOptions';
 import { BODY_ANCHOR, needsSecondPass, numberingFrom, sameHeadingPages, skipsPages, usesTotal } from '../shared/pageNumbering';
 import { availablePath, cleanFolder, exportFileName } from '../shared/paths';
 import { type DocumentDetails, documentDetails, documentLanguage, withDocumentDetails } from '../shared/pdfInfo';
+import { ImageBudget } from '../shared/imageBudget';
 import { printHtmlToPdf } from './electronPdf';
 import { readPrintedPages } from './printedPages';
 import { IMAGE_TYPES, NoteRenderer } from './renderNote';
@@ -67,6 +68,8 @@ export interface BuildRun {
 	stopped?: () => boolean;
 	/** Told after the note is rendered (or taken from the cache) whether it had finished: false when it was still changing when the wait ran out. */
 	onSettled?: (settled: boolean) => void;
+	/** Told how many images were left out because they were too large (D-44). */
+	onImagesLeftOut?: (count: number) => void;
 }
 
 /**
@@ -97,6 +100,7 @@ export class PdfExporter {
 		const key = `${file.path}|${file.stat.mtime}|${renderKey(o)}`;
 		const part = await (run.cache ? run.cache.get(key, render).part : render());
 		run.onSettled?.(!part.unsettled);
+		run.onImagesLeftOut?.(part.imagesLeftOut ?? 0);
 		stop();
 		run.onStage?.('print');
 		const fm = this.frontmatter(file);
@@ -116,15 +120,18 @@ export class PdfExporter {
 		files: readonly TFile[],
 		o: ExportOptions,
 		title: string,
-		run: { headingPerNote: boolean; onProgress?: (done: number, total: number) => void; stopped?: () => boolean },
+		run: { headingPerNote: boolean; onProgress?: (done: number, total: number) => void; stopped?: () => boolean; onImagesLeftOut?: (count: number) => void },
 	): Promise<ArrayBuffer | null> {
 		const parts: RenderedPart[] = [];
+		// One image budget for the whole PDF (D-44).
+		const budget = new ImageBudget();
 		const partOptions: ExportOptions = { ...o, titleFromFileName: run.headingPerNote };
 		for (const [i, file] of files.entries()) {
 			if (run.stopped?.()) return null;
 			run.onProgress?.(i, files.length);
-			parts.push(await this.renderPart(file, partOptions, `n${i + 1}-`, undefined, run.headingPerNote));
+			parts.push(await this.renderPart(file, partOptions, `n${i + 1}-`, undefined, run.headingPerNote, budget));
 		}
+		run.onImagesLeftOut?.(budget.leftOut);
 		if (run.stopped?.()) return null;
 		run.onProgress?.(files.length, files.length);
 		try {
@@ -137,11 +144,11 @@ export class PdfExporter {
 		}
 	}
 
-	private async renderPart(file: TFile, o: ExportOptions, idPrefix: string, markdown?: string, shiftHeadings = false): Promise<RenderedPart> {
+	private async renderPart(file: TFile, o: ExportOptions, idPrefix: string, markdown?: string, shiftHeadings = false, budget?: ImageBudget): Promise<RenderedPart> {
 		const md = markdown ?? (await this.app.vault.cachedRead(file));
 		// Nothing that loads from the web may reach Obsidian's renderer: it would be fetched while rendering.
 		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings })), await this.embedsThatLoadFromWeb(file));
-		return this.renderer.render(offline, file.path, idPrefix);
+		return this.renderer.render(offline, file.path, idPrefix, budget);
 	}
 
 	/**

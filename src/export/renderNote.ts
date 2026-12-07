@@ -1,5 +1,8 @@
 import { type App, Component, FileSystemAdapter, MarkdownRenderer, type TFile, arrayBufferToBase64, finishRenderMath, getIcon } from 'obsidian';
 import { type RenderedPart, type TocHeading, headingId, orientationRuns } from '../shared/documentParts';
+import { labelDiagrams } from '../shared/accessibility';
+import { ImageBudget } from '../shared/imageBudget';
+import { TEXT } from '../shared/text';
 import { prepareCodeBlocks } from '../shared/codeBlocks';
 import { EMBED_HEADING_CLASS, calloutIconIds, isRedundantEmbedTitle, mathCss, mathFontPath } from '../shared/exportHtml';
 import { ORIENT_CLASS, type Orientation } from '../shared/exportMarkdown';
@@ -53,9 +56,10 @@ export class NoteRenderer {
 	 * Renders `markdown` as if it were in `sourcePath`. Returns body HTML, the
 	 * extra CSS that HTML needs (MathJax's layout rules, when there is math), and
 	 * the headings with the ids given to them for the contents page. `idPrefix`
-	 * keeps ids apart when several notes go into one PDF.
+	 * keeps ids apart when several notes go into one PDF. `budget` limits the
+	 * image data, shared by the notes of one PDF (D-44).
 	 */
-	async render(markdown: string, sourcePath: string, idPrefix = ''): Promise<RenderedPart> {
+	async render(markdown: string, sourcePath: string, idPrefix = '', budget = new ImageBudget()): Promise<RenderedPart> {
 		// Rendered inside the document, off screen: Mermaid measures text while it
 		// draws, which it can't do in a detached element (diagrams printed as code).
 		const host = activeDocument.body.createDiv({ cls: 'lumin-export-render-host' });
@@ -80,15 +84,19 @@ export class NoteRenderer {
 			this.fillCalloutIcons(el);
 			this.applyOrientation(el);
 			const headings = this.nameHeadings(el, idPrefix);
-			await this.inlineImages(el, sourcePath);
+			const leftBefore = budget.leftOut;
+			await this.inlineImages(el, sourcePath, budget);
+			const imagesLeftOut = budget.leftOut - leftBefore;
 			const css = el.querySelector('mjx-container') ? await this.mathStyles() : '';
 			const xs = new XMLSerializer();
-			const html = prepareCodeBlocks(
-				Array.from(el.childNodes)
-					.map((n) => xs.serializeToString(n))
-					.join(''),
+			const html = labelDiagrams(
+				prepareCodeBlocks(
+					Array.from(el.childNodes)
+						.map((n) => xs.serializeToString(n))
+						.join(''),
+				),
 			);
-			return settled ? { html, css, headings } : { html, css, headings, unsettled: true };
+			return { html, css, headings, ...(settled ? {} : { unsettled: true }), ...(imagesLeftOut > 0 ? { imagesLeftOut } : {}) };
 		} finally {
 			component.unload();
 			host.remove();
@@ -254,14 +262,22 @@ export class NoteRenderer {
 		}
 	}
 
-	private async inlineImages(el: HTMLElement, sourcePath: string): Promise<void> {
+	private async inlineImages(el: HTMLElement, sourcePath: string, budget: ImageBudget): Promise<void> {
 		for (const img of Array.from(el.querySelectorAll('img'))) {
 			const file = this.vaultImage(img, sourcePath);
 			const type = file ? IMAGE_TYPES[file.extension.toLowerCase()] : undefined;
+			const verdict = file && type ? budget.take(file.stat.size) : null;
+			if (file && verdict && !verdict.ok) {
+				img.replaceWith(createSpan({ cls: 'lumin-missing-image', text: TEXT.images.notIncluded(file.name, verdict.reason) }));
+				continue;
+			}
 			if (file && type) {
 				const data = await this.app.vault.readBinary(file);
 				img.setAttribute('src', `data:${type};base64,${arrayBufferToBase64(data)}`);
 				img.removeAttribute('srcset');
+				// An image with no alt attribute is a Figure without a description in the tagged PDF;
+				// the file's name is what Obsidian itself uses for embeds. alt="" (decorative) is kept (13.1).
+				if (!img.hasAttribute('alt')) img.setAttribute('alt', file.basename);
 				continue;
 			}
 			const alt = img.getAttribute('alt')?.trim();

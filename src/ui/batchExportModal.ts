@@ -5,6 +5,8 @@ import { MAX_BATCH_NOTES } from '../shared/documentParts';
 import type { NewExportLink } from '../shared/exportLinks';
 import type { ExportOptions } from '../shared/exportOptions';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
+import { TEXT } from '../shared/text';
+import { focusSoon } from './keys';
 
 type Mode = 'each' | 'combined';
 
@@ -16,7 +18,8 @@ export interface BatchExportHost {
 	/** The export folder from settings. Empty saves next to each note (or the first note, for one PDF). */
 	exportFolder: string;
 	/** Called with every saved PDF, and what it was made from, when the export ends, stopped or not. */
-	onDone: (saved: NewExportLink[], mode: Mode, failed: string[]) => void;
+	/** `imagesLeftOut`: images left out of the PDFs because they were too large (D-44). */
+	onDone: (saved: NewExportLink[], mode: Mode, failed: string[], imagesLeftOut: number) => void;
 }
 
 /**
@@ -53,7 +56,7 @@ export class BatchExportModal extends Modal {
 		this.setTitle(this.sourceName ? `Export "${this.sourceName}" to PDF` : `Export ${n} notes to PDF`);
 		const { contentEl } = this;
 		if (n > MAX_BATCH_NOTES) {
-			contentEl.createEl('p', { text: `This is ${n} notes. Up to ${MAX_BATCH_NOTES} can be exported at once; pick a smaller folder or fewer notes.` });
+			contentEl.createEl('p', { text: TEXT.batch.tooMany(n, MAX_BATCH_NOTES) });
 			new Setting(contentEl).addButton((b) => b.setButtonText('Close').onClick(() => this.close()));
 			return;
 		}
@@ -100,7 +103,7 @@ export class BatchExportModal extends Modal {
 		];
 		for (const r of combinedRows) r.settingEl.hide();
 
-		this.statusEl = contentEl.createEl('p', { cls: 'lumin-batch-status' });
+		this.statusEl = contentEl.createEl('p', { cls: 'lumin-batch-status', attr: { role: 'status', 'aria-live': 'polite' } });
 		this.describe();
 
 		new Setting(contentEl)
@@ -109,7 +112,7 @@ export class BatchExportModal extends Modal {
 				b.setButtonText('Cancel').onClick(() => {
 					if (this.running) {
 						this.stopRequested = true;
-						this.statusEl.setText('Stopping after the current note…');
+						this.statusEl.setText(TEXT.batch.stopping);
 						b.setDisabled(true);
 					} else {
 						this.close();
@@ -120,6 +123,8 @@ export class BatchExportModal extends Modal {
 				this.exportBtn = b.buttonEl;
 				b.setButtonText('Export').setCta().onClick(() => void this.run());
 			});
+		// The focus starts on Export: the window opens with the usual choices made (13.2).
+		focusSoon(this.exportBtn);
 	}
 
 	onClose(): void {
@@ -142,18 +147,22 @@ export class BatchExportModal extends Modal {
 		this.running = true;
 		this.stopRequested = false;
 		this.exportBtn?.setAttr('disabled', 'true');
-		this.cancelBtn?.setText('Stop');
+		this.cancelBtn?.setText(TEXT.batch.stop);
 		const saved: NewExportLink[] = [];
 		const failed: string[] = [];
 		const total = this.files.length;
+		let imagesLeftOut = 0;
+		const countLeftOut = (count: number): void => {
+			imagesLeftOut += count;
+		};
 		try {
 			if (this.mode === 'each') {
 				for (const [i, file] of this.files.entries()) {
 					if (this.stopRequested) break;
-					this.statusEl.setText(`Exporting ${i + 1} of ${total}: ${file.basename}…`);
+					this.statusEl.setText(TEXT.batch.exporting(i + 1, total, file.basename));
 					try {
 						const options = this.host.optionsFor(file);
-						const bytes = await this.exporter.build(file, options);
+						const bytes = await this.exporter.build(file, options, { onImagesLeftOut: countLeftOut });
 						const pdf = await this.exporter.save(file, bytes, { folder: this.host.exportFolder });
 						saved.push({ pdf, notes: [file.path], options, name: file.basename });
 					} catch (e) {
@@ -167,8 +176,9 @@ export class BatchExportModal extends Modal {
 				const bytes = await this.exporter.buildCombined(this.files, options, name, {
 					headingPerNote: this.headingPerNote,
 					stopped: () => this.stopRequested,
+					onImagesLeftOut: countLeftOut,
 					onProgress: (done, all) =>
-						this.statusEl.setText(done < all ? `Rendering ${done + 1} of ${all}: ${this.files[done]!.basename}…` : 'Printing the PDF…'),
+						this.statusEl.setText(done < all ? TEXT.batch.rendering(done + 1, all, this.files[done]!.basename) : TEXT.batch.printing),
 				});
 				if (bytes) {
 					const pdf = await this.exporter.saveAs(this.exporter.folderFor(first, this.host.exportFolder), name, bytes);
@@ -180,7 +190,7 @@ export class BatchExportModal extends Modal {
 		} finally {
 			this.running = false;
 		}
-		this.host.onDone(saved, this.mode, failed);
+		this.host.onDone(saved, this.mode, failed, imagesLeftOut);
 		this.close();
 	}
 }

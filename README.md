@@ -77,6 +77,16 @@ Images stored in the vault are included. Images from the web are left out (shown
 
 After the export, a window asks whether to upload the PDF to Lumin now, or **Not now**. **Don't show this again** stops asking; turn it back on with **Ask to upload after export** in settings. Exporting works without a Lumin account.
 
+### Accessible PDFs
+
+Every PDF is tagged: screen readers read its headings, lists, tables and links in order, and the language comes from the note's `lang` property. An image is described by its file name unless you give it a description: `![[chart.png|Sales by region, 2026]]`. A Mermaid diagram is read as one image; give it a description with `accTitle: Order flow` inside the diagram. Math is not read out yet.
+
+Right-to-left text (Arabic, Hebrew, Persian) is aligned to the right, with list markers and quote bars on the right. Chinese, Japanese, Korean and emoji print with your system's fonts.
+
+### Large exports
+
+Long notes and many notes are fine: a 500-page note or 200 notes in one PDF take a few seconds. Images take the memory, so an image over 50 MB, or images past 250 MB in one export, are left out with a note in their place, and the export window says how many. It also tells you when the PDF is over the 20 MB upload limit on free Lumin plans.
+
 ## PDF panel
 
 Open it from the ribbon icon or with **Open panel**. It has two tabs.
@@ -166,6 +176,7 @@ Right-clicking a note offers **Export to PDF (Advanced)**. Right-clicking a PDF 
 
 - Export to PDF is desktop only. It uses Electron's print engine because Obsidian has no public export API.
 - Uploading works on PDF files. Export a note first to upload it.
+- In the tagged PDF, math is not read out by screen readers yet, and flag emoji show as letters on Windows, which has no flag emoji.
 - The panel shows as uploaded only the documents uploaded through this plugin. Lumin's API has no endpoint for listing workspace documents, or for reading a document after upload.
 
 ## Signing (switched off)

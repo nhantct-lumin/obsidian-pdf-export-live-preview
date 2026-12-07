@@ -5,6 +5,7 @@ import type LuminPlugin from '../main';
 import { FEATURES } from '../shared/features';
 import { MAX_PRESET_NAME_LENGTH, deletePreset, renamePreset } from '../shared/exportPresets';
 import { cleanFolder } from '../shared/paths';
+import { TEXT as UI_TEXT } from '../shared/text';
 import { ConfirmModal } from './confirmModal';
 import { TextPromptModal } from './textPromptModal';
 import {
@@ -31,45 +32,7 @@ type Key =
 
 const EXPORT_FOLDER_PLACEHOLDER = 'Next to the note';
 
-const TEXT = {
-	server: { name: 'Server', desc: 'Use the sandbox only with a sandbox API key, for testing.' },
-	location: {
-		name: 'Default upload location',
-		desc: 'Preselected when you upload. You can pick another place, including a Space, in the upload confirmation.',
-	},
-	confirm: {
-		name: 'Confirm before uploading',
-		desc: FEATURES.signing
-			? 'Ask before uploading a file. Sending for signature always asks, because it emails other people.'
-			: 'Ask before uploading a file. Exports, new versions and files uploaded before always ask.',
-	},
-	afterExport: {
-		name: 'Ask to upload after export',
-		desc: 'After you export a note to PDF, offer to upload it to Lumin. When off, the PDF is saved and nothing is asked.',
-	},
-	exportFolder: {
-		name: 'Export folder',
-		desc: 'Exported PDFs are saved here. Leave empty to save each PDF next to its note. The folder is created when needed.',
-	},
-	openAfterExport: { name: 'Open after export', desc: 'Open the PDF in a new tab as soon as it is saved.' },
-	css: {
-		name: 'Custom CSS',
-		desc: 'Added to every exported PDF after the built-in styles. The note is inside .lumin-export. Nothing can be loaded from the web or from files.',
-	},
-	presets: {
-		name: 'Presets',
-		desc: 'Named sets of export options. To add one, use the save button next to Preset in the export window.',
-	},
-	poll: {
-		name: 'Status check interval',
-		desc: 'Minutes between status checks while the Lumin panel is open. Checks run only for requests out for signature.',
-	},
-	tracking: {
-		name: 'Tracking folder',
-		desc: 'A tracking note for each PDF you upload to Lumin is kept here, with a README that explains them.',
-	},
-	signed: { name: 'Signed copies folder', desc: 'Signed copies are saved here as new files. Originals are never overwritten.' },
-};
+const TEXT = UI_TEXT.settings;
 
 const SERVER_OPTIONS: Record<string, string> = {
 	production: `Production (${new URL(BASE_URLS.production).host})`,

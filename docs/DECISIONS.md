@@ -7,7 +7,7 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - Statuses: **Accepted** (in effect), **Needs owner** (in effect but a human should confirm), **Proposed**, **Superseded by D-xx**.
 - Add new entries at the end with the next ID. Don't renumber. To reverse a decision, add a new entry and mark the old one superseded.
 
-**Next ID: D-44**
+**Next ID: D-45**
 
 ## Index
 
@@ -416,3 +416,18 @@ Each entry records a choice that the code alone doesn't explain, especially wher
 - **Decision:** `UploadGate.approveMany` shows one confirmation that lists every file with its size, the total, the workspace and the place to save, and returns one ticket per file, all for the destination picked. Each upload still spends its own ticket, so the client checks every file against what was shown. The confirmation is always shown for several files, even with **Confirm before uploading** off: the list is the point of it. Only Local PDFs can be selected; files over the size limit or no longer in the vault are named in the confirmation as left out. At most 50 files at once.
   - Files are uploaded one after the other. A file Lumin refuses is reported and the rest continue. A rejected API key, no connection or Lumin limiting requests stops the rest, since they would fail the same way; nothing already uploaded is undone.
 - **Consequences:** One notice at the end says how many were uploaded and which failed, with the reason. Each upload gets its own tracking note and Activity entry, as a single upload does.
+
+## D-44 · Accessible PDFs, other scripts, image limits and the text table
+
+- **Date:** 2026-12-07 · **Status:** Accepted
+- **Context:** Step 13 (0.8.0): PDFs that screen readers can read, the windows and the panel by keyboard, right-to-left and CJK text, large exports, and UI text that can be translated. Spikes printed the plugin's pages with Electron's `printToPDF` and read the structure tree back with pdf.js.
+- **Decision:**
+  - **Always tagged.** `generateTaggedPDF` is on for every export; it used to follow the Bookmarks option. Chromium then writes the language, the title shown in the title bar, headings, lists, tables with header scope, and links. Bookmarks still follow their option.
+  - **Images.** An image with no `alt` gets the file's name, which is what Obsidian shows for embeds. `![[photo.png|A description]]` gives a better one. `alt=""` is kept, so the image stays decorative and a screen reader skips it.
+  - **Diagrams.** A Mermaid diagram becomes one image (`role="img"`) instead of loose text, with its `accTitle` as the description, or "Flowchart diagram" and the like when there is none (`src/shared/accessibility.ts`). Math is a known gap: MathJax leaves no text or speech in the page to tag.
+  - **Contents page.** Its title is a heading, so it is in the structure tree and has a bookmark.
+  - **Right-to-left text.** Paragraphs and table cells align to the start of the line instead of the left. Lists and quotes in right-to-left text put their markers and bars on the right. Contents entries and cover lines get `dir="auto"`.
+  - **Large exports.** Pages are cheap: in the spike a 485-page note printed in 3 s and 200 notes in 1.2 s. Images are not: 122 MB of photos took 1.35 GB of memory. One image over 50 MB, or images past 250 MB in one export, are left out with a note in their place (`ImageBudget`, shared by the notes of a combined PDF), and the export window and a notice say how many. The export window also says when a PDF is over the 20 MB upload limit on free Lumin plans.
+  - **Keyboard.** The tabs and filter chips move with the arrow keys, Home and End, with only the selected one in the Tab order. Rows that act as buttons open with Enter or Space. Status lines are live regions, preview pages are images named "Page 2 of 9", and the preview can be scrolled from the keyboard. The export window opens with the focus on its options tab, and the window for several notes on Export.
+  - **Text table.** UI text moves to `src/shared/text.ts`, one object a translation could replace, with a test that it is in sentence case. In 0.8.0 it holds the commands, menus, panel, the window for several notes, the export window's tabs and status line, settings, and the export and upload notices. The export window's option rows, the upload and signing windows and `describeError` follow in 0.9.0. No translation ships until Obsidian's i18n API for plugins is settled (PLAN, decisions needed for 1.0.0).
+- **Consequences:** Every PDF is a little bigger for its structure tree (a few KB). A note with a 60 MB photo exports without it, instead of failing or running out of memory. Moving the rest of the text is mechanical work for 0.9.0.
