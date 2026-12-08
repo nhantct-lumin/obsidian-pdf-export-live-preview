@@ -26,6 +26,7 @@ Desktop only. Run **Export note to PDF** from the command palette, or right-clic
 | **Text** | Five styles (clean, formal serif, compact, report, large print), font size, title from the file name, show or hide properties |
 | **Document** | A title page from the note's `title`, `subtitle`, `author` and `date` properties, a table of contents with links and page numbers, a new page before every level-1 heading, bookmarks |
 | **Page breaks** | Type `///` on its own line. `/// landscape` turns the pages that follow, `/// portrait` turns them back |
+| **Fields to fill in** | Inline code such as `field: signature 2` prints a blank line to sign or write on. With **Fillable fields** on, the PDF gets a form field there that any PDF reader can fill in |
 | **Header and footer** | Your own text and page numbers, each on the left, in the centre or on the right. `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` are filled in. Page 1 can be the first page, the page after the title page, or the page after the contents |
 | **Watermark** | Text such as "Draft" printed large and faint across every page, in the colour, opacity and angle you pick, or an image from the vault |
 | **Code** | Wrap long lines or shrink them to fit, and number the lines |
@@ -72,12 +73,19 @@ A note can carry its own export options. They are applied when that note is expo
 | `pdf_watermark_image` | An image in the vault, such as `Assets/logo.png` or `[[logo.png]]` |
 | `pdf_code` | `wrap` or `shrink` |
 | `pdf_code_line_numbers` | `true` or `false` |
+| `pdf_form_fields` | `true` or `false` |
 
 A value that isn't valid is ignored.
 
 Images stored in the vault are included. Images from the web are left out (shown as `[Image not included]`), because exporting doesn't use the network.
 
 After the export, a window asks whether to upload the PDF to Lumin now, or **Not now**. **Don't show this again** stops asking; turn it back on with **Ask to upload after export** in settings. Exporting works without a Lumin account.
+
+### Fields to fill in or sign
+
+Write a field as inline code, with backticks: `field: signature`, `field: initials`, `field: text`, `field: date` or `field: checkbox`. It prints as a blank line, or a box for a checkbox. A number after the type says who fills it in (`field: signature 2` is for the second signer), and words after that name the field (`field: text 2 Company name`).
+
+Turn on **Fillable fields** on the **Document** tab, or set `pdf_form_fields: true` in the note, and each line becomes a form field in the PDF. Lumin Sign finds these fields when you start an agreement with the PDF, so you only add the signers there. More in the [user guide](docs/GUIDE.md#fields-to-fill-in-or-sign).
 
 ### Accessible PDFs
 

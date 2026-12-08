@@ -193,6 +193,17 @@ const STYLES: Record<ExportStyle, StyleSpec> = {
 	},
 };
 
+/**
+ * Field marks: a blank line to write on, sized for what goes there, or a
+ * square for a checkbox. The empty link inside, when the PDF gets form fields,
+ * covers the box exactly, so the field lands where the line is.
+ */
+const FIELD_CSS = `.lumin-field { display: inline-block; position: relative; box-sizing: border-box; max-width: 100%; margin: 0 0.15em; vertical-align: baseline; border-bottom: 0.75pt solid currentColor; }
+.lumin-field-signature { width: 180pt; height: 36pt; } .lumin-field-initials { width: 54pt; height: 30pt; }
+.lumin-field-text { width: 160pt; height: 18pt; } .lumin-field-date { width: 90pt; height: 18pt; }
+.lumin-field-checkbox { width: 10pt; height: 10pt; border: 0.75pt solid currentColor; vertical-align: -1pt; }
+.lumin-field-link { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }`;
+
 /** Report: a rule under level-1 and level-2 headings, in the accent colour. */
 function styleExtras(style: ExportStyle, accent: string): string {
 	if (style !== 'report') return '';
@@ -238,6 +249,7 @@ ${calloutTypeCss()}
 .callout-icon { display: flex; flex: none; } .callout-icon svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .callout-fold { display: none; }
 .callout-content { display: block !important; color: ${s.text}; }.lumin-missing-image { font-style: italic; color: #57606a; }
+${FIELD_CSS}
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
 ${documentCss(o, s)}`;

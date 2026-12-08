@@ -46,6 +46,7 @@ export const NOTE_PROPS = {
 	watermarkImage: 'pdf_watermark_image',
 	code: 'pdf_code',
 	codeLineNumbers: 'pdf_code_line_numbers',
+	formFields: 'pdf_form_fields',
 } as const;
 
 /** `pdf_page_numbers_from` values, besides the option names themselves. */
@@ -156,5 +157,6 @@ export function optionsForNote(
 	set(NOTE_PROPS.watermarkImage, readText(fm[NOTE_PROPS.watermarkImage]), (watermarkImage) => ({ watermarkImage: watermarkImage.trim().replace(/^!?\[\[|\]\]$/g, '').split('|')[0]! }));
 	set(NOTE_PROPS.code, readChoice<CodeWrap>(fm[NOTE_PROPS.code], CODE_WRAPS), (codeWrap) => ({ codeWrap }));
 	set(NOTE_PROPS.codeLineNumbers, readBool(fm[NOTE_PROPS.codeLineNumbers]), (codeLineNumbers) => ({ codeLineNumbers }));
+	set(NOTE_PROPS.formFields, readBool(fm[NOTE_PROPS.formFields]), (formFields) => ({ formFields }));
 	return { options: sanitizeExportOptions(o), used };
 }

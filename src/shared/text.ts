@@ -205,6 +205,8 @@ export const TEXT = {
 		breakBeforeH1Desc: 'Type /// on its own line for a page break, or /// landscape and /// portrait to turn the pages that follow.',
 		bookmarks: 'Bookmarks',
 		bookmarksDesc: 'Add a PDF outline from the headings.',
+		formFields: 'Fillable fields',
+		formFieldsDesc: 'Turn field marks, such as `field: signature 2` in inline code, into form fields that can be filled in or signed. Without this, they print as blank lines.',
 		header: 'Header',
 		headerDesc: 'Header and footer can use {{file}}, {{date}}, {{current}} and {{total}}.',
 		headerPosition: 'Header position',

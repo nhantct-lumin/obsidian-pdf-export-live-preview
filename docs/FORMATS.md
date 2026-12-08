@@ -39,6 +39,7 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `pdf_title_page`, `pdf_toc`, `pdf_toc_depth`, `pdf_toc_page_numbers` | Title page and contents |
 | `pdf_watermark`, `pdf_watermark_color`, `pdf_watermark_opacity`, `pdf_watermark_angle`, `pdf_watermark_image` | Watermark |
 | `pdf_code`, `pdf_code_line_numbers` | Code blocks |
+| `pdf_form_fields` | Fillable fields |
 
 The values each `pdf_` property accepts are in the README ("Options in a note's properties").
 
@@ -49,6 +50,7 @@ The values each `pdf_` property accepts are in the README ("Options in a note's 
 | `///` on its own line | A page break. `/// landscape` and `/// portrait` turn the pages that follow |
 | `{{file}}`, `{{title}}`, `{{date}}`, `{{current}}`, `{{total}}` | Filled in in the header, footer and page number text |
 | `![[image.png\|Description]]` | The image's description in the tagged PDF |
+| `` `field: signature 2` `` (inline code) | A field to fill in: `signature`, `initials`, `text`, `date` or `checkbox`, then the signer's number (1 when left out, up to 20) and an optional label. Printed as a blank line, or a box for a checkbox; with **Fillable fields** on, also a PDF form field |
 
 ## Tracking notes
 

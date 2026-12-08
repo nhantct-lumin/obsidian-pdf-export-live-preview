@@ -6,6 +6,7 @@ import { TEXT } from '../shared/text';
 import { prepareCodeBlocks } from '../shared/codeBlocks';
 import { EMBED_HEADING_CLASS, calloutIconIds, isRedundantEmbedTitle, mathCss, mathFontPath } from '../shared/exportHtml';
 import { ORIENT_CLASS, type Orientation } from '../shared/exportMarkdown';
+import { FIELD_CLASS, type FieldMark, fieldId, parseFieldMark } from '../shared/formFields';
 import { RENDER_POLL_MS, RENDER_WAIT_MS, waitState } from '../shared/renderWait';
 import { readMathFonts } from './mathFonts';
 
@@ -83,6 +84,7 @@ export class NoteRenderer {
 			this.flattenEmbedHeadings(el);
 			this.fillCalloutIcons(el);
 			this.applyOrientation(el);
+			const fields = this.markFields(el, idPrefix);
 			const headings = this.nameHeadings(el, idPrefix);
 			const leftBefore = budget.leftOut;
 			await this.inlineImages(el, sourcePath, budget);
@@ -96,7 +98,7 @@ export class NoteRenderer {
 						.join(''),
 				),
 			);
-			return { html, css, headings, ...(settled ? {} : { unsettled: true }), ...(imagesLeftOut > 0 ? { imagesLeftOut } : {}) };
+			return { html, css, headings, ...(settled ? {} : { unsettled: true }), ...(imagesLeftOut > 0 ? { imagesLeftOut } : {}), ...(fields.length > 0 ? { fields } : {}) };
 		} finally {
 			component.unload();
 			host.remove();
@@ -142,6 +144,24 @@ export class NoteRenderer {
 		blocks.forEach((b, i) => {
 			if (markers[i] !== null) b.remove();
 		});
+	}
+
+	/**
+	 * Inline code that is a field mark (`field: signature 2`) becomes an empty
+	 * box printed as a blank line, or a square for a checkbox. Code in code
+	 * blocks is left alone. Returns the marks by the id given to each box.
+	 */
+	private markFields(el: HTMLElement, idPrefix: string): Array<{ id: string; mark: FieldMark }> {
+		const out: Array<{ id: string; mark: FieldMark }> = [];
+		for (const code of Array.from(el.querySelectorAll('code'))) {
+			if (code.closest('pre')) continue;
+			const mark = parseFieldMark(code.textContent ?? '');
+			if (!mark) continue;
+			const id = fieldId(idPrefix, out.length + 1);
+			code.replaceWith(createSpan({ cls: [FIELD_CLASS, `${FIELD_CLASS}-${mark.type}`], attr: { id } }));
+			out.push({ id, mark });
+		}
+		return out;
 	}
 
 	/** Records when anything in the rendered note last changed. */

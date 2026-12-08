@@ -7,6 +7,8 @@ import { type ExportOptions, renderKey } from '../shared/exportOptions';
 import { BODY_ANCHOR, needsSecondPass, numberingFrom, sameHeadingPages, skipsPages, usesTotal } from '../shared/pageNumbering';
 import { availablePath, cleanFolder, exportFileName } from '../shared/paths';
 import { type DocumentDetails, documentDetails, documentLanguage, withDocumentDetails } from '../shared/pdfInfo';
+import { dateFormatFor, formFieldSpecs } from '../shared/formFields';
+import { withFormFields } from '../shared/pdfForm';
 import { ImageBudget } from '../shared/imageBudget';
 import { printHtmlToPdf } from './electronPdf';
 import { readPrintedPages } from './printedPages';
@@ -184,9 +186,13 @@ export class PdfExporter {
 				found = again;
 			}
 		}
-		if (!info.details) return bytes;
-		const out = withDocumentDetails(new Uint8Array(bytes), info.details);
-		return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+		const printed = new Uint8Array(bytes);
+		let out: Uint8Array = printed;
+		if (info.details) out = withDocumentDetails(out, info.details);
+		// After the details: the fields' update follows every earlier one, so it can find the newest objects.
+		const marks = parts.flatMap((p) => p.fields ?? []);
+		if (o.formFields && marks.length > 0) out = withFormFields(out, formFieldSpecs(marks), dateFormatFor(info.lang)).bytes;
+		return out === printed ? bytes : (out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer);
 	}
 
 	/** The watermark image from the vault, as a data: URL. A path or a file name both work. */
