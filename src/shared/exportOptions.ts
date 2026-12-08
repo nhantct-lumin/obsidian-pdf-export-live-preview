@@ -90,6 +90,8 @@ export interface ExportOptions {
 	codeWrap: CodeWrap;
 	/** Number the lines of code blocks. */
 	codeLineNumbers: boolean;
+	/** Add a PDF form field at every field mark (`field: signature`), so the PDF can be filled in or signed. */
+	formFields: boolean;
 }
 
 /**
@@ -173,6 +175,7 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	watermarkImage: '',
 	codeWrap: 'wrap',
 	codeLineNumbers: false,
+	formFields: false,
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -250,6 +253,7 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		watermarkImage: cleanVaultPath(r.watermarkImage),
 		codeWrap: choice(r.codeWrap, CODE_WRAPS, d.codeWrap),
 		codeLineNumbers: bool(r.codeLineNumbers, d.codeLineNumbers),
+		formFields: bool(r.formFields, d.formFields),
 	};
 }
 

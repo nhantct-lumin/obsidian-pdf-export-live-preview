@@ -8,6 +8,7 @@ import { type Orientation, PAGE_BREAK_HTML } from './exportMarkdown';
 import type { ExportOptions } from './exportOptions';
 import { escapeHtml } from './html';
 import { BODY_ANCHOR, type Numbering } from './pageNumbering';
+import { type FieldMark, withFieldLinks } from './formFields';
 
 // ---------------------------------------------------------------- headings and contents
 
@@ -166,6 +167,8 @@ export interface RenderedPart {
 	unsettled?: boolean;
 	/** Images left out because they were too large. */
 	imagesLeftOut?: number;
+	/** The field marks printed in the note, in order, by the id of their element. */
+	fields?: Array<{ id: string; mark: FieldMark }>;
 }
 
 /** What a printed body has before the notes. */
@@ -199,7 +202,7 @@ export function assembleBody(parts: readonly RenderedPart[], o: ExportOptions, c
 		if (toc) pieces.push(toc);
 	}
 	if (layout.anchor) pieces.push(BODY_ANCHOR_HTML);
-	pieces.push(parts.map((p) => p.html).join(PAGE_BREAK_HTML));
+	pieces.push(parts.map((p) => (o.formFields && p.fields?.length ? withFieldLinks(p.html) : p.html)).join(PAGE_BREAK_HTML));
 	const css = [...new Set(parts.map((p) => p.css.trim()).filter((c) => c !== ''))].join('\n');
 	return { html: pieces.join(''), css };
 }

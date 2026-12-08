@@ -533,6 +533,10 @@ export class ExportPdfModal extends Modal {
 			.setName(TEXT.exportOptions.bookmarks)
 			.setDesc(TEXT.exportOptions.bookmarksDesc)
 			.addToggle((t) => t.setValue(o.outline).onChange((v) => this.change({ outline: v })));
+		new Setting(el)
+			.setName(TEXT.exportOptions.formFields)
+			.setDesc(TEXT.exportOptions.formFieldsDesc)
+			.addToggle((t) => t.setValue(o.formFields).onChange((v) => this.change({ formFields: v })));
 
 		el = panels.marks;
 		const position = (name: string, key: 'headerAlign' | 'footerAlign' | 'pageNumberAlign'): void => {

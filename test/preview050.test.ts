@@ -36,6 +36,7 @@ const OTHER: { [K in keyof ExportOptions]: ExportOptions[K] } = {
 	watermarkImage: 'logo.png',
 	codeWrap: 'shrink',
 	codeLineNumbers: true,
+	formFields: true,
 };
 
 const NOTE = `---

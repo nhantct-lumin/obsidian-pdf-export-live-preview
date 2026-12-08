@@ -42,6 +42,33 @@ On the **Document** tab:
 - **Table of contents** adds a page of links to the headings, down to the **Contents depth** you pick, with page numbers (the PDF is printed twice to find them).
 - **Bookmarks** add a PDF outline that PDF readers show in their sidebar.
 
+## Fields to fill in or sign
+
+Write a field as inline code, with backticks, where it should go:
+
+| Mark | Prints |
+|------|--------|
+| `field: signature` | A line for a signature |
+| `field: initials` | A short line for initials |
+| `field: text` | A line for a name or other text |
+| `field: date` | A line for a date |
+| `field: checkbox` | A small box to tick |
+
+A number after the type says who fills the field in: `field: signature 2` is for the second signer, up to 20. Without a number, it's the first. Words after that name the field, for PDF readers and screen readers: `field: text 2 Company name`.
+
+```markdown
+`field: checkbox` I agree to the terms above.
+
+Name: `field: text Full name`
+Signature: `field: signature`   Date: `field: date`
+
+Second signer: `field: signature 2`   Date: `field: date 2`
+```
+
+**Fillable fields.** On the **Document** tab, or with `pdf_form_fields: true` in the note, each mark also becomes a form field in the PDF, in the same place. Any PDF reader can then fill it in. A date field shows day/month/year, or month/day/year when the note's `lang` is `en-US`. Without the option, the marks print as blank lines for a pen.
+
+**Signing in Lumin.** In Lumin Sign, start a new agreement with the PDF: the fields are already where you put them, as signature, text, date and checkbox fields. Lumin gives all of them to the first signer, so add the other signers there and give them their fields. The signer numbers in your note can't travel inside the PDF.
+
 ## Header, footer and page numbers
 
 On the **Header and footer** tab, type the header and footer text and pick where each goes: left, centre or right. These are filled in:

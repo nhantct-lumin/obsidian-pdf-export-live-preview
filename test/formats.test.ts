@@ -87,6 +87,7 @@ describe('stable formats', () => {
 				'pdf_watermark_image',
 				'pdf_code',
 				'pdf_code_line_numbers',
+				'pdf_form_fields',
 			].sort(),
 		);
 		expect(TITLE_PAGE_PROPS).toEqual({ title: 'title', subtitle: 'subtitle', author: 'author', date: 'date' });
@@ -150,6 +151,7 @@ describe('stable formats', () => {
 			'watermarkImage',
 			'codeWrap',
 			'codeLineNumbers',
+			'formFields',
 		]);
 	});
 
