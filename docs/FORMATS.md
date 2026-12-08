@@ -56,9 +56,9 @@ The values each `pdf_` property accepts are in the README ("Options in a note's 
 
 One Markdown note per uploaded PDF in the tracking folder, tagged `lumin`, with a `README.md` the plugin never overwrites. Properties, written only through `src/shared/frontmatter.ts`:
 
-`lumin_source`, `lumin_source_missing`, `lumin_document_id`, `lumin_workspace_id`, `lumin_signature_request_id`, `lumin_status`, `lumin_api_status`, `lumin_updated`, `lumin_url`, `lumin_signed_copy`, `lumin_expires`, `lumin_title`, `lumin_location`, `lumin_uploaded_size`, `lumin_uploaded_modified`, `lumin_uploaded_sha256`, `lumin_uploaded_at`.
+`lumin_source`, `lumin_source_missing`, `lumin_document_id`, `lumin_workspace_id`, `lumin_signature_request_id`, `lumin_status`, `lumin_api_status`, `lumin_updated`, `lumin_url`, `lumin_request_url`, `lumin_signed_copy`, `lumin_expires`, `lumin_title`, `lumin_location`, `lumin_uploaded_size`, `lumin_uploaded_modified`, `lumin_uploaded_sha256`, `lumin_uploaded_at`.
 
-What the main properties mean: the README, under "Tracking notes". `lumin_uploaded_size`, `lumin_uploaded_modified` and `lumin_uploaded_sha256` record the uploaded file, so the panel can tell when it was edited since.
+What the main properties mean: the README, under "Tracking notes". `lumin_url` opens the uploaded document and `lumin_request_url` the signature request; the second is written only once a request was sent. `lumin_uploaded_size`, `lumin_uploaded_modified` and `lumin_uploaded_sha256` record the uploaded file, so the panel can tell when it was edited since.
 
 ## Command IDs
 

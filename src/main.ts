@@ -708,7 +708,11 @@ export default class LuminPlugin extends Plugin {
 	}
 
 	openInLumin(r: TrackingRecord): void {
-		if (r.url?.startsWith('https://')) window.open(r.url);
+		this.openLink(r.url);
+	}
+
+	private openLink(url: string | null): void {
+		if (url?.startsWith('https://')) window.open(url);
 	}
 
 	// ---- view ----------------------------------------------------------------
@@ -742,6 +746,7 @@ export default class LuminPlugin extends Plugin {
 				...(FEATURES.signing
 					? {
 							send: (path: string) => void this.send(path),
+							viewRequest: (r: TrackingRecord) => this.openLink(r.requestUrl),
 							cancel: (r: TrackingRecord) => void this.cancel(r),
 							refresh: (r: TrackingRecord) => void this.refresh(r),
 							refreshAll: () => void this.refreshAll(),

@@ -51,7 +51,9 @@ describe('refresh', () => {
 		const fm = await t.vault.readFrontmatter('Lumin/NDA (Lumin).md');
 		expect(fm?.[FM.status]).toBe(state);
 		expect(fm?.[FM.apiStatus]).toBe(api);
-		expect(fm?.[FM.url]).toBe('https://app.luminpdf.com/sign/sr_1');
+		expect(fm?.[FM.requestUrl]).toBe('https://app.luminpdf.com/sign/sr_1');
+		// The document link stays: a status check never overwrites it.
+		expect(fm?.[FM.url]).toBe('https://app.luminpdf.com/viewer/doc_1');
 	});
 
 	it('derives expired from the due date', async () => {

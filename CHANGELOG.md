@@ -8,6 +8,9 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 - **Fields to fill in or sign.** Write `field: signature`, `field: initials`, `field: text`, `field: date` or `field: checkbox` as inline code, with the signer's number and a name if you like (`field: text 2 Company name`). It prints as a blank line, or a box for a checkbox.
 - **Fillable fields**, a new option on the **Document** tab (and `pdf_form_fields` in a note's properties): each field mark becomes a PDF form field that any PDF reader can fill in. Lumin Sign finds these fields when you start an agreement with the PDF, so you don't place them again. Off by default.
 
+### Fixed
+- Signed copies downloaded from Lumin by an earlier version are labelled **Signed copy of …** in the Lumin panel, with **Open the original** in the **⋯** menu. They're no longer offered for upload or counted as Local.
+
 ## [1.0.0] - 2026-12-07
 
 The first stable release. Nothing changes in how the plugin works: this release fixes the names your notes, hotkeys and settings rely on, adds a user guide, and keeps your settings safe across versions.

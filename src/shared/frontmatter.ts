@@ -11,6 +11,7 @@ export const FM = {
 	apiStatus: 'lumin_api_status',
 	updatedAt: 'lumin_updated',
 	url: 'lumin_url',
+	requestUrl: 'lumin_request_url',
 	signedCopy: 'lumin_signed_copy',
 	expiresAt: 'lumin_expires',
 	title: 'lumin_title',
@@ -62,6 +63,8 @@ export function writeRecord(fm: Record<string, unknown>, r: Omit<TrackingRecord,
 	fm[FM.apiStatus] = r.apiStatus ?? '';
 	fm[FM.updatedAt] = r.updatedAt;
 	fm[FM.url] = r.url ?? '';
+	// Written once there is a request, so notes made by upload alone don't gain an empty property.
+	if (r.requestUrl || FM.requestUrl in fm) fm[FM.requestUrl] = r.requestUrl ?? '';
 	fm[FM.signedCopy] = r.signedCopyPath ? toWikiLink(r.signedCopyPath) : '';
 	fm[FM.expiresAt] = r.expiresAt ?? '';
 	fm[FM.title] = r.title ?? '';
@@ -95,6 +98,7 @@ export function readRecord(notePath: string, fm: Record<string, unknown> | null 
 		apiStatus: str(fm[FM.apiStatus]),
 		updatedAt: str(fm[FM.updatedAt]) ?? '',
 		url: str(fm[FM.url]),
+		requestUrl: str(fm[FM.requestUrl]),
 		signedCopyPath: fromWikiLink(fm[FM.signedCopy]),
 		expiresAt: str(fm[FM.expiresAt]),
 		title: str(fm[FM.title]),

@@ -48,6 +48,7 @@ describe('stable formats', () => {
 			'lumin_api_status',
 			'lumin_updated',
 			'lumin_url',
+			'lumin_request_url',
 			'lumin_signed_copy',
 			'lumin_expires',
 			'lumin_title',

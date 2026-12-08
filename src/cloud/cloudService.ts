@@ -333,6 +333,8 @@ export class CloudService {
 		const { bytes, snapshot } = await this.readForUpload(path);
 		const fileName = basename(path);
 		const uploadToWorkspace = state === 'local';
+		// The request always takes the vault file as it is now, not the document in Lumin.
+		const editedSinceUpload = existing?.uploaded ? existing.uploaded.sha256 !== snapshot.sha256 : false;
 
 		const ticket = await this.d.gate.approve({
 			kind: 'sign',
@@ -346,6 +348,7 @@ export class CloudService {
 			title: form.title,
 			expiresAt: form.expiresAt,
 			signingOrder: form.signingType === 'ORDER',
+			...(editedSinceUpload ? { editedSinceUpload } : {}),
 		});
 		if (!ticket) return null;
 
@@ -389,7 +392,7 @@ export class CloudService {
 			apiStatus: sr.status,
 			expiresAt: form.expiresAt.toISOString(),
 			title: form.title,
-			url: sr.details_url ?? record.url,
+			requestUrl: sr.details_url ?? null,
 			signedCopyPath: null,
 			uploaded: snapshot,
 			uploadedAt: this.now().toISOString(),
@@ -446,6 +449,7 @@ export class CloudService {
 			status: 'shared',
 			apiStatus: null,
 			url: doc.preview_url ?? null,
+			requestUrl: null,
 			signedCopyPath: null,
 			expiresAt: null,
 			title: null,
@@ -479,13 +483,13 @@ export class CloudService {
 		const patch = {
 			status,
 			apiStatus: sr.status,
-			url: sr.details_url || record.url,
+			requestUrl: sr.details_url || record.requestUrl,
 			expiresAt: expiresMs !== null ? new Date(expiresMs).toISOString() : record.expiresAt,
 		};
 		const unchanged =
 			patch.status === record.status &&
 			patch.apiStatus === record.apiStatus &&
-			patch.url === record.url &&
+			patch.requestUrl === record.requestUrl &&
 			patch.expiresAt === record.expiresAt;
 		if (unchanged) return record;
 		if (patch.status !== record.status) this.log('status', record.sourcePath, statusDetail(patch.status));

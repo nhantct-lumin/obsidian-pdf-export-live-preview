@@ -44,6 +44,12 @@ export interface PanelItem {
 	uploadedAt: number | null;
 	/** The notes and options the PDF was exported from, when this plugin made it on this device. */
 	exported: ExportLink | null;
+	/**
+	 * The original's path when this PDF is a signed copy downloaded from Lumin
+	 * (found through the tracking notes, so a moved copy is still known).
+	 * A signed copy isn't offered for upload and counts under All only.
+	 */
+	signedCopyOf: string | null;
 }
 
 export const ZONE_LABEL: Record<Zone, string> = TEXT.labels.zone;
@@ -78,6 +84,7 @@ export function buildPanelItems(
 	linkOf: (path: string) => ExportLink | null = () => null,
 ): PanelItem[] {
 	const bySource = new Map(records.map((r) => [r.sourcePath, r]));
+	const signedOf = new Map(records.filter((r) => r.signedCopyPath).map((r) => [r.signedCopyPath!, r.sourcePath]));
 	const uploadedAt = (r: TrackingRecord): number | null => parseMs(r.uploadedAt) ?? parseMs(lookupUpload(r.sourcePath));
 	const items: PanelItem[] = pdfs.map((f) => {
 		const r = bySource.get(f.path) ?? null;
@@ -94,6 +101,7 @@ export function buildPanelItems(
 			change: changeSinceUpload(r, f),
 			uploadedAt: r ? uploadedAt(r) : null,
 			exported: linkOf(f.path),
+			signedCopyOf: r ? null : (signedOf.get(f.path) ?? null),
 		};
 	});
 	const present = new Set(pdfs.map((f) => f.path));
@@ -112,6 +120,7 @@ export function buildPanelItems(
 			change: 'none',
 			uploadedAt: uploadedAt(r),
 			exported: null,
+			signedCopyOf: null,
 		});
 	}
 	return items.sort((a, b) => activity(b) - activity(a) || a.name.localeCompare(b.name));
@@ -121,20 +130,21 @@ export function filterItems(items: readonly PanelItem[], zone: ZoneFilter, query
 	const q = query.trim().toLowerCase();
 	return items.filter(
 		(i) =>
-			(zone === 'all' || (zone === 'exported' ? i.exported !== null : i.zone === zone)) &&
+			(zone === 'all' || (zone === 'exported' ? i.exported !== null : i.zone === zone && i.signedCopyOf === null)) &&
 			(q === '' || i.path.toLowerCase().includes(q) || (i.record?.title ?? '').toLowerCase().includes(q)),
 	);
 }
 
 export function countByZone(items: readonly PanelItem[]): Record<ZoneFilter, number> {
 	const uploaded = items.filter((i) => i.zone === 'uploaded').length;
+	const local = items.filter((i) => i.zone === 'local' && i.signedCopyOf === null).length;
 	const exported = items.filter((i) => i.exported !== null).length;
-	return { all: items.length, uploaded, local: items.length - uploaded, exported };
+	return { all: items.length, uploaded, local, exported };
 }
 
-/** Only Local PDFs that are in the vault can be picked for an upload of several. */
+/** Only Local PDFs that are in the vault, and aren't signed copies, can be picked for an upload of several. */
 export function canSelectForUpload(i: PanelItem): boolean {
-	return i.zone === 'local' && !i.missing;
+	return i.zone === 'local' && !i.missing && i.signedCopyOf === null;
 }
 
 /** The picked paths that can still be uploaded, in list order. */
@@ -156,6 +166,7 @@ export function longDate(ms: number): string {
 
 /** The label at the start of a row's line: "Local", "Last uploaded on 2 Dec" or "Uploaded". */
 export function zoneLabel(i: PanelItem, now: number): string {
+	if (i.signedCopyOf !== null) return TEXT.panelLines.signedCopy;
 	if (i.zone === 'local') return ZONE_LABEL.local;
 	return i.uploadedAt !== null ? TEXT.panelLines.lastUploaded(shortDate(i.uploadedAt, now)) : ZONE_LABEL.uploaded;
 }
@@ -166,6 +177,7 @@ export function zoneLabel(i: PanelItem, now: number): string {
  * signing, and "Edited since upload". Kept short; history is on the Activity tab.
  */
 export function describeItem(i: PanelItem, now: number): string {
+	if (i.signedCopyOf !== null) return TEXT.panelLines.signedCopyOf(basename(i.signedCopyOf));
 	const parts = [zoneLabel(i, now)];
 	const r = i.record;
 	if (!r) {
@@ -193,6 +205,7 @@ export function exportedFrom(i: PanelItem): string | null {
 
 /** Tooltip for a row's label: what "Local" or "Uploaded" means for this file. */
 export function zoneTooltip(i: PanelItem): string {
+	if (i.signedCopyOf !== null) return TEXT.panelLines.signedCopyTip(i.signedCopyOf);
 	const from = exportedFrom(i);
 	if (i.zone === 'local') return from ? `${TEXT.panelLines.localTip} ${from}` : TEXT.panelLines.localTip;
 	const where = i.record?.location ? ` (${i.record.location})` : '';
@@ -206,6 +219,11 @@ export function zoneTooltip(i: PanelItem): string {
 }
 
 /** Tooltip and accessible name for the View button: which copy it opens. */
+/** Whether the row's main button opens the signature request instead of the document. */
+export function opensRequest(i: PanelItem): boolean {
+	return i.record?.status === 'signing' && !!i.record.requestUrl;
+}
+
 export function viewHint(i: PanelItem, now: number): string {
 	if (!i.record?.url) return TEXT.panelLines.noLink;
 	const base = TEXT.panelLines.view(i.uploadedAt !== null ? shortDate(i.uploadedAt, now) : null);
