@@ -4,6 +4,10 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
+Mark where a document should be signed or filled in, right in your note, and get a PDF whose fields any PDF reader can fill in. Lumin Sign picks those fields up when you start an agreement with the PDF.
+
 ### Added
 - **Fields to fill in or sign.** Write `field: signature`, `field: initials`, `field: text`, `field: date` or `field: checkbox` as inline code, with the signer's number and a name if you like (`field: text 2 Company name`). It prints as a blank line, or a box for a checkbox.
 - **Fillable fields**, a new option on the **Document** tab (and `pdf_form_fields` in a note's properties): each field mark becomes a PDF form field that any PDF reader can fill in. Lumin Sign finds these fields when you start an agreement with the PDF, so you don't place them again. Off by default.
@@ -208,7 +212,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.0.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.1.0...main
+[1.1.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.8.0...1.0.0
 [0.8.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.6.0...0.7.0
