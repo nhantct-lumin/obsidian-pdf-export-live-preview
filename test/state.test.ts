@@ -70,6 +70,7 @@ describe('frontmatter', () => {
 			apiStatus: 'NEED_TO_SIGN',
 			updatedAt: '2026-11-30T00:00:00.000Z',
 			url: 'https://example.com/x',
+			requestUrl: 'https://example.com/sign/s',
 			signedCopyPath: null,
 			expiresAt: '2026-12-30T00:00:00.000Z',
 			title: 'T',
@@ -81,6 +82,21 @@ describe('frontmatter', () => {
 		expect(fm.tags).toEqual(['work', 'lumin']);
 		expect(readRecord('Lumin/b.md', fm)).toEqual({ notePath: 'Lumin/b.md', ...rec });
 		expect(fm.lumin_uploaded_at).toBe('2026-11-29T08:30:00.000Z');
+		expect(fm.lumin_request_url).toBe('https://example.com/sign/s');
+		// Cleared, not left behind, when a new version replaces the request.
+		writeRecord(fm, { ...rec, requestUrl: null });
+		expect(fm.lumin_request_url).toBe('');
+		expect(readRecord('Lumin/b.md', fm)?.requestUrl).toBeNull();
+	});
+
+	it('writes no request link on a note that never had a request', () => {
+		const fm: Record<string, unknown> = {};
+		writeRecord(fm, {
+			sourcePath: 'a.pdf', sourceMissing: false, documentId: 'd', workspaceId: 'w', signatureRequestId: null,
+			status: 'shared', apiStatus: null, updatedAt: '2026-11-30T00:00:00.000Z', url: null, requestUrl: null,
+			signedCopyPath: null, expiresAt: null, title: null, location: null, uploaded: null, uploadedAt: null,
+		});
+		expect('lumin_request_url' in fm).toBe(false);
 	});
 
 	it('reads a note without an upload date (written before it was recorded)', () => {

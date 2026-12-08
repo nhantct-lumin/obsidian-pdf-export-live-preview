@@ -38,7 +38,7 @@ describe('upload snapshot', () => {
 		const fm: Record<string, unknown> = {};
 		writeRecord(fm, {
 			sourcePath: 'a.pdf', sourceMissing: false, documentId: 'd', workspaceId: 'w', signatureRequestId: null, status: 'shared',
-			apiStatus: null, updatedAt: '', url: null, signedCopyPath: null, expiresAt: null, title: null, location: null, uploaded: null,
+			apiStatus: null, updatedAt: '', url: null, requestUrl: null, signedCopyPath: null, expiresAt: null, title: null, location: null, uploaded: null, uploadedAt: null,
 		});
 		expect(readRecord('n.md', fm)?.uploaded).toBeNull();
 		expect(readRecord('n.md', { ...fm, [FM.uploadedSize]: 5, [FM.uploadedModified]: 'x', [FM.uploadedSha256]: 'nope' })?.uploaded).toBeNull();
@@ -120,5 +120,16 @@ describe('upload new version', () => {
 		const signing = await t.store.update(first.notePath, { status: 'signing', signatureRequestId: 'sr_1' });
 		await expect(new CloudService(t.deps).uploadNewVersion(signing)).rejects.toThrow(/Cancel the request first/);
 		expect(writeCalls(t.http)).toEqual(['POST /v1/documents']);
+	});
+
+	it('drops the old request and its link, so the row opens the new document', async () => {
+		const t = setup({ confirmShareUploads: false });
+		const first = await shared(t);
+		const canceled = await t.store.update(first.notePath, { status: 'canceled', signatureRequestId: 'sr_1', requestUrl: 'https://app.luminpdf.com/sign/sr_1' });
+		t.vault.editPdf('Contracts/NDA.pdf', bytes(20), 5_000_000);
+		const r = (await new CloudService(t.deps).uploadNewVersion(canceled)) as TrackingRecord;
+		expect(r.signatureRequestId).toBeNull();
+		expect(r.requestUrl).toBeNull();
+		expect((await t.vault.readFrontmatter(first.notePath))?.[FM.requestUrl]).toBe('');
 	});
 });

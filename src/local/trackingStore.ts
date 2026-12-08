@@ -84,6 +84,7 @@ export class TrackingStore {
 		const record: TrackingRecord = {
 			...init,
 			location: init.location ?? null,
+			requestUrl: init.requestUrl ?? null,
 			uploaded: init.uploaded ?? null,
 			uploadedAt: init.uploadedAt ?? null,
 			notePath,

@@ -45,8 +45,10 @@ export interface TrackingRecord {
 	apiStatus: string | null;
 	/** ISO timestamp of the last plugin update. */
 	updatedAt: string;
-	/** Link that opens the document or the signature request on Lumin. */
+	/** Link that opens the uploaded document on Lumin. */
 	url: string | null;
+	/** Link that opens the signature request on Lumin, while there is one. */
+	requestUrl: string | null;
 	/** Vault path of the downloaded signed copy, if any. */
 	signedCopyPath: string | null;
 	/** ISO timestamp the signature request expires at. */
@@ -69,7 +71,8 @@ export interface UploadSnapshot {
 	sha256: string;
 }
 
-export type TrackingInit = Omit<TrackingRecord, 'notePath' | 'updatedAt' | 'sourceMissing' | 'location' | 'uploaded' | 'uploadedAt'> & {
+export type TrackingInit = Omit<TrackingRecord, 'notePath' | 'updatedAt' | 'sourceMissing' | 'location' | 'uploaded' | 'uploadedAt' | 'requestUrl'> & {
+	requestUrl?: string | null;
 	location?: string | null;
 	uploaded?: UploadSnapshot | null;
 	uploadedAt?: string | null;

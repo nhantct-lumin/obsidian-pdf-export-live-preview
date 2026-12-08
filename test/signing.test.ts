@@ -26,7 +26,9 @@ const uploaded = jsonResponse(201, {
 	preview_url: 'https://app.luminpdf.com/viewer/doc_1',
 	location: { workspace_id: 'ws_1' },
 });
-const sent = jsonResponse(201, { signature_request: { signature_request_id: 'sr_1', created_at: '1', status: 'WAITING_FOR_PROCESSING' } });
+const sent = jsonResponse(201, {
+	signature_request: { signature_request_id: 'sr_1', created_at: '1', status: 'WAITING_FOR_PROCESSING', details_url: 'https://app.luminpdf.com/sign/sr_1' },
+});
 
 describe('send for signature from Local', () => {
 	it('shows exactly one confirmation naming the upload and every recipient', async () => {
@@ -66,6 +68,9 @@ describe('send for signature from Local', () => {
 		expect(fm?.[FM.status]).toBe('signing');
 		expect(fm?.[FM.apiStatus]).toBe('WAITING_FOR_PROCESSING');
 		expect(fm?.[FM.title]).toBe('NDA');
+		// Two links: the uploaded document, and the request.
+		expect(fm?.[FM.url]).toBe('https://app.luminpdf.com/viewer/doc_1');
+		expect(fm?.[FM.requestUrl]).toBe('https://app.luminpdf.com/sign/sr_1');
 	});
 
 	it('sends no request when the confirmation is canceled', async () => {
@@ -95,6 +100,19 @@ describe('send for signature from Shared', () => {
 		expect(t.confirm).toHaveBeenCalledOnce();
 		expect((t.confirm.mock.calls[0]![0] as unknown as UploadPlan).uploadToWorkspace).toBe(false);
 		expect(t.http.calls.filter((c) => c.url.endsWith('/documents'))).toHaveLength(1);
+		expect((t.confirm.mock.calls[0]![0] as unknown as UploadPlan).editedSinceUpload).toBeUndefined();
+	});
+
+	it('warns in the confirmation when the file was edited since the upload', async () => {
+		const t = setup({ confirmShareUploads: false });
+		t.http.on('POST', '/documents', uploaded).on('POST', '/signature_request/send', sent);
+		const svc = new CloudService(t.deps);
+		await svc.share('Contracts/NDA.pdf');
+		t.vault.editPdf('Contracts/NDA.pdf', new Uint8Array([1, 2, 3]).buffer, Date.parse('2026-12-01T00:00:00Z'));
+		await svc.sendForSignature('Contracts/NDA.pdf', form);
+		const plan = t.confirm.mock.calls[0]![0] as unknown as UploadPlan;
+		expect(plan.editedSinceUpload).toBe(true);
+		expect(plan.size).toBe(3);
 	});
 
 	it('refuses while a request is already out for signature', async () => {

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
 	buildPanelItems,
+	canSelectForUpload,
 	countByZone,
 	describeItem,
 	filterItems,
+	opensRequest,
 	longDate,
 	shortDate,
 	viewHint,
@@ -31,6 +33,7 @@ const rec = (sourcePath: string, over: Partial<TrackingRecord> = {}): TrackingRe
 	apiStatus: null,
 	updatedAt: new Date(NOW - day).toISOString(),
 	url: 'https://app.luminpdf.com/viewer/doc',
+	requestUrl: null,
 	signedCopyPath: null,
 	expiresAt: null,
 	title: null,
@@ -141,5 +144,42 @@ describe('View button hint', () => {
 	it('warns that Lumin has the earlier version after an edit', () => {
 		const item = nda({}, [{ path: 'Contracts/NDA.pdf', size: 4096, mtime: NOW }]);
 		expect(viewHint(item, NOW)).toBe(`Open the copy uploaded on ${DEC2} in Lumin. This file was edited since, so Lumin has the earlier version.`);
+	});
+});
+
+describe('signed copies', () => {
+	const files = [...pdfs, { path: 'Signed/NDA (signed).pdf', size: 4000, mtime: NOW }];
+	const items = buildPanelItems(files, [rec('Contracts/NDA.pdf', { status: 'signed', signatureRequestId: 'sr', signedCopyPath: 'Signed/NDA (signed).pdf' })]);
+	const copy = items.find((i) => i.path === 'Signed/NDA (signed).pdf')!;
+
+	it('are known through the tracking note, wherever they were moved', () => {
+		expect(copy.signedCopyOf).toBe('Contracts/NDA.pdf');
+		expect(items.find((i) => i.path === 'Lease.pdf')!.signedCopyOf).toBeNull();
+	});
+
+	it('say what they are, and are never offered for upload', () => {
+		expect(describeItem(copy, NOW)).toBe('Signed copy of NDA.pdf');
+		expect(zoneLabel(copy, NOW)).toBe('Signed copy');
+		expect(zoneTooltip(copy)).toMatch(/^Downloaded from Lumin when everyone had signed Contracts\/NDA\.pdf\./);
+		expect(canSelectForUpload(copy)).toBe(false);
+	});
+
+	it('count under All only', () => {
+		expect(countByZone(items)).toMatchObject({ all: 4, local: 2, uploaded: 1 });
+		expect(filterItems(items, 'local', '').map((i) => i.path)).toEqual(['Lease.pdf', 'Old/Draft.pdf']);
+		expect(filterItems(items, 'all', 'signed').map((i) => i.path)).toEqual(['Signed/NDA (signed).pdf']);
+	});
+});
+
+describe('document and request links', () => {
+	it('opens the request while one is out, and the document otherwise', () => {
+		const out = nda({ status: 'signing', signatureRequestId: 'sr', requestUrl: 'https://app.luminpdf.com/sign/sr' });
+		expect(opensRequest(out)).toBe(true);
+		// The View button's own hint still names the document; the request button has its own.
+		expect(viewHint(out, NOW)).toBe(`Open the copy uploaded on ${DEC2} in Lumin`);
+		const signed = nda({ status: 'signed', signatureRequestId: 'sr', requestUrl: 'https://app.luminpdf.com/sign/sr' });
+		expect(opensRequest(signed)).toBe(false);
+		// A note from before the request link existed.
+		expect(opensRequest(nda({ status: 'signing', signatureRequestId: 'sr' }))).toBe(false);
 	});
 });

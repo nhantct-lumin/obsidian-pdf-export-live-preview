@@ -42,6 +42,11 @@ export interface UploadPlan {
 	 * confirmation warns that uploading again creates another copy.
 	 */
 	previousUploadAt?: string;
+	/**
+	 * Sending a file that was uploaded before, and the vault file differs from
+	 * that upload. The confirmation warns that the request uses the edited file.
+	 */
+	editedSinceUpload?: boolean;
 	/** Where the upload was started, so the confirmation can word itself. */
 	context?: 'export' | 'newVersion';
 }

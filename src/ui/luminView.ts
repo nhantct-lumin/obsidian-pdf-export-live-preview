@@ -10,6 +10,7 @@ import {
 	countByZone,
 	describeItem,
 	filterItems,
+	opensRequest,
 	selectedForUpload,
 	viewHint,
 	zoneTooltip,
@@ -34,6 +35,8 @@ export interface ViewActions {
 	exportAgain?(pdfPath: string): void;
 	/** Open the uploaded document in Lumin on the web. */
 	view?(record: TrackingRecord): void;
+	/** Open the signature request in Lumin on the web. Only while signing is on. */
+	viewRequest?(record: TrackingRecord): void;
 	/** Upload the edited local file as a new Lumin document. */
 	newVersion?(record: TrackingRecord): void;
 	send?(path: string): void;
@@ -367,6 +370,7 @@ export class LuminView extends ItemView {
 		const r = item.record;
 		const row = list.createDiv({ cls: `lumin-row is-${item.zone}`, attr: { role: 'listitem' } });
 		row.toggleClass('is-missing', item.missing);
+		row.toggleClass('is-signed-copy', item.signedCopyOf !== null);
 		if (this.selecting) {
 			this.renderPickRow(row, item, now);
 			return;
@@ -381,7 +385,7 @@ export class LuminView extends ItemView {
 			attr: { title: zoneTooltip(item) },
 		});
 		line.toggleClass('is-changed', item.change === 'edited');
-		setIcon(line.createSpan({ cls: 'lumin-zone-icon' }), item.zone === 'uploaded' ? 'upload' : 'hard-drive');
+		setIcon(line.createSpan({ cls: 'lumin-zone-icon' }), item.signedCopyOf !== null ? 'file-check' : item.zone === 'uploaded' ? 'upload' : 'hard-drive');
 		line.createSpan({ cls: 'lumin-row-subtext', text: describeItem(item, now) });
 
 		const open = (): void => a.openFile(item.missing && r ? r.notePath : item.path);
@@ -397,8 +401,12 @@ export class LuminView extends ItemView {
 				a.newVersion?.(r);
 			});
 		}
-		if (item.zone === 'local' && a.upload) {
+		if (item.zone === 'local' && item.signedCopyOf === null && a.upload) {
 			this.textButton(actions, 'upload', TEXT.panel.upload, TEXT.panel.uploadToLumin, () => a.upload?.(item.path), true);
+		} else if (r && a.viewRequest && opensRequest(item)) {
+			const hint = TEXT.panelLines.viewRequest;
+			const b = this.textButton(actions, 'external-link', TEXT.panel.view, hint, () => a.viewRequest?.(r), false);
+			b.setAttr('title', hint);
 		} else if (r && a.view) {
 			const hint = viewHint(item, now);
 			const b = this.textButton(actions, 'external-link', TEXT.panel.view, hint, () => a.view?.(r), false);
@@ -453,8 +461,17 @@ export class LuminView extends ItemView {
 			}
 			if (a.exportAgain && canExportAgain(link)) add(TEXT.panel.exportAgain, 'file-output', () => a.exportAgain?.(item.path));
 		}
-		if (a.send && !item.missing && canSend(item.state)) add(TEXT.panel.send, 'pen-line', () => a.send?.(item.path));
+		if (item.signedCopyOf !== null) {
+			const original = item.signedCopyOf;
+			add(TEXT.panel.openOriginal, 'file', () => a.openFile(original));
+		}
+		if (a.send && !item.missing && item.signedCopyOf === null && canSend(item.state)) add(TEXT.panel.send, 'pen-line', () => a.send?.(item.path));
 		if (r) {
+			// Two links once a request exists: the uploaded document and the request.
+			if (a.viewRequest && r.requestUrl) {
+				if (a.view && r.url) add(TEXT.panel.viewDocument, 'external-link', () => a.view?.(r));
+				add(TEXT.panel.viewRequest, 'external-link', () => a.viewRequest?.(r));
+			}
 			if (a.newVersion && !item.missing) {
 				m.addItem((i) => {
 					i.setTitle(item.change === 'none' ? TEXT.panel.newVersionNoChanges : 'Upload new version')

@@ -57,6 +57,12 @@ export class UploadConfirmModal extends Modal {
 				text: TEXT.upload.uploadedBefore(when),
 			});
 		}
+		if (signing && !p.uploadToWorkspace) {
+			contentEl.createEl('p', { cls: 'lumin-modal-intro', text: TEXT.upload.sendsVaultFile });
+		}
+		if (signing && p.editedSinceUpload) {
+			contentEl.createEl('p', { cls: 'lumin-modal-warning', text: TEXT.upload.editedSinceUpload });
+		}
 
 		const dl = contentEl.createEl('dl', { cls: 'lumin-modal-summary' });
 		const item = (k: string, v: string): void => {
