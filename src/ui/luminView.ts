@@ -52,6 +52,8 @@ export interface ViewHost {
 	isConnected(): boolean;
 	/** The notes and options a PDF was exported from on this device, or null. */
 	exportLink(path: string): ExportLink | null;
+	/** False where notes can't be exported, as in the mobile app. */
+	canExport(): boolean;
 	/** Activity log, newest first. */
 	activity(): readonly ActivityEntry[];
 	clearActivity(): void;
@@ -307,7 +309,9 @@ export class LuminView extends ItemView {
 		if (items.length === 0) {
 			const empty =
 				all.length === 0
-					? TEXT.panel.emptyVault
+					? this.host.canExport()
+						? TEXT.panel.emptyVault
+						: TEXT.panel.emptyVaultNoExport
 					: this.query
 						? TEXT.panel.noMatch
 						: this.zone === 'uploaded'

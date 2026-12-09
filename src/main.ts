@@ -1,8 +1,8 @@
-import { type Editor, Notice, Plugin, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
+import { type Editor, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
 import { CloudService } from './cloud/cloudService';
 import { SecretStorageCredentials } from './cloud/credentials';
 import { describeError } from './cloud/errors';
-import { LuminClient } from './cloud/luminClient';
+import { LuminClient, MAX_UPLOAD_BYTES, MAX_UPLOAD_BYTES_MOBILE } from './cloud/luminClient';
 import { StatusPoller } from './cloud/statusPoller';
 import { UploadGate } from './cloud/uploadGate';
 import { canExportPdf } from './export/electronPdf';
@@ -54,7 +54,10 @@ export default class LuminPlugin extends Plugin {
 		});
 		const gate = new UploadGate(
 			(plan) => UploadConfirmModal.ask(this.app, plan, plan.context === 'export' ? () => this.stopAskingAfterExport() : undefined),
-			() => ({ confirmShareUploads: this.settings.confirmShareUploads }),
+			() => ({
+				confirmShareUploads: this.settings.confirmShareUploads,
+				maxUploadBytes: Platform.isMobileApp ? MAX_UPLOAD_BYTES_MOBILE : MAX_UPLOAD_BYTES,
+			}),
 			(plan) => UploadManyConfirmModal.ask(this.app, plan),
 		);
 		this.cloud = new CloudService({
@@ -142,7 +145,12 @@ export default class LuminPlugin extends Plugin {
 			name: TEXT.commands.exportNote,
 			checkCallback: (checking) => {
 				const f = this.app.workspace.getActiveFile();
-				if (!f || f.extension !== 'md' || !canExportPdf()) return false;
+				if (!f || f.extension !== 'md') return false;
+				// Listed where export can't run too, so the phone says why instead of hiding it.
+				if (!canExportPdf()) {
+					if (!checking) new Notice(TEXT.errors.desktopOnly);
+					return true;
+				}
 				if (!checking) this.exportPdf(f);
 				return true;
 			},
@@ -729,6 +737,7 @@ export default class LuminPlugin extends Plugin {
 			listPdfs: () => listPdfs(this.vaultPort),
 			isConnected: () => this.cloud.isConnected(),
 			exportLink: (path) => linkFor(this.settings.exports, path),
+			canExport: () => canExportPdf(),
 			activity: () => this.settings.activity,
 			clearActivity: () => {
 				this.settings.activity = [];

@@ -19,7 +19,7 @@ import {
 } from '../settings';
 import type { Credentials } from './credentials';
 import { FileTooLargeError, LuminApiError, NetworkError, NotConnectedError, describeError } from './errors';
-import { type LuminClient, MAX_UPLOAD_BYTES } from './luminClient';
+import type { LuminClient } from './luminClient';
 import { approvedDestination } from './gateTicket';
 import type { GateTicket } from './gateTicket';
 import { MAX_UPLOAD_MANY, type UploadGate, type UploadManyItem } from './uploadGate';
@@ -207,7 +207,8 @@ export class CloudService {
 	protected async readForUpload(path: string): Promise<{ bytes: ArrayBuffer; snapshot: UploadSnapshot }> {
 		const info = this.d.vault.fileInfo(path);
 		if (!info) throw new Error(`"${basename(path)}" is no longer in the vault. It may have been moved or deleted; find it in the Lumin panel and try again.`);
-		if (info.size > MAX_UPLOAD_BYTES) throw new FileTooLargeError(info.size, MAX_UPLOAD_BYTES);
+		const max = this.d.gate.maxBytes();
+		if (info.size > max) throw new FileTooLargeError(info.size, max);
 		const bytes = await this.d.vault.readBinary(path);
 		return { bytes, snapshot: await snapshotOf(bytes, { size: bytes.byteLength, mtime: info.mtime }) };
 	}
@@ -283,7 +284,7 @@ export class CloudService {
 			};
 			if (!info) skip('no longer in the vault');
 			else if (!canShare(this.d.store.stateOf(path))) skip('already uploaded; use Upload new version');
-			else if (info.size > MAX_UPLOAD_BYTES) skip(describeError(new FileTooLargeError(info.size, MAX_UPLOAD_BYTES)));
+			else if (info.size > this.d.gate.maxBytes()) skip(describeError(new FileTooLargeError(info.size, this.d.gate.maxBytes())));
 			else if (items.length >= MAX_UPLOAD_MANY) skip(`more than ${MAX_UPLOAD_MANY} files at once`);
 			else {
 				const previousUploadAt = this.d.lastUpload?.(path) ?? null;

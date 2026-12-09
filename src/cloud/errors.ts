@@ -1,4 +1,5 @@
 import { TEXT } from '../shared/text';
+import { MAX_UPLOAD_BYTES } from './limits';
 /** Errors raised by the cloud zone, with user-facing messages. */
 
 export class NotConnectedError extends Error {
@@ -70,7 +71,12 @@ export function describeError(e: unknown): string {
 	if (e instanceof NotConnectedError) return TEXT.errors.notConnected;
 	if (e instanceof NetworkError) return TEXT.errors.network;
 	if (e instanceof FileTooLargeError) {
-		return TEXT.errors.tooLarge((e.size / MB).toFixed(1), Math.round(e.limit / MB));
+		const size = (e.size / MB).toFixed(1);
+		// Under the lower limit of the mobile app, a computer can still upload it.
+		if (e.limit < MAX_UPLOAD_BYTES && e.size <= MAX_UPLOAD_BYTES) {
+			return TEXT.errors.tooLargeOnDevice(size, Math.round(e.limit / MB), Math.round(MAX_UPLOAD_BYTES / MB));
+		}
+		return TEXT.errors.tooLarge(size, Math.round(e.limit / MB));
 	}
 	if (e instanceof GateError) {
 		return /not the one that was confirmed/.test(e.message)

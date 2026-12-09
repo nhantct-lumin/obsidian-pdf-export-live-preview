@@ -4,6 +4,10 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Changed
+- **On a phone or tablet**, the **Export note to PDF** command is listed and says that export needs the desktop app, instead of being missing. The empty Lumin panel says the same.
+- Uploads from a phone or tablet are limited to 50 MB per file, so a large PDF can't run the app out of memory. The message says to upload it from a computer.
+
 ## [1.1.0] - 2026-12-08
 
 Mark where a document should be signed or filled in, right in your note, and get a PDF whose fields any PDF reader can fill in. Lumin Sign picks those fields up when you start an agreement with the PDF.

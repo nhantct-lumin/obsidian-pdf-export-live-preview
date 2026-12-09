@@ -152,7 +152,7 @@ The notes stay readable if you remove the plugin. Renaming or moving a PDF updat
 ## Disclosures
 
 - **Account.** Export to PDF and the panel work without an account. Uploading needs a Lumin account and an API key. API keys are created in Lumin under **Settings → Developer settings → API keys**, and only workspace owners can create them.
-- **Payment.** The plugin is free. Lumin has free and paid plans. Upload size limits depend on your Lumin plan: 20 MB on free plans, 200 MB on paid plans.
+- **Payment.** The plugin is free. Lumin has free and paid plans. Upload size limits depend on your Lumin plan: 20 MB on free plans, 200 MB on paid plans. From a phone or tablet the plugin uploads files up to 50 MB; larger ones upload from a computer.
 - **Network use.** Export to PDF never uses the network. The plugin talks only to Lumin, and only when you connect or upload:
 
   | Host | Why |
@@ -184,7 +184,7 @@ Right-clicking a note offers **Export to PDF (Advanced)**, a folder **Export fol
 
 ## Limitations
 
-- Export to PDF works in the desktop app only. The panel and uploading also work on mobile.
+- Export to PDF works in the desktop app only. The panel and uploading also work on mobile, for files up to 50 MB.
 - Uploading works on PDF files. Export a note first to upload it.
 - In the tagged PDF, screen readers don't read math out, and flag emoji show as letters on Windows, which has no flag emoji.
 - The panel shows as uploaded only the PDFs uploaded through this plugin, because Lumin doesn't let plugins list your documents.

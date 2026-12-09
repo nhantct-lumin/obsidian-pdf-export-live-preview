@@ -1,7 +1,7 @@
 import { type CachedWorkspace, type UploadDestination, destinationKey } from '../settings';
 import { FileTooLargeError, GateError } from './errors';
 import { type GateTicket, issueTicket } from './gateTicket';
-import { MAX_UPLOAD_BYTES } from './luminClient';
+import { MAX_UPLOAD_BYTES } from './limits';
 
 /**
  * The single gate every upload passes through. It shows the user exactly what
@@ -85,13 +85,19 @@ export const MAX_UPLOAD_MANY = 50;
 export class UploadGate {
 	constructor(
 		private readonly confirm: ConfirmFn,
-		private readonly options: () => { confirmShareUploads: boolean },
+		private readonly options: () => { confirmShareUploads: boolean; maxUploadBytes?: number },
 		private readonly confirmMany?: ConfirmManyFn,
 	) {}
 
+	/** The largest file this device uploads: lower in the mobile app. */
+	maxBytes(): number {
+		return Math.min(this.options().maxUploadBytes ?? MAX_UPLOAD_BYTES, MAX_UPLOAD_BYTES);
+	}
+
 	/** Returns a ticket if the user approved (or approval is not required), else null. */
 	async approve(plan: UploadPlan): Promise<GateTicket | null> {
-		if (plan.size > MAX_UPLOAD_BYTES) throw new FileTooLargeError(plan.size, MAX_UPLOAD_BYTES);
+		const max = this.maxBytes();
+		if (plan.size > max) throw new FileTooLargeError(plan.size, max);
 		if (plan.kind === 'sign' && plan.recipients.length === 0) throw new GateError('A signature request needs at least one signer.');
 		if (plan.kind === 'share' && plan.recipients.length > 0) throw new GateError('Sharing to the workspace has no recipients.');
 		if (plan.kind === 'share' && !plan.uploadToWorkspace) throw new GateError('Nothing to upload.');
@@ -134,8 +140,9 @@ export class UploadGate {
 		if (plan.items.length === 0) throw new GateError('Nothing to upload.');
 		if (plan.items.length > MAX_UPLOAD_MANY) throw new GateError(`Up to ${MAX_UPLOAD_MANY} files can be uploaded at once.`);
 		if (new Set(plan.items.map((i) => i.filePath)).size !== plan.items.length) throw new GateError('A file is listed twice.');
-		const big = plan.items.find((i) => i.size > MAX_UPLOAD_BYTES);
-		if (big) throw new FileTooLargeError(big.size, MAX_UPLOAD_BYTES);
+		const max = this.maxBytes();
+		const big = plan.items.find((i) => i.size > max);
+		if (big) throw new FileTooLargeError(big.size, max);
 		const answer = await this.confirmMany(
 			Object.freeze({
 				...plan,
