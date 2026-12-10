@@ -4,6 +4,10 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-10
+
+Clearer on phones and tablets: export says where it works, and large uploads go through a computer.
+
 ### Changed
 - **On a phone or tablet**, the **Export note to PDF** command is listed and says that export needs the desktop app, instead of being missing. The empty Lumin panel says the same.
 - Uploads from a phone or tablet are limited to 50 MB per file, so a large PDF can't run the app out of memory. The message says to upload it from a computer.
@@ -216,7 +220,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.1.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.1.1...main
+[1.1.1]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.8.0...1.0.0
 [0.8.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/0.7.0...0.8.0
