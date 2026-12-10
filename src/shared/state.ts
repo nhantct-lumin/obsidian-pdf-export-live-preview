@@ -5,7 +5,7 @@ import type { DocState } from './types';
  * Document state machine.
  *
  *   local -> shared -> signing -> signed | rejected | canceled | expired | failed
- *   local -> signing                       (send for signature uploads first, one confirmation)
+ *   local -> signing                       (the file goes up with the request, one confirmation)
  *   rejected | canceled | expired | failed -> signing   (send again)
  *
  */

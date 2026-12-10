@@ -668,8 +668,8 @@ export default class LuminPlugin extends Plugin {
 			new Notice(TEXT.notices.connectFirst);
 			return;
 		}
-		const state = this.store.stateOf(path);
-		const form = await SendSignatureModal.ask(this.app, path.split('/').pop() ?? path, state === 'local');
+		const inWorkspace = !!this.store.forSource(path)?.documentId;
+		const form = await SendSignatureModal.ask(this.app, path.split('/').pop() ?? path, inWorkspace);
 		if (!form) return;
 		const r = await this.run(() => this.cloud.sendForSignature(path, form));
 		if (r) {

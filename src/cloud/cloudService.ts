@@ -333,8 +333,9 @@ export class CloudService {
 		const ws = this.requireWorkspace();
 		const { bytes, snapshot } = await this.readForUpload(path);
 		const fileName = basename(path);
-		const uploadToWorkspace = state === 'local';
-		// The request always takes the vault file as it is now, not the document in Lumin.
+		// The file goes to Lumin once, inside the request: nothing is saved to the
+		// workspace first, so a refused request leaves nothing behind. The request
+		// takes the vault file as it is now, not a document already in Lumin.
 		const editedSinceUpload = existing?.uploaded ? existing.uploaded.sha256 !== snapshot.sha256 : false;
 
 		const ticket = await this.d.gate.approve({
@@ -343,8 +344,9 @@ export class CloudService {
 			fileName,
 			size: bytes.byteLength,
 			workspace: ws,
-			...(await this.destinations(uploadToWorkspace)),
-			uploadToWorkspace,
+			...(await this.destinations(false)),
+			uploadToWorkspace: false,
+			...(existing?.documentId ? { alreadyInLumin: true } : {}),
 			recipients: form.signers.map((s) => ({ name: s.name, email: s.email, order: s.order })),
 			title: form.title,
 			expiresAt: form.expiresAt,
@@ -353,30 +355,7 @@ export class CloudService {
 		});
 		if (!ticket) return null;
 
-		let record = existing;
-		if (uploadToWorkspace) {
-			const doc = await this.d.client.uploadDocument(ticket, { fileName, bytes });
-			const location = destinationLabel(approvedDestination(ticket));
-			this.log('uploaded', path, location);
-			record = await this.d.store.create({
-				sourcePath: path,
-				documentId: doc.id ? String(doc.id) : null,
-				workspaceId: doc.location?.workspace_id ?? ws.id,
-				signatureRequestId: null,
-				status: 'shared',
-				apiStatus: null,
-				url: doc.preview_url ?? null,
-				signedCopyPath: null,
-				expiresAt: null,
-				title: null,
-				location,
-				uploaded: snapshot,
-				uploadedAt: this.now().toISOString(),
-			});
-		}
-		if (!record) throw new Error(TEXT.errors.trackingMissing);
-
-		// If this fails, the document stays `shared` and the user can retry.
+		// If this fails, nothing was written: no tracking note, no Activity entry.
 		const sr = await this.d.client.sendSignatureRequest(ticket, {
 			fileName,
 			bytes,
@@ -387,9 +366,9 @@ export class CloudService {
 			emailHeading: form.emailHeading,
 		});
 		this.log('sent', path, signerDetail(form.signers.length, form.signingType === 'ORDER'));
-		return this.d.store.update(record.notePath, {
+		const request = {
 			signatureRequestId: sr.signature_request_id,
-			status: sr.status === 'FAILED' ? 'failed' : 'signing',
+			status: sr.status === 'FAILED' ? ('failed' as const) : ('signing' as const),
 			apiStatus: sr.status,
 			expiresAt: form.expiresAt.toISOString(),
 			title: form.title,
@@ -397,7 +376,11 @@ export class CloudService {
 			signedCopyPath: null,
 			uploaded: snapshot,
 			uploadedAt: this.now().toISOString(),
-		});
+		};
+		if (existing) return this.d.store.update(existing.notePath, request);
+		// A Local file: the request is its only copy in Lumin, so there is no
+		// document to link to, only the request.
+		return this.d.store.create({ ...request, sourcePath: path, documentId: null, workspaceId: ws.id, url: null, location: null });
 	}
 
 	// ---- new version -----------------------------------------------------------

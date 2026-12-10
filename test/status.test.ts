@@ -17,7 +17,6 @@ const form: ValidatedForm = {
 async function sentDoc(statusBody: () => unknown) {
 	const t = setup();
 	t.http
-		.on('POST', '/documents', jsonResponse(201, { id: 'doc_1', preview_url: 'https://app.luminpdf.com/viewer/doc_1', size: 10, name: 'NDA.pdf' }))
 		.on('POST', '/signature_request/send', jsonResponse(201, { signature_request: { signature_request_id: 'sr_1', status: 'WAITING_FOR_PROCESSING' } }))
 		.on('GET', '/signature_request/sr_1/file', pdfResponse('%PDF-1.7 signed bytes'))
 		.on('GET', '/signature_request/sr_1', () => jsonResponse(200, statusBody()));
@@ -52,8 +51,8 @@ describe('refresh', () => {
 		expect(fm?.[FM.status]).toBe(state);
 		expect(fm?.[FM.apiStatus]).toBe(api);
 		expect(fm?.[FM.requestUrl]).toBe('https://app.luminpdf.com/sign/sr_1');
-		// The document link stays: a status check never overwrites it.
-		expect(fm?.[FM.url]).toBe('https://app.luminpdf.com/viewer/doc_1');
+		// Sent from Local, so there is no document; a status check doesn't put the request link there.
+		expect(fm?.[FM.url]).toBe('');
 	});
 
 	it('derives expired from the due date', async () => {

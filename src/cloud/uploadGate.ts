@@ -47,6 +47,8 @@ export interface UploadPlan {
 	 * that upload. The confirmation warns that the request uses the edited file.
 	 */
 	editedSinceUpload?: boolean;
+	/** Sign only: the file was uploaded to the workspace before, so Lumin already has a document for it. */
+	alreadyInLumin?: boolean;
 	/** Where the upload was started, so the confirmation can word itself. */
 	context?: 'export' | 'newVersion';
 }

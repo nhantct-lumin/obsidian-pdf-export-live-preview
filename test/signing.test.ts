@@ -31,45 +31,48 @@ const sent = jsonResponse(201, {
 });
 
 describe('send for signature from Local', () => {
-	it('shows exactly one confirmation naming the upload and every recipient', async () => {
+	it('shows exactly one confirmation naming the file and every recipient', async () => {
 		const t = setup({ confirmShareUploads: false });
-		t.http.on('POST', '/documents', uploaded).on('POST', '/signature_request/send', sent);
+		t.http.on('POST', '/signature_request/send', sent);
 		await new CloudService(t.deps).sendForSignature('Contracts/NDA.pdf', form);
 		expect(t.confirm).toHaveBeenCalledOnce();
 		const plan = t.confirm.mock.calls[0]![0] as unknown as UploadPlan;
 		expect(plan.kind).toBe('sign');
-		expect(plan.uploadToWorkspace).toBe(true);
+		expect(plan.fileName).toBe('NDA.pdf');
+		expect(plan.size).toBe(10);
+		// The file goes up with the request only: no separate copy in the workspace.
+		expect(plan.uploadToWorkspace).toBe(false);
+		expect(plan.alreadyInLumin).toBeUndefined();
 		expect(plan.workspace.name).toBe('Acme');
 		expect(plan.recipients.map((r) => r.email)).toEqual(['signer1@example.com', 'signer2@example.com']);
 	});
 
-	it('logs the upload and the request with a signer count, never an email', async () => {
+	it('logs the request with a signer count, never an email', async () => {
 		const t = setup();
 		const log: Array<{ kind: string; detail?: string }> = [];
-		t.http.on('POST', '/documents', uploaded).on('POST', '/signature_request/send', sent);
+		t.http.on('POST', '/signature_request/send', sent);
 		await new CloudService({ ...t.deps, log: (e) => log.push(e) }).sendForSignature('Contracts/NDA.pdf', form);
-		expect(log.map((e) => e.kind)).toEqual(['uploaded', 'sent']);
-		expect(log[1]!.detail).toBe('2 signers, in order');
+		expect(log.map((e) => e.kind)).toEqual(['sent']);
+		expect(log[0]!.detail).toBe('2 signers, in order');
 		expect(JSON.stringify(log)).not.toContain('example.com');
 	});
 
-	it('moves the file to Shared, then sends, and records the request', async () => {
+	it('sends the file with the request, in one call, and only then writes the tracking note', async () => {
 		const t = setup();
-		t.http.on('POST', '/documents', uploaded).on('POST', '/signature_request/send', sent);
+		t.http.on('POST', '/signature_request/send', sent);
 		const r = await new CloudService(t.deps).sendForSignature('Contracts/NDA.pdf', form);
-		expect(writeCalls(t.http)).toEqual([
-			'POST /v1/documents',
-			'POST /v1/signature_request/send',
-		]);
+		expect(writeCalls(t.http)).toEqual(['POST /v1/signature_request/send']);
 		expect(r?.status).toBe('signing');
+		expect(r?.uploaded?.size).toBe(10);
 		const fm = await t.vault.readFrontmatter('Lumin/NDA (Lumin).md');
-		expect(fm?.[FM.documentId]).toBe('doc_1');
+		expect(fm?.[FM.documentId]).toBe('');
+		expect(fm?.[FM.workspaceId]).toBe('ws_1');
 		expect(fm?.[FM.signatureRequestId]).toBe('sr_1');
 		expect(fm?.[FM.status]).toBe('signing');
 		expect(fm?.[FM.apiStatus]).toBe('WAITING_FOR_PROCESSING');
 		expect(fm?.[FM.title]).toBe('NDA');
-		// Two links: the uploaded document, and the request.
-		expect(fm?.[FM.url]).toBe('https://app.luminpdf.com/viewer/doc_1');
+		// No document in the workspace, so the only link is the request's.
+		expect(fm?.[FM.url]).toBe('');
 		expect(fm?.[FM.requestUrl]).toBe('https://app.luminpdf.com/sign/sr_1');
 	});
 
@@ -81,11 +84,31 @@ describe('send for signature from Local', () => {
 		expect(t.store.stateOf('Contracts/NDA.pdf')).toBe('local');
 	});
 
-	it('keeps the document Shared when sending fails after the upload', async () => {
+	it('leaves nothing behind when Lumin refuses the request', async () => {
 		const t = setup();
-		t.http.on('POST', '/documents', uploaded).on('POST', '/signature_request/send', jsonResponse(400, { error_code: 'invalid_signer', error_message: 'bad' }));
-		await expect(new CloudService(t.deps).sendForSignature('Contracts/NDA.pdf', form)).rejects.toMatchObject({ status: 400 });
-		expect(t.store.stateOf('Contracts/NDA.pdf')).toBe('shared');
+		const log: unknown[] = [];
+		t.http.on('POST', '/signature_request/send', jsonResponse(403, { error_code: 'not_in_plan', error_message: 'no' }));
+		await expect(new CloudService({ ...t.deps, log: (e) => log.push(e) }).sendForSignature('Contracts/NDA.pdf', form)).rejects.toMatchObject({ status: 403 });
+		expect(writeCalls(t.http)).toEqual(['POST /v1/signature_request/send']);
+		expect(t.vault.writes).toEqual([]);
+		expect(log).toEqual([]);
+		expect(t.store.stateOf('Contracts/NDA.pdf')).toBe('local');
+	});
+});
+
+describe('send again after a request ended', () => {
+	it('updates the same tracking note, still with no workspace upload', async () => {
+		const t = setup();
+		t.http.on('POST', '/signature_request/send', sent);
+		const svc = new CloudService(t.deps);
+		const first = (await svc.sendForSignature('Contracts/NDA.pdf', form))!;
+		await t.store.update(first.notePath, { status: 'canceled' });
+		const again = await svc.sendForSignature('Contracts/NDA.pdf', form);
+		expect(again?.notePath).toBe(first.notePath);
+		expect(again?.status).toBe('signing');
+		expect(writeCalls(t.http)).toEqual(['POST /v1/signature_request/send', 'POST /v1/signature_request/send']);
+		// Nothing was ever saved to the workspace, so the confirmation doesn't speak of a document in Lumin.
+		expect((t.confirm.mock.calls[1]![0] as unknown as UploadPlan).alreadyInLumin).toBeUndefined();
 	});
 });
 
@@ -96,9 +119,14 @@ describe('send for signature from Shared', () => {
 		const svc = new CloudService(t.deps);
 		await svc.share('Contracts/NDA.pdf');
 		expect(t.confirm).not.toHaveBeenCalled();
-		await svc.sendForSignature('Contracts/NDA.pdf', form);
+		const r = await svc.sendForSignature('Contracts/NDA.pdf', form);
 		expect(t.confirm).toHaveBeenCalledOnce();
 		expect((t.confirm.mock.calls[0]![0] as unknown as UploadPlan).uploadToWorkspace).toBe(false);
+		expect((t.confirm.mock.calls[0]![0] as unknown as UploadPlan).alreadyInLumin).toBe(true);
+		// The uploaded document and its link stay; the request gets its own.
+		expect(r?.documentId).toBe('doc_1');
+		expect(r?.url).toBe('https://app.luminpdf.com/viewer/doc_1');
+		expect(r?.requestUrl).toBe('https://app.luminpdf.com/sign/sr_1');
 		expect(t.http.calls.filter((c) => c.url.endsWith('/documents'))).toHaveLength(1);
 		expect((t.confirm.mock.calls[0]![0] as unknown as UploadPlan).editedSinceUpload).toBeUndefined();
 	});

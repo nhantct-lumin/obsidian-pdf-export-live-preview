@@ -16,15 +16,16 @@ export class SendSignatureModal extends Modal {
 	constructor(
 		app: App,
 		private readonly fileName: string,
-		private readonly uploadFirst: boolean,
+		private readonly inWorkspace: boolean,
 		private readonly resolve: (v: ValidatedForm | null) => void,
 	) {
 		super(app);
 		this.form = defaultForm(fileName.replace(/\.pdf$/i, ''), new Date());
 	}
 
-	static ask(app: App, fileName: string, uploadFirst: boolean): Promise<ValidatedForm | null> {
-		return new Promise((resolve) => new SendSignatureModal(app, fileName, uploadFirst, resolve).open());
+	/** `inWorkspace`: the file was uploaded to the workspace before, so Lumin has a document for it. */
+	static ask(app: App, fileName: string, inWorkspace: boolean): Promise<ValidatedForm | null> {
+		return new Promise((resolve) => new SendSignatureModal(app, fileName, inWorkspace, resolve).open());
 	}
 
 	onOpen(): void {
@@ -32,9 +33,9 @@ export class SendSignatureModal extends Modal {
 		this.setTitle(TEXT.signing.title);
 		contentEl.createEl('p', {
 			cls: 'setting-item-description',
-			text: this.uploadFirst
-				? TEXT.signing.introLocal(this.fileName)
-				: TEXT.signing.introUploaded(this.fileName),
+			text: this.inWorkspace
+				? TEXT.signing.introUploaded(this.fileName)
+				: TEXT.signing.introLocal(this.fileName),
 		});
 
 		new Setting(contentEl).setName(TEXT.signing.documentTitle).addText((t) =>
