@@ -52,6 +52,9 @@ Check the internet connection, a VPN or a firewall, then try again. Nothing was 
 **"This file is … MB, over the 200 MB upload limit" or "Lumin says the file is too large for your plan".**
 Free Lumin plans take PDFs up to 20 MB and paid plans up to 200 MB. Export again with smaller images, or check your plan in Lumin.
 
+**"This file is … MB, over the 50 MB upload limit on phones and tablets."**
+An upload holds the whole file in memory, about twice over, which a phone may not have to spare. Upload the file from Obsidian on a computer, where the limit is 200 MB.
+
 **"Lumin is limiting requests right now…"**
 Wait for the time the message gives, then try again.
 

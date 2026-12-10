@@ -3,6 +3,7 @@ import { type RequestUrlParam, type RequestUrlResponse, requestUrl } from 'obsid
 import type { ApiEnvironment, CachedSpace } from '../settings';
 import { FileTooLargeError, LuminApiError, NetworkError, NotConnectedError } from './errors';
 import { type GateTicket, approvedDestination, consumeTicket } from './gateTicket';
+import { MAX_UPLOAD_BYTES } from './limits';
 import { type FilePart, buildMultipart, flattenFields } from './multipart';
 
 /**
@@ -15,8 +16,7 @@ export const BASE_URLS: Record<ApiEnvironment, string> = {
 	sandbox: 'https://api-sandbox.luminpdf.com/v1',
 };
 
-/** Hard client-side cap (Lumin's paid-plan limit). The free-plan limit (20 MB) is enforced server-side. */
-export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
+export { MAX_UPLOAD_BYTES, MAX_UPLOAD_BYTES_MOBILE } from './limits';
 
 export type Http = (req: RequestUrlParam) => Promise<RequestUrlResponse>;
 
