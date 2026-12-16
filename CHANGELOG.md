@@ -4,8 +4,13 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-16
+
+A clearer README. Nothing you use in the plugin changes.
+
 ### Changed
 - The README is reorganized like a plugin listing: badges, contents, installation, task-by-task usage, reference tables for the export options, note properties and settings, and an FAQ. The disclosures are unchanged.
+- Sending for signature, which is still switched off, now sends a Local file inside the signature request instead of uploading it to the workspace first. A refused request leaves no tracking note behind.
 
 ## [1.1.1] - 2026-12-10
 
