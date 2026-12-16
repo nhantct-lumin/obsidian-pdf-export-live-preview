@@ -1,51 +1,171 @@
 # PDF Export with Live Preview
 
-Turn any note into a clean, print-ready PDF while you watch the real pages update. Choose paper size, margins, style, headers, footers, page breaks and bookmarks, then keep every PDF in your vault in one panel. When you want to share or sign a PDF, upload it to [Lumin](https://www.luminpdf.com) in one step.
+[![Release](https://img.shields.io/github/v/release/nhantct-lumin/obsidian-pdf-export-live-preview?label=release)](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/nhantct-lumin/obsidian-pdf-export-live-preview)](LICENSE)
+[![Obsidian 1.11.4+](https://img.shields.io/badge/Obsidian-1.11.4%2B-7c3aed)](https://obsidian.md)
 
-- **Export to PDF with a live preview**: see the actual pages as you change options. Runs on your device and sends nothing.
-- **Page setup**: A4, Letter, Legal, A5 or A3, portrait or landscape, with normal, narrow, wide or your own margins. Single pages can be turned with `/// landscape`.
-- **Styles**: clean, formal serif (good for contracts), compact, report or large print, with your choice of font size, plus your own CSS.
-- **Page breaks, header, footer and page numbers**: `///` for a new page; your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` filled in.
-- **Longer documents**: a title page, a table of contents and PDF bookmarks built from your headings.
-- **Watermark**: text such as "Draft" across every page.
-- **Several notes at once**: export a folder or a selection to one PDF per note, or to one PDF with all of them.
-- **Presets and note properties**: save your options under a name, or let a note set its own with properties such as `pdf_preset`.
-- **PDF panel**: every PDF in your vault in one list, with search and filters.
-- **Upload to Lumin (optional)**: send a PDF to your Lumin workspace, personal documents or a Space, only when you choose and after you confirm.
+Turn any note into a clean, print-ready PDF while you watch the real pages update. Choose paper size, margins, style, headers, footers, page breaks, a title page and a table of contents, then keep every PDF in your vault in one panel. When you want to share a PDF, upload it to [Lumin](https://www.luminpdf.com) in one step.
+
+> **Export needs the desktop app.** Exporting runs on your device and never uses the network. The PDF panel and uploading also work on phones and tablets.
 
 **New here?** The [user guide](docs/GUIDE.md) walks through each task, and [Troubleshooting](docs/TROUBLESHOOTING.md) explains the messages you might see.
 
-## Export to PDF
+## Contents
 
-Desktop only. Run **Export note to PDF** from the command palette, or right-click a note and choose **Export to PDF (Advanced)**.
+- [Features](#features)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Export options reference](#export-options-reference)
+- [Note properties reference](#note-properties-reference)
+- [Settings reference](#settings-reference)
+- [Commands](#commands)
+- [FAQ](#faq)
+- [Disclosures](#disclosures)
+- [Limitations](#limitations)
+- [Contributing](#contributing)
+- [License](#license)
 
-| Option | Choices |
-|--------|---------|
-| **Live preview** | The real pages on the right, updated as you change options. Zoom, fit to the width or the page, and jump to a page |
-| **Page** | Paper size (A4, Letter, Legal, A5, A3), portrait or landscape, margins (normal, narrow, wide, or custom in mm) |
-| **Text** | Five styles (clean, formal serif, compact, report, large print), font size, title from the file name, show or hide properties |
-| **Document** | A title page from the note's `title`, `subtitle`, `author` and `date` properties, a table of contents with links and page numbers, a new page before every level-1 heading, bookmarks |
-| **Page breaks** | Type `///` on its own line. `/// landscape` turns the pages that follow, `/// portrait` turns them back |
-| **Fields to fill in** | Inline code such as `field: signature 2` prints a blank line to sign or write on. With **Fillable fields** on, the PDF gets a form field there that any PDF reader can fill in |
-| **Header and footer** | Your own text and page numbers, each on the left, in the centre or on the right. `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` are filled in. Page 1 can be the first page, the page after the title page, or the page after the contents |
-| **Watermark** | Text such as "Draft" printed large and faint across every page, in the colour, opacity and angle you pick, or an image from the vault |
-| **Code** | Wrap long lines or shrink them to fit, and number the lines |
-| **PDF details** | Author, subject and keywords from the note's `author`, `description` and `tags` properties; the language from `lang` |
-| **File name** | The name the PDF is saved under (the note's name unless you change it) |
-| **Presets** | Save the options under a name ("Contract", "Handout") and pick them again later; rename or delete them in settings |
-| **Custom CSS** | Your own CSS for every exported PDF, set in the plugin settings |
+## Features
 
-The PDF is saved next to the note as `<note>.pdf` (or `<note> 2.pdf`; nothing is overwritten). To keep all exports in one place, set **Export folder** in the plugin settings; **Open after export** opens each PDF in a new tab. The options you pick are remembered for the next export; the file name is not.
+- **Live preview** — the real PDF pages, redrawn as you change options. Zoom, fit to the width or the page, and jump to a page.
+- **Page setup** — A4, Letter, Legal, A5 or A3, portrait or landscape, with normal, narrow, wide or your own margins in millimetres.
+- **Mixed orientation** — `/// landscape` turns the pages that follow and `/// portrait` turns them back, for wide tables in a portrait document.
+- **Five styles** — clean, formal serif (good for contracts), compact, report or large print, with your choice of font size, plus your own CSS.
+- **Page breaks** — type `///` on its own line, or start every level-1 heading on a new page.
+- **Header, footer and page numbers** — your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` filled in.
+- **Title page and contents** — a title page from the note's properties, and a table of contents with links and page numbers.
+- **Bookmarks** — a PDF outline built from your headings.
+- **Fields to fill in or sign** — `field: signature 2` in inline code prints a line to sign on, or a form field any PDF reader can fill in. Lumin Sign picks the fields up.
+- **Watermark** — text such as "Draft", or an image from the vault, faint across every page.
+- **Code blocks** — wrap long lines or shrink them to fit, and number the lines.
+- **Accessible PDFs** — tagged for screen readers, with image descriptions, the note's language and right-to-left text.
+- **Several notes at once** — export a folder or a selection of notes to one PDF each, or to one PDF with all of them.
+- **Presets and note properties** — save options under a name, or let a note set its own with properties such as `pdf_preset`.
+- **Never overwrites** — the PDF is saved next to the note or in your export folder; if the name is taken, a number is added.
+- **PDF panel** — every PDF in your vault in one list, with search, filters, **Export again** and an activity log.
+- **Upload to Lumin (optional)** — send one PDF or several to your Lumin workspace, personal documents or a Space, only when you choose and after you confirm.
 
-To export part of a note, select it in the editor and run **Export selection to PDF** from the command palette or the editor's right-click menu. The same window opens, with the note's options and properties; the PDF is named "<note> (selection)".
+## Installation
 
-To export without the window, run **Export note to PDF with last options** (give it a hotkey under **Settings → Hotkeys**). It uses the options from your last export, the note's name and the export folder.
+### Community plugins (recommended)
 
-To export several notes, right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. Make one PDF per note (each with its own `pdf_` properties) or one PDF with all of them, in file order, each note on a new page, with a table of contents if you like. You can stop between notes.
+Open **Settings → Community plugins → Browse**, search for **PDF Export with Live Preview**, then select **Install** and **Enable**.
 
-#### Options in a note's properties
+### Manual (GitHub releases)
 
-A note can carry its own export options. They are applied when that note is exported, on top of the options from your last export. While a note has any of them, changes you make in the export window are not remembered.
+1. Open the [latest release](https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/releases/latest).
+2. Download `main.js`, `manifest.json` and `styles.css`.
+3. Put them in `<your vault>/.obsidian/plugins/pdf-export-live-preview/`.
+4. Reload Obsidian, then enable the plugin under **Settings → Community plugins**.
+
+Release files carry [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations). To check that a download was built from this repository:
+
+```bash
+gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview
+```
+
+## Usage
+
+**Export a note.** Open the note and run **Export note to PDF** from the command palette (Ctrl/Cmd+P), or right-click the note and choose **Export to PDF (Advanced)**. Change options on the four tabs on the left (**Page**, **Text**, **Document**, **Header and footer**); the real pages on the right update after a moment. Check the file name, then select **Export**.
+
+**Where the PDF goes.** It's saved next to the note as `<note>.pdf`, or in the **Export folder** from settings. An existing file is never replaced: the new one gets a number (`<note> 2.pdf`). **Open after export** in settings opens each PDF in a new tab. The options you pick are remembered for the next export; the file name is not.
+
+**Insert a page break.** Type `///` on its own line. `/// landscape` starts a new page and turns the pages that follow; `/// portrait` turns them back. To start every level-1 heading on a new page, turn on **New page before each H1**.
+
+**Add a header and footer.** Type text into **Header** and **Footer**, and pick left, centre or right for each. `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` are filled in. **Page 1 is** chooses whether numbering starts on the first page, after the title page, or after the contents.
+
+**Add a title page and contents.** Turn on **Title page** to start with the note's `title`, `subtitle`, `author` and `date` properties. Turn on **Table of contents** for a page of links to the headings, with page numbers if you like.
+
+**Mark fields to fill in or sign.** Write a field as inline code: `field: signature`, `field: initials`, `field: text`, `field: date` or `field: checkbox`. A number says who fills it in (`field: signature 2` is for the second signer), and words after it name the field (`field: text 2 Company name`). It prints as a blank line, or a box for a checkbox. With **Fillable fields** on, each becomes a PDF form field, and Lumin Sign finds them when you start an agreement with the PDF. More in the [user guide](docs/GUIDE.md#fields-to-fill-in-or-sign).
+
+**Add a watermark.** Type text such as `Draft` into **Watermark**, or pick an image from the vault, and set its colour, opacity and angle.
+
+**Save options for later.** Select the save button next to **Preset** and give the options a name, such as "Contract" or "Handout". Pick it again from **Preset** next time; rename or delete presets in settings. A note can also choose its own options with `pdf_` properties (see the [reference](#note-properties-reference)).
+
+**Export part of a note.** Select text in the editor and run **Export selection to PDF**, from the command palette or the editor's right-click menu. The PDF is named `<note> (selection)`.
+
+**Export without the window.** Run **Export note to PDF with last options**. It uses your last options, the note's properties and its name. Give it a hotkey under **Settings → Hotkeys**.
+
+**Export several notes.** Right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. Make one PDF per note (each with its own `pdf_` properties) or one PDF with all of them, in file order, each note on a new page, with a table of contents if you like. You can stop between notes.
+
+**Images.** Images stored in the vault are included. Give one a description for screen readers with `![[chart.png|Sales by region, 2026]]`. Images from the web are left out and shown as `[Image not included]`, because exporting doesn't use the network.
+
+**Open the PDF panel.** Select the ribbon icon or run **Open panel**. The **Files** tab lists every PDF in the vault, newest activity first. Filter by **All**, **Local**, **Uploaded** or **Exported**, or search by name. Each row says where the file is:
+
+- **Local · <folder>**, or **Local · Exported from <note>**: only in this vault. Main button: **Upload**.
+- **Last uploaded on <date>**: a copy was uploaded to Lumin that day, plus **Edited since upload** if the file changed afterwards. Main button: **View** opens that copy.
+- **⋯** has the rest: open the PDF, open the note it came from, **Export again**, upload a new version, open the tracking note.
+
+**Export again.** From **⋯**, make a new PDF from the same note with the options it was made with. It's saved next to the old PDF as a new copy. PDFs exported on another device, by an older version or from selected text don't have it.
+
+**Activity.** The panel's **Activity** tab lists exports and uploads, newest first and grouped by day. It's kept on this device only; clear it with the bin icon.
+
+**Upload to Lumin.** Run **Connect account** and paste your Lumin API key; the plugin checks it before saving. Then choose **Upload** in the panel, run **Upload PDF**, or right-click a PDF and choose **Upload to Lumin**. Confirm, and pick **Save to**: workspace documents, personal documents or a Space. After an export, a window also offers to upload the new PDF, or **Not now**.
+
+**Upload several PDFs.** Select the check-list icon above the list, tick the Local PDFs you want (or **Select all**), then **Upload**. One confirmation lists every file, its size, the workspace and where they go. If Lumin refuses one file the others still go, and a notice says what was uploaded and what wasn't.
+
+**Upload a new version.** If you edit a PDF after uploading it, the panel marks it **Edited since upload**. Select the upload icon, or **⋯ → Upload new version**, to upload the current file as a new Lumin document. If the contents didn't actually change, nothing is uploaded.
+
+## Export options reference
+
+The options in the export window, by tab. Your last choices are saved and preselected next time.
+
+### Above the tabs
+
+| Option | Description |
+|--------|-------------|
+| Preset | Pick a saved set of options, or save the current ones under a name. Up to 20 presets. |
+| File name | The name the PDF is saved under, without `.pdf`. The note's name unless you change it; not remembered. |
+
+### Page
+
+| Option | Description |
+|--------|-------------|
+| Paper size | A4, Letter, Legal, A5 or A3. Default A4. |
+| Orientation | Portrait or landscape. Default portrait. |
+| Margins | Normal, narrow, wide or custom. Default normal. |
+| Custom margins | Top, right, bottom and left, 0 to 50 mm. |
+| Watermark | Text printed large and faint across every page, such as "Draft". Default none. |
+| Watermark image | An image from the vault, printed faint in the middle of every page. |
+| Watermark colour | Default black. |
+| Watermark opacity | 3 to 60 percent. Default 9. |
+| Watermark angle | -90 to 90 degrees; positive rises to the right. Default 35. |
+
+### Text
+
+| Option | Description |
+|--------|-------------|
+| Style | Clean (sans-serif), formal (serif, for contracts), compact (smaller, tighter), report (serif headings, numbered look) or large print (bigger text, more space). Default clean. |
+| Font size | 9 to 18 px. Default 12. |
+| Title from file name | Start with the note's name as a heading. Default off. |
+| Hide properties | Leave out the frontmatter. When off, it's printed as a code block. Default on. |
+| Long code lines | Wrap onto the next line, or shrink the block's text until they fit. Default wrap. |
+| Code line numbers | Number the lines of code blocks. Default off. |
+
+### Document
+
+| Option | Description |
+|--------|-------------|
+| Title page | A first page with the title, subtitle, author and date from the note's properties, without header or footer. Default off. |
+| Table of contents | A page of links to the headings, after the title page. Default off. |
+| Contents depth | The deepest heading level in the contents, 1 to 6. Default 3. |
+| Page numbers in the contents | Takes a little longer, because the PDF is printed twice. Default on. |
+| New page before each H1 | Start a new page before every level-1 heading except the first. Default off. |
+| Bookmarks | Add a PDF outline from the headings. Default on. |
+| Fillable fields | Turn field marks into form fields that can be filled in or signed. Without this, they print as blank lines. Default off. |
+
+### Header and footer
+
+| Option | Description |
+|--------|-------------|
+| Header, Header position | Text at the top of every page, on the left, centre or right. Default none, left. |
+| Footer, Footer position | Text at the bottom of every page, on the left, centre or right. Default none, left. |
+| Page numbers, Page number position | A toggle and a format. Default on, `Page {{current}} of {{total}}`, right. |
+| Page 1 is | The first page, the page after the title page, or the page after the contents. Pages before it show no number and aren't counted in `{{total}}`. Default after the title page. |
+
+## Note properties reference
+
+A note can carry its own export options. They're applied when that note is exported, on top of the options from your last export. While a note has any of them, changes you make in the export window aren't remembered. A value that isn't valid is ignored.
 
 | Property | Value |
 |----------|-------|
@@ -75,65 +195,90 @@ A note can carry its own export options. They are applied when that note is expo
 | `pdf_code_line_numbers` | `true` or `false` |
 | `pdf_form_fields` | `true` or `false` |
 
-A value that isn't valid is ignored.
+The export also reads `title`, `subtitle`, `author` and `date` for the title page, `author`, `description` and `tags` for the PDF's details, and `lang` for its language.
 
-Images stored in the vault are included. Images from the web are left out (shown as `[Image not included]`), because exporting doesn't use the network.
+## Settings reference
 
-After the export, a window asks whether to upload the PDF to Lumin now, or **Not now**. **Don't show this again** stops asking; turn it back on with **Ask to upload after export** in settings. Exporting works without a Lumin account.
+Open **Settings → PDF Export with Live Preview**.
 
-### Fields to fill in or sign
+### Account
 
-Write a field as inline code, with backticks: `field: signature`, `field: initials`, `field: text`, `field: date` or `field: checkbox`. It prints as a blank line, or a box for a checkbox. A number after the type says who fills it in (`field: signature 2` is for the second signer), and words after that name the field (`field: text 2 Company name`).
+| Setting | Description |
+|---------|-------------|
+| Connection | Connect or disconnect your Lumin API key, and test the connection. The key is kept in Obsidian's secret storage on this device. |
+| Server | Production (`api.luminpdf.com`) or Sandbox (`api-sandbox.luminpdf.com`). Use the sandbox only with a sandbox API key, for testing. |
 
-Turn on **Fillable fields** on the **Document** tab, or set `pdf_form_fields: true` in the note, and each line becomes a form field in the PDF. Lumin Sign finds these fields when you start an agreement with the PDF, so you only add the signers there. More in the [user guide](docs/GUIDE.md#fields-to-fill-in-or-sign).
+### Export to PDF
 
-### Accessible PDFs
+| Setting | Description |
+|---------|-------------|
+| Export folder | Where exported PDFs are saved. Leave empty to save each PDF next to its note. The folder is created when needed. |
+| Open after export | Open the PDF in a new tab as soon as it's saved. |
+| Presets | Rename or delete your saved presets. Add one with the save button next to **Preset** in the export window. |
+| Custom CSS | Added to every exported PDF after the built-in styles. The note is inside `.lumin-export`. Nothing can be loaded from the web or from files. |
 
-Every PDF is tagged: screen readers read its headings, lists, tables and links in order, and the language comes from the note's `lang` property. An image is described by its file name unless you give it a description: `![[chart.png|Sales by region, 2026]]`. A Mermaid diagram is read as one image; give it a description with `accTitle: Order flow` inside the diagram. Screen readers don't read math out.
+### Uploads
+
+| Setting | Description |
+|---------|-------------|
+| Default upload location | Workspace documents, personal documents or a Space. Preselected when you upload; you can pick another place in the confirmation. Use the refresh button to load your Spaces. |
+| Confirm before uploading | Ask before uploading a file. Default on. Exports, new versions and files uploaded before always ask. |
+| Ask to upload after export | Offer to upload each new PDF to Lumin. When off, the PDF is saved and nothing is asked. Default on. |
+
+### Files
+
+| Setting | Description |
+|---------|-------------|
+| Tracking folder | Where a tracking note for each uploaded PDF is kept, with a `README.md` that explains them. Default `Lumin/Tracking`. |
+
+## Commands
+
+| Command | Does |
+|---------|------|
+| Export note to PDF | Open the export window for the active note (desktop only) |
+| Export selection to PDF | Open the export window for the selected text (desktop only) |
+| Export note to PDF with last options | Export the active note without the window (desktop only) |
+| Open panel | Show the PDF panel |
+| Upload PDF | Upload the active PDF to Lumin |
+| Open document on the web | Open the uploaded copy in Lumin |
+| Connect account / Disconnect account | Save or remove your Lumin API key |
+
+Right-clicking a note offers **Export to PDF (Advanced)**, a folder **Export folder to PDF**, selected text **Export selection to PDF**, and a PDF **Upload to Lumin**. No command has a default hotkey; set your own under **Settings → Hotkeys**.
+
+## FAQ
+
+### Do I need a Lumin account?
+
+No. Export to PDF and the PDF panel work without an account. Only uploading needs one.
+
+### Are the PDFs accessible?
+
+Yes. Every PDF is tagged: screen readers read its headings, lists, tables and links in order, and the language comes from the note's `lang` property. An image is described by its file name unless you give it a description, such as `![[chart.png|Sales by region, 2026]]`. A Mermaid diagram is read as one image; describe it with `accTitle: Order flow` inside the diagram. Screen readers don't read math out.
 
 Right-to-left text (Arabic, Hebrew, Persian) is aligned to the right, with list markers and quote bars on the right. Chinese, Japanese, Korean and emoji print with your system's fonts.
 
-### Large exports
+### How large can an export be?
 
 Long notes and many notes are fine: a 500-page note or 200 notes in one PDF take a few seconds. Images take the memory, so an image over 50 MB, or images past 250 MB in one export, are left out with a note in their place, and the export window says how many. It also tells you when the PDF is over the 20 MB upload limit on free Lumin plans.
 
-## PDF panel
+### Does it work on my phone or tablet?
 
-Open it from the ribbon icon or with **Open panel**. It has two tabs.
-
-**Files**: every PDF in your vault in one list, newest activity first. Filter by **All**, **Local**, **Uploaded** or **Exported** (PDFs this plugin exported on this device), or search by name.
-
-- **Local · <folder>**, or **Local · Exported from <note>** for a PDF the plugin made: only in this vault. Main button: **Upload**.
-- **Last uploaded on <date>**: a copy was uploaded to Lumin on that date, plus **Edited since upload** if the file changed afterwards. Main button: **View** opens that copy; hover it to see which upload it is. Notes from older versions may show just **Uploaded** when the date wasn't recorded.
-- **⋯** has the rest: open the PDF, open the note it was exported from, **Export again**, upload a new version, open the tracking note.
-
-**Export again** makes a new PDF from the same note with the options it was made with (the note's current `pdf_` properties still apply), saved next to the old PDF as a new copy. The plugin remembers which note each PDF came from in its own data on this device, not in the PDF; PDFs exported on another device or by an older version of the plugin don't have it. A PDF exported from selected text has no **Export again**.
-
-**Upload several PDFs**: select the check-list icon above the list, tick the Local PDFs you want (or **Select all**), then **Upload**. One confirmation lists every file and its size, the workspace and where they go; it is always shown. If Lumin refuses one file the others still go, and a notice at the end says what was uploaded and what wasn't.
-
-Hover a label for details. Uploaded documents whose local file was deleted stay in the list, struck through.
-
-**Activity**: what the plugin did, newest first and grouped by day: exports and uploads (and where to). It's kept on this device only; clear it with the bin icon.
-
-## Upload to Lumin
-
-Uploading is optional and needs a Lumin account. It's the only feature that uses the network.
-
-1. Run **Connect account** and paste your Lumin API key. The plugin checks the key before saving it.
-2. Choose **Upload** in the panel, run **Upload PDF**, or right-click a PDF and choose **Upload to Lumin**.
-3. Confirm. The confirmation shows the file, its size and where it goes (**Save to**: workspace documents, personal documents or a Space).
-
-A file is uploaded only when you choose **Upload** and confirm. There is no background sync and no background uploading. Your originals are never overwritten.
+The PDF panel and uploading do, for files up to 50 MB. Exporting needs the desktop app; on a phone, **Export note to PDF** says so.
 
 ### Does an edit on one side sync to the other?
 
-No. Uploading makes a one-time copy in Lumin. Lumin doesn't let plugins download or replace a document, so edits you make in Lumin don't come back to the vault, and edits to the vault PDF after uploading don't reach Lumin.
+No. Uploading makes a one-time copy in Lumin. Lumin doesn't let plugins download or replace a document, so edits you make in Lumin don't come back to the vault, and edits to the vault PDF don't reach Lumin. Use **Upload new version** to send the current file as a new document; the earlier one stays in Lumin until you delete it there.
 
-If you edit a PDF after uploading it, the panel marks it **Edited since upload**. Select the upload icon (or **⋯ → Upload new version**) to upload the current file as a new Lumin document; the panel then links to the new one, and the earlier document stays in Lumin until you delete it there. If the file's contents didn't actually change, nothing is uploaded.
+### Is anything uploaded in the background?
 
-### Tracking notes
+No. A file is uploaded only when you choose **Upload** and confirm. There is no background sync, and your originals are never overwritten.
 
-The plugin keeps one small note per uploaded PDF in the tracking folder (default `Lumin/Tracking/`), plus a `README.md` that explains them. The notes are how the plugin remembers which PDFs are in Lumin, since Lumin doesn't let plugins list your documents.
+### Why are there notes in `Lumin/Tracking/`?
+
+Lumin doesn't let plugins list your documents, so the plugin keeps one small note per uploaded PDF to remember which files are in Lumin. The notes stay readable if you remove the plugin. Renaming or moving a PDF updates its note. Deleting a note makes its PDF show as Local again; nothing is deleted in Lumin. If you then upload the PDF again, the confirmation warns that this creates a second copy.
+
+<details>
+<summary>Tracking note properties</summary>
 
 | Property | Meaning |
 |----------|---------|
@@ -147,7 +292,15 @@ The plugin keeps one small note per uploaded PDF in the tracking folder (default
 | `lumin_updated` | Last update by the plugin |
 | `lumin_source_missing` | `true` if you deleted the original PDF |
 
-The notes stay readable if you remove the plugin. Renaming or moving a PDF updates its note. Deleting a note makes its PDF show as Local again; nothing is deleted in Lumin. If you then upload the PDF again, the confirmation warns that it was uploaded before, because that creates a second copy in Lumin.
+</details>
+
+### Where do I get an API key?
+
+In Lumin, under **Settings → Developer settings → API keys**. Only workspace owners can create them.
+
+### Something went wrong. What does this message mean?
+
+See [Troubleshooting](docs/TROUBLESHOOTING.md) for the messages you might see while exporting, uploading or changing settings.
 
 ## Disclosures
 
@@ -168,30 +321,17 @@ The notes stay readable if you remove the plugin. Renaming or moving a PDF updat
 - **No telemetry.** The plugin collects no usage data and does not update itself.
 - **Your API key** is stored in Obsidian's secret storage on this device. It is never written to your vault or to the plugin's `data.json`. **Disconnect account** removes it.
 
-## Commands
-
-| Command | Does |
-|---------|------|
-| Export note to PDF | Open the export window for the active note (desktop only) |
-| Export selection to PDF | Open the export window for the selected text (desktop only) |
-| Export note to PDF with last options | Export the active note without the window (desktop only) |
-| Open panel | Show the PDF panel |
-| Upload PDF | Upload the active PDF to Lumin |
-| Open document on the web | Open the uploaded copy in Lumin |
-| Connect account / Disconnect account | Save or remove your Lumin API key |
-
-Right-clicking a note offers **Export to PDF (Advanced)**, a folder **Export folder to PDF**, selected text **Export selection to PDF**, and a PDF **Upload to Lumin**.
-
 ## Limitations
 
 - Export to PDF works in the desktop app only. The panel and uploading also work on mobile, for files up to 50 MB.
+- Images from the web aren't included in exported PDFs.
 - Uploading works on PDF files. Export a note first to upload it.
 - In the tagged PDF, screen readers don't read math out, and flag emoji show as letters on Windows, which has no flag emoji.
 - The panel shows as uploaded only the PDFs uploaded through this plugin, because Lumin doesn't let plugins list your documents.
 
 ## Contributing
 
-Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
