@@ -4,6 +4,9 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Changed
+- The README is reorganized like a plugin listing: badges, contents, installation, task-by-task usage, reference tables for the export options, note properties and settings, and an FAQ. The disclosures are unchanged.
+
 ## [1.1.1] - 2026-12-10
 
 Clearer on phones and tablets: export says where it works, and large uploads go through a computer.
