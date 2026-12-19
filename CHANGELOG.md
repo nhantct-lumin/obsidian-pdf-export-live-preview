@@ -4,6 +4,20 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-20
+
+Printing is more dependable.
+
+### Changed
+- **Print** shows the pages in a window of their own and opens your system's print window over it, so the print window can't open out of sight. Closing the page window cancels.
+
+### Fixed
+- Changing an option while the preview was being made, then selecting **Print**, did nothing. It now prints the pages for the options you had when you selected it.
+- **Print** stayed clickable while a PDF was being saved, and did nothing.
+- With no printer set up, **Print** now says so and what to do instead, rather than showing the system's message.
+- After printing, the keyboard focus goes back to **Print**.
+- The export window holds less memory for notes with many images.
+
 ## [1.3.0] - 2026-12-20
 
 For longer documents: numbered headings, numbered captions you can refer to, and footnotes and links that work inside the PDF.

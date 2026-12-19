@@ -38,6 +38,14 @@ Check the property names and values against the list in the README ("Options in 
 **The export takes long or Obsidian slows down.**
 Large images take the memory. Use smaller images, or export fewer notes at once (up to 200 per export). Page numbers in the contents print the PDF twice; turn them off for a faster export.
 
+## Printing
+
+**"Print failed: No printer is set up on this computer."**
+Add a printer in your system's settings, or a "Save as PDF" printer. Or select **Export** and print the PDF from any PDF viewer.
+
+**The print window doesn't appear.**
+It opens over the window that shows the pages. Look behind Obsidian, or close the page window to cancel and select **Print** again. If it still doesn't open, export the PDF and print it from a PDF viewer.
+
 ## Uploading
 
 **"Connect your Lumin account first…"**

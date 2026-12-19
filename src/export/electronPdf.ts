@@ -1,12 +1,15 @@
 import { TEXT } from '../shared/text';
-import { isPrintCancelled } from '../shared/exportHtml';
 import { Platform } from 'obsidian';
-import type { PrintOptions, PrinterOptions } from '../shared/exportHtml';
+import type { PrintOptions } from '../shared/exportHtml';
+import { type PrinterOptions, runPrintJob } from '../shared/printing';
 
 /**
  * Prints an HTML page to PDF with Chromium (Electron's `printToPDF`), in a
  * hidden window that has JavaScript turned off and can't navigate. The page
  * itself carries a CSP that blocks network loads (see exportHtml.ts).
+ *
+ * Printing on paper uses the same kind of window, shown, so the system's
+ * print window has a window to open over on every platform.
  *
  * Desktop only. Electron isn't part of Obsidian's API, so everything here is
  * looked up at runtime and fails with a clear message if it's missing.
@@ -18,12 +21,15 @@ interface PdfWebContents {
 	print(options: PrinterOptions, callback: (success: boolean, failureReason: string) => void): void;
 	on(event: 'will-navigate', listener: (e: { preventDefault(): void }) => void): void;
 	setWindowOpenHandler(handler: () => { action: 'deny' }): void;
+	getPrintersAsync?(): Promise<unknown[]>;
 }
 
 interface PdfWindow {
 	webContents: PdfWebContents;
 	destroy(): void;
 	isDestroyed(): boolean;
+	show(): void;
+	once(event: 'closed', listener: () => void): void;
 }
 
 type BrowserWindowCtor = new (options: Record<string, unknown>) => PdfWindow;
@@ -44,6 +50,20 @@ type NodeRequire = (id: string) => unknown;
 export function nodeRequire(): NodeRequire | null {
 	const r = (window as unknown as { require?: NodeRequire }).require;
 	return typeof r === 'function' ? r : null;
+}
+
+/** Obsidian's own window, so a shown print window opens over it. Null when it can't be found. */
+function currentWindow(req: NodeRequire): unknown {
+	for (const id of ['@electron/remote', 'electron']) {
+		try {
+			const mod = req(id) as { remote?: { getCurrentWindow?: () => unknown }; getCurrentWindow?: () => unknown } | null;
+			const get = id === 'electron' ? mod?.remote?.getCurrentWindow : mod?.getCurrentWindow;
+			if (typeof get === 'function') return get() ?? null;
+		} catch {
+			// try the next one
+		}
+	}
+	return null;
 }
 
 function browserWindow(req: NodeRequire): BrowserWindowCtor | null {
@@ -74,8 +94,11 @@ export function canExportPdf(): boolean {
 
 let counter = 0;
 
-/** Loads `html` in a hidden window with JavaScript off, runs `use` on it, then removes the window and the temporary file. */
-async function withPrintWindow<T>(html: string, use: (contents: PdfWebContents) => Promise<T>): Promise<T> {
+/**
+ * Loads `html` in a window with JavaScript off, runs `use` on it, then removes
+ * the window and the temporary file. The window stays hidden unless `shown`.
+ */
+async function withPrintWindow<T>(html: string, use: (win: PdfWindow) => Promise<T>, shown = false): Promise<T> {
 	const req = nodeRequire();
 	const BrowserWindow = req && Platform.isDesktopApp ? browserWindow(req) : null;
 	if (!req || !BrowserWindow) throw new PdfExportUnavailableError();
@@ -85,10 +108,11 @@ async function withPrintWindow<T>(html: string, use: (contents: PdfWebContents) 
 
 	const tmp = path.join(os.tmpdir(), `lumin-export-${Date.now()}-${++counter}.html`);
 	await fs.promises.writeFile(tmp, html, 'utf8');
-	const win = new BrowserWindow({
+	const options: Record<string, unknown> = {
 		show: false,
 		width: 900,
-		height: 1200,
+		height: shown ? 900 : 1200,
+		...(shown ? { center: true, autoHideMenuBar: true, minimizable: false } : {}),
 		webPreferences: {
 			javascript: false,
 			nodeIntegration: false,
@@ -97,12 +121,22 @@ async function withPrintWindow<T>(html: string, use: (contents: PdfWebContents) 
 			webSecurity: true,
 			images: true,
 		},
-	});
+	};
+	const parent = shown ? currentWindow(req) : null;
+	let win: PdfWindow;
+	try {
+		win = new BrowserWindow(parent ? { ...options, parent } : options);
+	} catch (e) {
+		// Without a parent the window still opens, only not tied to Obsidian's.
+		if (!parent) throw e;
+		win = new BrowserWindow(options);
+	}
 	try {
 		win.webContents.on('will-navigate', (e) => e.preventDefault());
 		win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 		await win.webContents.loadFile(tmp);
-		return await use(win.webContents);
+		if (shown) win.show();
+		return await use(win);
 	} finally {
 		if (!win.isDestroyed()) win.destroy();
 		await fs.promises.unlink(tmp).catch(() => undefined);
@@ -111,27 +145,30 @@ async function withPrintWindow<T>(html: string, use: (contents: PdfWebContents) 
 
 /** Returns the PDF bytes for `html`. Writes a temporary file and always removes it. */
 export async function printHtmlToPdf(html: string, options: PrintOptions): Promise<ArrayBuffer> {
-	return withPrintWindow(html, async (contents) => {
-		const bytes = await contents.printToPDF(options);
+	return withPrintWindow(html, async (win) => {
+		const bytes = await win.webContents.printToPDF(options);
 		return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 	});
 }
 
 /**
  * Opens the system's print window for `html`, the same page the PDF is made
- * from. Resolves to false when the print window was cancelled. Nothing is
- * saved in the vault.
+ * from, over a window that shows the page. Resolves to false when the user
+ * cancels, or closes the window that shows the page. Nothing is saved in the
+ * vault.
  */
 export async function printHtmlToPrinter(html: string, options: PrinterOptions): Promise<boolean> {
 	return withPrintWindow(
 		html,
-		(contents) =>
-			new Promise<boolean>((resolve, reject) => {
-				contents.print(options, (success, failureReason) => {
-					if (success) resolve(true);
-					else if (isPrintCancelled(failureReason)) resolve(false);
-					else reject(new Error(failureReason || TEXT.errors.printFailed));
-				});
-			}),
+		(win) =>
+			runPrintJob(
+				{
+					...(win.webContents.getPrintersAsync ? { getPrintersAsync: () => win.webContents.getPrintersAsync!() } : {}),
+					print: (o, cb) => win.webContents.print(o, cb),
+					onClosed: (listener) => win.once('closed', listener),
+				},
+				options,
+			),
+		true,
 	);
 }

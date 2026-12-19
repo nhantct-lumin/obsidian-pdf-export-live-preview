@@ -10,7 +10,7 @@ How to do the common things with PDF Export with Live Preview. The [README](../R
 
 The PDF is saved next to the note, or in the **Export folder** from settings. An existing file is never replaced: the new one gets a number ("Plan 2.pdf"). Exporting needs the desktop app and works without a Lumin account and without the internet.
 
-**Print on paper:** select **Print** in the export window. Your system's print window opens with the same pages as the preview; pick a printer there. Nothing is saved in the vault, and the export window stays open.
+**Print on paper:** select **Print** in the export window. A window shows the pages, and your system's print window opens over it; pick a printer there. The pages are the same as the preview's. Close either window to cancel. Nothing is saved in the vault, and the export window stays open.
 
 **Only part of a note:** select it in the editor and run **Export selection to PDF** (also in the editor's right-click menu).
 

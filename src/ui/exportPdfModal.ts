@@ -108,6 +108,13 @@ interface PdfJs {
 	getDocument(src: { data: Uint8Array }): { promise: Promise<PdfJsDoc> };
 }
 
+/** One build of the PDF, for one set of options. `page` makes again the page it was printed from. */
+interface BuildEntry {
+	key: string;
+	bytes: Promise<ArrayBuffer>;
+	page?: () => string;
+}
+
 export class ExportPdfModal extends Modal {
 	private opts: ExportOptions;
 	private previewEl!: HTMLElement;
@@ -117,7 +124,7 @@ export class ExportPdfModal extends Modal {
 	private timer: number | null = null;
 	private token = 0;
 	/** The PDF for the options last asked for, finished or still being made. Shared by the preview and Export. */
-	private building: { key: string; bytes: Promise<ArrayBuffer>; html?: string } | null = null;
+	private building: BuildEntry | null = null;
 	/** The rendered note, kept while the window is open. */
 	private readonly renders = new RenderCache();
 	/** False when the note was still changing (another plugin's block loading) when the wait ran out. */
@@ -611,9 +618,14 @@ export class ExportPdfModal extends Modal {
 	 * makes the PDF.
 	 */
 	private bytesFor(o: ExportOptions): Promise<ArrayBuffer> {
+		return this.entryFor(o).bytes;
+	}
+
+	/** The build for these options, shared as `bytesFor` says. Kept by Print, so a later change of options can't take its page away. */
+	private entryFor(o: ExportOptions): BuildEntry {
 		const key = JSON.stringify(o);
-		if (this.building?.key === key) return this.building.bytes;
-		const entry: { key: string; bytes: Promise<ArrayBuffer>; html?: string } = { key, bytes: Promise.resolve(new ArrayBuffer(0)) };
+		if (this.building?.key === key) return this.building;
+		const entry: BuildEntry = { key, bytes: Promise.resolve(new ArrayBuffer(0)) };
 		const bytes = this.exporter.build(this.file, o, {
 			...(this.selection === null ? {} : { markdown: this.selection }),
 			cache: this.renders,
@@ -627,8 +639,8 @@ export class ExportPdfModal extends Modal {
 			onImagesLeftOut: (count) => {
 				this.imagesLeftOut = count;
 			},
-			onPage: (html) => {
-				entry.html = html;
+			onPage: (page) => {
+				entry.page = page;
 			},
 		});
 		entry.bytes = bytes;
@@ -636,7 +648,7 @@ export class ExportPdfModal extends Modal {
 		bytes.catch(() => {
 			if (this.building === entry) this.building = null;
 		});
-		return bytes;
+		return entry;
 	}
 
 	/**
@@ -851,33 +863,41 @@ export class ExportPdfModal extends Modal {
 	/** Sends the pages in the preview to the system's print window. Nothing is saved, and the window stays open. */
 	private async print(): Promise<void> {
 		if (this.busy) return;
-		this.busy = true;
-		this.printBtn?.setAttr('disabled', 'true');
-		this.exportBtn?.setAttr('disabled', 'true');
+		this.setBusy(true);
 		const before = this.statusEl.getText();
 		this.statusEl.setText(TEXT.exportWindow.printing);
 		try {
 			const o = this.opts;
-			await this.bytesFor(o);
-			const html = this.building?.key === JSON.stringify(o) ? this.building.html : undefined;
-			if (this.closed || html === undefined) return;
-			await this.exporter.sendToPrinter(html, o);
+			// The entry is taken now: changing an option while it builds starts another build, but prints this one.
+			const entry = this.entryFor(o);
+			await entry.bytes;
+			if (this.closed) return;
+			if (!entry.page) throw new Error(TEXT.errors.printFailed);
+			await this.exporter.sendToPrinter(entry.page, o);
 			// The preview may have finished meanwhile and written its own line.
 			if (!this.closed && this.statusEl.getText() === TEXT.exportWindow.printing) this.statusEl.setText(before);
 		} catch (e) {
 			if (this.closed || e instanceof ExportStoppedError) return;
 			this.statusEl.setText(TEXT.exportWindow.printFailed(describeError(e)));
 		} finally {
-			this.busy = false;
-			this.printBtn?.removeAttribute('disabled');
-			this.exportBtn?.removeAttribute('disabled');
+			this.setBusy(false);
+			// Back to Print once the system's print window has closed, so the keyboard carries on from there.
+			if (!this.closed) this.printBtn?.focus();
+		}
+	}
+
+	/** While printing or exporting, both actions are turned off, so a click can't be lost. */
+	private setBusy(busy: boolean): void {
+		this.busy = busy;
+		for (const b of [this.printBtn, this.exportBtn]) {
+			if (busy) b?.setAttr('disabled', 'true');
+			else b?.removeAttribute('disabled');
 		}
 	}
 
 	private async export(): Promise<void> {
 		if (this.busy) return;
-		this.busy = true;
-		this.exportBtn?.setAttr('disabled', 'true');
+		this.setBusy(true);
 		this.exportBtn?.setText(TEXT.exportWindow.exportingButton);
 		this.statusEl.setText(TEXT.exportWindow.exporting);
 		try {
@@ -891,8 +911,7 @@ export class ExportPdfModal extends Modal {
 			if (this.closed || e instanceof ExportStoppedError) return;
 			this.statusEl.setText(TEXT.exportWindow.exportFailed(describeError(e)));
 		} finally {
-			this.busy = false;
-			this.exportBtn?.removeAttribute('disabled');
+			this.setBusy(false);
 			this.exportBtn?.setText(TEXT.exportWindow.export);
 		}
 	}

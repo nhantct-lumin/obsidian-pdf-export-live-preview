@@ -351,6 +351,7 @@ export const TEXT = {
 		noSignatureRequest: 'This document has no signature request.',
 		untitledSpace: 'Untitled space',
 		printFailed: 'The pages could not be sent to the printer.',
+		noPrinter: 'No printer is set up on this computer. Add one in your system settings, or export the PDF and print it from a PDF viewer.',
 		desktopOnly: 'Export to PDF needs the Obsidian desktop app. On this device, the Lumin panel can still upload and open the PDFs in your vault.',
 		watermarkMissing: (path: string) => `The watermark image wasn't found: ${path}`,
 		watermarkType: (path: string) => `The watermark image must be a PNG, JPEG, GIF, WebP or SVG file: ${path}`,
