@@ -92,6 +92,10 @@ export interface ExportOptions {
 	codeLineNumbers: boolean;
 	/** Add a PDF form field at every field mark (`field: signature`), so the PDF can be filled in or signed. */
 	formFields: boolean;
+	/** Number the headings: 1, 1.1, 1.1.1. */
+	headingNumbers: boolean;
+	/** Lines that start with `Figure:` or `Table:` become numbered captions, and `@fig:name` refers to them. */
+	captions: boolean;
 }
 
 /**
@@ -99,7 +103,7 @@ export interface ExportOptions {
  * how the rendered note is laid out and printed, so the export window renders
  * a note once and prints it again when one of those changes.
  */
-export const RENDER_OPTIONS = ['titleFromFileName', 'hideFrontmatter', 'breakBeforeH1'] as const satisfies ReadonlyArray<keyof ExportOptions>;
+export const RENDER_OPTIONS = ['titleFromFileName', 'hideFrontmatter', 'breakBeforeH1', 'captions'] as const satisfies ReadonlyArray<keyof ExportOptions>;
 
 /** Equal for two sets of options that render the note the same way. */
 export function renderKey(o: ExportOptions): string {
@@ -176,6 +180,8 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	codeWrap: 'wrap',
 	codeLineNumbers: false,
 	formFields: false,
+	headingNumbers: false,
+	captions: false,
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -254,6 +260,8 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		codeWrap: choice(r.codeWrap, CODE_WRAPS, d.codeWrap),
 		codeLineNumbers: bool(r.codeLineNumbers, d.codeLineNumbers),
 		formFields: bool(r.formFields, d.formFields),
+		headingNumbers: bool(r.headingNumbers, d.headingNumbers),
+		captions: bool(r.captions, d.captions),
 	};
 }
 

@@ -37,6 +37,8 @@ const OTHER: { [K in keyof ExportOptions]: ExportOptions[K] } = {
 	codeWrap: 'shrink',
 	codeLineNumbers: true,
 	formFields: true,
+	headingNumbers: true,
+	captions: true,
 };
 
 const NOTE = `---
@@ -45,6 +47,8 @@ title: Plan
 # One
 
 Text.
+
+Figure: A chart
 
 ///
 

@@ -35,6 +35,7 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Header, footer and page numbers** — your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` filled in.
 - **Title page and contents** — a title page from the note's properties, and a table of contents with links and page numbers.
 - **Bookmarks** — a PDF outline built from your headings.
+- **Longer documents** — numbered headings, numbered figure and table captions you can refer to, footnotes and links to other notes that jump inside the PDF.
 - **Print** — send the same pages to a printer from the export window.
 - **Fields to fill in or sign** — `field: signature 2` in inline code prints a line to sign on, or a form field any PDF reader can fill in. Lumin Sign picks the fields up.
 - **Watermark** — text such as "Draft", or an image from the vault, faint across every page.
@@ -76,6 +77,8 @@ gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview
 **Add a header and footer.** Type text into **Header** and **Footer**, and pick left, centre or right for each. `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` are filled in. **Page 1 is** chooses whether numbering starts on the first page, after the title page, or after the contents.
 
 **Add a title page and contents.** Turn on **Title page** to start with the note's `title`, `subtitle`, `author` and `date` properties. Turn on **Table of contents** for a page of links to the headings, with page numbers if you like.
+
+**Write a longer document.** Turn on **Number headings** for 1, 1.1, 1.1.1. Turn on **Captions**, then write `Figure: Sales by region {#fig:sales}` on its own line under an image, or `Table: Prices {#tbl:prices}` above or under a table: they print as "Figure 1. Sales by region" and "Table 1. Prices". Write `@fig:sales` in the text for a link that reads "Figure 1". Footnotes (`[^1]`) print at the end of their note, with links both ways. Links to headings (`[[#Budget]]`) and, in a PDF of several notes, links to the other notes jump to that place; other links to notes print as plain text.
 
 **Mark fields to fill in or sign.** Write a field as inline code: `field: signature`, `field: initials`, `field: text`, `field: date` or `field: checkbox`. A number says who fills it in (`field: signature 2` is for the second signer), and words after it name the field (`field: text 2 Company name`). It prints as a blank line, or a box for a checkbox. With **Fillable fields** on, each becomes a PDF form field, and Lumin Sign finds them when you start an agreement with the PDF. More in the [user guide](docs/GUIDE.md#fields-to-fill-in-or-sign).
 
@@ -155,6 +158,8 @@ The options in the export window, by tab. Your last choices are saved and presel
 | Page numbers in the contents | Takes a little longer, because the PDF is printed twice. Default on. |
 | New page before each H1 | Start a new page before every level-1 heading except the first. Default off. |
 | Bookmarks | Add a PDF outline from the headings. Default on. |
+| Number headings | Put 1, 1.1, 1.1.1 before the headings, in the contents and the bookmarks too. A single title heading at the top gets no number. Default off. |
+| Captions | A line that starts with `Figure:` or `Table:` becomes a numbered caption, and `@fig:name` refers to it. Default off. |
 | Fillable fields | Turn field marks into form fields that can be filled in or signed. Without this, they print as blank lines. Default off. |
 
 ### Header and footer
@@ -197,6 +202,8 @@ A note can carry its own export options. They're applied when that note is expor
 | `pdf_code` | `wrap` or `shrink` |
 | `pdf_code_line_numbers` | `true` or `false` |
 | `pdf_form_fields` | `true` or `false` |
+| `pdf_heading_numbers` | `true` or `false` |
+| `pdf_captions` | `true` or `false` |
 
 The export also reads `title`, `subtitle`, `author` and `date` for the title page, `author`, `description` and `tags` for the PDF's details, and `lang` for its language.
 

@@ -44,6 +44,26 @@ On the **Document** tab:
 - **Table of contents** adds a page of links to the headings, down to the **Contents depth** you pick, with page numbers (the PDF is printed twice to find them).
 - **Bookmarks** add a PDF outline that PDF readers show in their sidebar.
 
+## Longer documents
+
+On the **Document** tab:
+
+- **Number headings** puts 1, 1.1, 1.1.1 before the headings. The numbers are in the contents and the bookmarks too. When the note starts with one heading that is the only one at its level, such as a title, that heading gets no number.
+- **Captions** turns a line that starts with `Figure:` or `Table:` into a numbered caption. Write it on its own line, under an image or above or under a table:
+
+  ```markdown
+  ![[chart.png]]
+  Figure: Sales by region {#fig:sales}
+
+  As @fig:sales shows, the north grew fastest.
+  ```
+
+  The caption prints as "Figure 1. Sales by region" and `@fig:sales` as a link reading "Figure 1". The label in `{#…}` is optional, and starts with `fig:` for figures and `tbl:` for tables. Figures and tables are numbered apart, through all the notes of a combined PDF. A reference finds captions in its own note; one it can't find prints as written.
+
+**Footnotes** (`text[^1]` and `[^1]: the note`, or inline `^[the note]`) print at the end of their note, with links from the number to the note and back.
+
+**Links between notes.** A link to a heading in the same note (`[[#Budget]]`) jumps to it in the PDF. In a PDF of several notes, a link to another note in the PDF (`[[Plan]]`, `[[Plan#Budget]]`) jumps there too. A link to a note that isn't in the PDF prints as plain text, because a PDF can't open your vault.
+
 ## Fields to fill in or sign
 
 Write a field as inline code, with backticks, where it should go:

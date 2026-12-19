@@ -1,4 +1,5 @@
 import type { ExportOptions } from './exportOptions';
+import { markCaptions } from './longDocuments';
 
 /**
  * Prepares a note's Markdown for PDF export. Pure string work, no Obsidian.
@@ -8,6 +9,7 @@ import type { ExportOptions } from './exportOptions';
  * - Optional page break before every level-1 heading except the first.
  * - Frontmatter is removed, or kept as a YAML code block.
  * - Optional title from the file name.
+ * - Optional captions: `Figure:` and `Table:` lines, and `@fig:name` references.
  */
 
 export const PAGE_BREAK_CLASS = 'lumin-page-break';
@@ -98,7 +100,8 @@ export function shiftHeadings(body: string): string {
 export function prepareMarkdown(md: string, fileStem: string, o: ExportOptions, extra: { shiftHeadings?: boolean } = {}): string {
 	const split = splitFrontmatter(md);
 	const frontmatter = split.frontmatter;
-	const body = extra.shiftHeadings ? shiftHeadings(split.body) : split.body;
+	const shifted = extra.shiftHeadings ? shiftHeadings(split.body) : split.body;
+	const body = o.captions ? markCaptions(shifted) : shifted;
 	const parts: string[] = [];
 	if (o.titleFromFileName) parts.push(`# ${fileStem.replace(/^#+\s*/, '')}`, '');
 	if (frontmatter !== null && !o.hideFrontmatter && frontmatter.trim() !== '') {

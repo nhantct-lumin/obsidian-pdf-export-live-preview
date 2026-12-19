@@ -8,6 +8,7 @@ import { EMBED_HEADING_CLASS, calloutIconIds, isRedundantEmbedTitle, mathCss, ma
 import { ORIENT_CLASS, type Orientation } from '../shared/exportMarkdown';
 import { FIELD_CLASS, type FieldMark, fieldId, parseFieldMark } from '../shared/formFields';
 import { RENDER_POLL_MS, RENDER_WAIT_MS, waitState } from '../shared/renderWait';
+import { LINK_HEADING_ATTR, LINK_TARGET_ATTR, linkHeading, prepareFootnotes } from '../shared/longDocuments';
 import { readMathFonts } from './mathFonts';
 
 /**
@@ -85,18 +86,22 @@ export class NoteRenderer {
 			this.fillCalloutIcons(el);
 			this.applyOrientation(el);
 			const fields = this.markFields(el, idPrefix);
+			this.markInternalLinks(el, sourcePath);
 			const headings = this.nameHeadings(el, idPrefix);
 			const leftBefore = budget.leftOut;
 			await this.inlineImages(el, sourcePath, budget);
 			const imagesLeftOut = budget.leftOut - leftBefore;
 			const css = el.querySelector('mjx-container') ? await this.mathStyles() : '';
 			const xs = new XMLSerializer();
-			const html = labelDiagrams(
-				prepareCodeBlocks(
-					Array.from(el.childNodes)
-						.map((n) => xs.serializeToString(n))
-						.join(''),
+			const html = prepareFootnotes(
+				labelDiagrams(
+					prepareCodeBlocks(
+						Array.from(el.childNodes)
+							.map((n) => xs.serializeToString(n))
+							.join(''),
+					),
 				),
+				idPrefix,
 			);
 			return { html, css, headings, ...(settled ? {} : { unsettled: true }), ...(imagesLeftOut > 0 ? { imagesLeftOut } : {}), ...(fields.length > 0 ? { fields } : {}) };
 		} finally {
@@ -162,6 +167,22 @@ export class NoteRenderer {
 			out.push({ id, mark });
 		}
 		return out;
+	}
+
+	/**
+	 * Notes which note (and heading) each link to a note points to, so the
+	 * export can turn it into a jump inside the PDF, or into plain text when the
+	 * place isn't in the PDF. `[[#Heading]]` points into the note itself.
+	 */
+	private markInternalLinks(el: HTMLElement, sourcePath: string): void {
+		for (const a of Array.from(el.querySelectorAll<HTMLAnchorElement>('a.internal-link'))) {
+			const href = a.getAttribute('data-href') ?? a.getAttribute('href') ?? '';
+			const hash = href.indexOf('#');
+			const link = (hash < 0 ? href : href.slice(0, hash)).trim();
+			const target = link === '' ? this.app.vault.getFileByPath(sourcePath) : this.app.metadataCache.getFirstLinkpathDest(link, sourcePath);
+			a.setAttribute(LINK_TARGET_ATTR, target?.path ?? '');
+			a.setAttribute(LINK_HEADING_ATTR, hash < 0 ? '' : linkHeading(href.slice(hash)));
+		}
 	}
 
 	/** Records when anything in the rendered note last changed. */

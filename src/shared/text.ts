@@ -213,6 +213,10 @@ export const TEXT = {
 		breakBeforeH1Desc: 'Type /// on its own line for a page break, or /// landscape and /// portrait to turn the pages that follow.',
 		bookmarks: 'Bookmarks',
 		bookmarksDesc: 'Add a PDF outline from the headings.',
+		headingNumbers: 'Number headings',
+		headingNumbersDesc: 'Put 1, 1.1, 1.1.1 before the headings, in the contents and the bookmarks too. A single title heading at the top is left without a number.',
+		captions: 'Captions',
+		captionsDesc: 'A line that starts with "Figure:" or "Table:" becomes a numbered caption. Add {#fig:name} at its end and write @fig:name to refer to it.',
 		formFields: 'Fillable fields',
 		formFieldsDesc: 'Turn field marks, such as `field: signature 2` in inline code, into form fields that can be filled in or signed. Without this, they print as blank lines.',
 		header: 'Header',
@@ -438,6 +442,8 @@ export const TEXT = {
 	/** Text the plugin puts in the PDF itself. */
 	pdf: {
 		contents: 'Contents',
+		figure: 'Figure',
+		table: 'Table',
 		untitled: 'Untitled',
 		webContent: 'Web content not included',
 		webImage: (alt: string) => `Image not included${alt ? `: ${alt}` : ''}`,

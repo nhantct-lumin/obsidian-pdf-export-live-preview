@@ -9,6 +9,7 @@ import type { ExportOptions } from './exportOptions';
 import { escapeHtml } from './html';
 import { BODY_ANCHOR, type Numbering } from './pageNumbering';
 import { type FieldMark, withFieldLinks } from './formFields';
+import { headingNumbers, linkNotes, numberCaptions, withHeadingNumbers } from './longDocuments';
 
 // ---------------------------------------------------------------- headings and contents
 
@@ -169,6 +170,8 @@ export interface RenderedPart {
 	imagesLeftOut?: number;
 	/** The field marks printed in the note, in order, by the id of their element. */
 	fields?: Array<{ id: string; mark: FieldMark }>;
+	/** The note's vault path, so links to it can jump to it in a combined PDF. */
+	path?: string;
 }
 
 /** What a printed body has before the notes. */
@@ -192,17 +195,23 @@ export interface BodyLayout {
  */
 export function assembleBody(parts: readonly RenderedPart[], o: ExportOptions, cover: TitlePageInfo | null, layout: BodyLayout = {}): { html: string; css: string } {
 	const pieces: string[] = [];
+	const allHeadings = parts.flatMap((p) => p.headings);
+	const numbers = o.headingNumbers ? headingNumbers(allHeadings) : {};
 	if (o.titlePage && cover) pieces.push(titlePageHtml(cover));
 	if (o.toc) {
 		const toc = tocHtml(
-			parts.flatMap((p) => p.headings),
+			allHeadings.map((h) => (numbers[h.id] ? { ...h, text: `${numbers[h.id]} ${h.text}` } : h)),
 			o.tocDepth,
 			o.tocPageNumbers ? (layout.numbering?.headings ?? {}) : undefined,
 		);
 		if (toc) pieces.push(toc);
 	}
 	if (layout.anchor) pieces.push(BODY_ANCHOR_HTML);
-	pieces.push(parts.map((p) => (o.formFields && p.fields?.length ? withFieldLinks(p.html) : p.html)).join(PAGE_BREAK_HTML));
+	let htmls = parts.map((p) => (o.formFields && p.fields?.length ? withFieldLinks(p.html) : p.html));
+	if (o.captions) htmls = numberCaptions(htmls);
+	htmls = linkNotes(parts.map((p, i) => ({ html: htmls[i]!, headings: p.headings, ...(p.path === undefined ? {} : { path: p.path }) })));
+	if (o.headingNumbers) htmls = htmls.map((h) => withHeadingNumbers(h, numbers));
+	pieces.push(htmls.join(PAGE_BREAK_HTML));
 	const css = [...new Set(parts.map((p) => p.css.trim()).filter((c) => c !== ''))].join('\n');
 	return { html: pieces.join(''), css };
 }

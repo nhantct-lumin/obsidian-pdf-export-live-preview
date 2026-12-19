@@ -153,7 +153,7 @@ export class PdfExporter {
 		const md = markdown ?? (await this.app.vault.cachedRead(file));
 		// Nothing that loads from the web may reach Obsidian's renderer: it would be fetched while rendering.
 		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings })), await this.embedsThatLoadFromWeb(file));
-		return this.renderer.render(offline, file.path, idPrefix, budget);
+		return { ...(await this.renderer.render(offline, file.path, idPrefix, budget)), path: file.path };
 	}
 
 	/**

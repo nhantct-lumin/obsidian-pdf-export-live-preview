@@ -47,6 +47,8 @@ export const NOTE_PROPS = {
 	code: 'pdf_code',
 	codeLineNumbers: 'pdf_code_line_numbers',
 	formFields: 'pdf_form_fields',
+	headingNumbers: 'pdf_heading_numbers',
+	captions: 'pdf_captions',
 } as const;
 
 /** `pdf_page_numbers_from` values, besides the option names themselves. */
@@ -158,5 +160,7 @@ export function optionsForNote(
 	set(NOTE_PROPS.code, readChoice<CodeWrap>(fm[NOTE_PROPS.code], CODE_WRAPS), (codeWrap) => ({ codeWrap }));
 	set(NOTE_PROPS.codeLineNumbers, readBool(fm[NOTE_PROPS.codeLineNumbers]), (codeLineNumbers) => ({ codeLineNumbers }));
 	set(NOTE_PROPS.formFields, readBool(fm[NOTE_PROPS.formFields]), (formFields) => ({ formFields }));
+	set(NOTE_PROPS.headingNumbers, readBool(fm[NOTE_PROPS.headingNumbers]), (headingNumbers) => ({ headingNumbers }));
+	set(NOTE_PROPS.captions, readBool(fm[NOTE_PROPS.captions]), (captions) => ({ captions }));
 	return { options: sanitizeExportOptions(o), used };
 }

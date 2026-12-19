@@ -539,6 +539,14 @@ export class ExportPdfModal extends Modal {
 			.setDesc(TEXT.exportOptions.bookmarksDesc)
 			.addToggle((t) => t.setValue(o.outline).onChange((v) => this.change({ outline: v })));
 		new Setting(el)
+			.setName(TEXT.exportOptions.headingNumbers)
+			.setDesc(TEXT.exportOptions.headingNumbersDesc)
+			.addToggle((t) => t.setValue(o.headingNumbers).onChange((v) => this.change({ headingNumbers: v })));
+		new Setting(el)
+			.setName(TEXT.exportOptions.captions)
+			.setDesc(TEXT.exportOptions.captionsDesc)
+			.addToggle((t) => t.setValue(o.captions).onChange((v) => this.change({ captions: v })));
+		new Setting(el)
 			.setName(TEXT.exportOptions.formFields)
 			.setDesc(TEXT.exportOptions.formFieldsDesc)
 			.addToggle((t) => t.setValue(o.formFields).onChange((v) => this.change({ formFields: v })));

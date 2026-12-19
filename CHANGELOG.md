@@ -4,6 +4,21 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-20
+
+For longer documents: numbered headings, numbered captions you can refer to, and footnotes and links that work inside the PDF.
+
+### Added
+- **Number headings**, on the **Document** tab (and `pdf_heading_numbers`): 1, 1.1, 1.1.1 before the headings, in the contents and the bookmarks too. A single title heading at the top gets no number.
+- **Captions**, on the **Document** tab (and `pdf_captions`): a line that starts with `Figure:` or `Table:` becomes a numbered caption, such as "Figure 1. Sales by region". Add a label like `{#fig:sales}` at the end and write `@fig:sales` in the text for a link that reads "Figure 1".
+
+### Changed
+- **Footnotes** print smaller at the end of their note, under a short line, and their links work both ways in the PDF. In a PDF of several notes, each note keeps its own footnotes.
+- **Links to headings** (`[[#Budget]]`) jump to the heading in the PDF. In a PDF of several notes, links to the other notes in it jump there too.
+
+### Fixed
+- Links to notes that aren't in the PDF print as plain text. Before, they were links to a file that a PDF reader can't open.
+
 ## [1.2.0] - 2026-12-19
 
 Print a note on paper, straight from the export window.

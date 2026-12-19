@@ -4,6 +4,7 @@ import { ORIENT_CLASS } from './exportMarkdown';
 import { type Alignment, type ExportOptions, type ExportStyle, type Margins, effectiveMargins, hasHeader, paperOf, watermarkOf } from './exportOptions';
 import { CODE_LINE_CLASS } from './codeBlocks';
 import { escapeHtml } from './html';
+import { LONG_DOCUMENT_CSS } from './longDocuments';
 
 export { escapeHtml };
 
@@ -250,6 +251,7 @@ ${calloutTypeCss()}
 .callout-fold { display: none; }
 .callout-content { display: block !important; color: ${s.text}; }.lumin-missing-image { font-style: italic; color: #57606a; }
 ${FIELD_CSS}
+${LONG_DOCUMENT_CSS}
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
 ${documentCss(o, s)}`;
