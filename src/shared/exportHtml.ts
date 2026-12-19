@@ -207,8 +207,11 @@ const FIELD_CSS = `.lumin-field { display: inline-block; position: relative; box
 
 /** Report: a rule under level-1 and level-2 headings, in the accent colour. */
 function styleExtras(style: ExportStyle, accent: string): string {
+	// Captions and numbers follow the style: italic captions in the formal style, accent-coloured numbers in the report style.
+	if (style === 'formal') return '.lumin-caption { font-style: italic; color: inherit; } .lumin-caption-number { font-style: normal; }';
 	if (style !== 'report') return '';
-	return `h1, h2 { color: ${accent}; border-bottom: 1px solid color-mix(in srgb, ${accent} 35%, #fff); padding-bottom: 0.2em; }`;
+	return `h1, h2 { color: ${accent}; border-bottom: 1px solid color-mix(in srgb, ${accent} 35%, #fff); padding-bottom: 0.2em; }
+.lumin-caption-number, .lumin-heading-number { color: ${accent}; }`;
 }
 
 export function buildCss(o: ExportOptions, ctx: PrintContext = {}): string {

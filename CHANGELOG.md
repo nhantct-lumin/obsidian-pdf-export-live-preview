@@ -4,6 +4,25 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-20
+
+Captions in your language, and mistakes in references you can see.
+
+### Added
+- **Captions in other languages.** A caption line can start with `Hình:` or `Bảng:`, `Abbildung:` or `Tabelle:`, `Figura:`, `Tabla:`, `Tableau:` and more, and prints with that word: "Hình 1. Doanh thu". References to it read "Hình 1".
+- The export window lists references that found no caption, and labels used twice. In the PDF, a reference that found nothing prints in red.
+
+### Changed
+- A caption is now tied to the image or table next to it, so screen readers and copied text keep them together.
+- Captions are italic in the formal style, and the numbers take the accent colour in the report style.
+- The arrow back from a footnote is read out as "Back to the text".
+
+### Fixed
+- With **Title from file name** and **Number headings** both on, the title was numbered "1" when the note had headings of its own at the top level.
+- A label on a caption of the other kind (`Table: Prices {#fig:prices}`) was dropped. It now labels that table.
+- A label ending in `-` or `_` could not be referred to. Labels now follow the same rule as references.
+- A link inside an embedded note went to the wrong note when the embedded note sat in another folder.
+
 ## [1.3.1] - 2026-12-20
 
 Printing is more dependable.

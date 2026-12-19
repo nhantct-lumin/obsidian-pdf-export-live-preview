@@ -1,6 +1,7 @@
 import { TEXT } from '../shared/text';
 import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath } from 'obsidian';
 import { type BodyLayout, type RenderedPart, type TitlePageInfo, assembleBody, frontOf, titlePageInfo } from '../shared/documentParts';
+import type { CaptionProblems } from '../shared/longDocuments';
 import { type PrintContext, buildDocument, localDate, printOptions } from '../shared/exportHtml';
 import { printerOptions } from '../shared/printing';
 import { prepareMarkdown } from '../shared/exportMarkdown';
@@ -80,6 +81,8 @@ export interface BuildRun {
 	 * every image, and is only needed when someone prints.
 	 */
 	onPage?: (page: () => string) => void;
+	/** Told about caption references that found no caption and labels used twice, when captions are on. */
+	onCaptionProblems?: (problems: CaptionProblems) => void;
 }
 
 /**
@@ -115,7 +118,7 @@ export class PdfExporter {
 		run.onStage?.('print');
 		const fm = this.frontmatter(file);
 		const cover = o.titlePage ? titlePageInfo(fm, file.basename) : null;
-		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm) }, stop, run.onPage);
+		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm) }, stop, run);
 		stop();
 		return bytes;
 	}
@@ -174,13 +177,16 @@ export class PdfExporter {
 		cover: TitlePageInfo | null,
 		info: DocumentInfo = {},
 		stop: () => void = () => undefined,
-		onPage?: (page: () => string) => void,
+		hooks: Pick<BuildRun, 'onPage' | 'onCaptionProblems'> = {},
 	): Promise<ArrayBuffer> {
+		const { onPage } = hooks;
+		let problems: CaptionProblems | undefined;
 		const ctx: PrintContext = { file: title, date: localDate(new Date()) };
 		if (info.lang) ctx.lang = info.lang;
 		if (o.watermarkImage) ctx.watermarkImage = await this.watermarkImage(o.watermarkImage);
 		const page = (layout: BodyLayout, total?: number): string => {
 			const body = assembleBody(parts, o, cover, layout);
+			problems = body.captionProblems;
 			return buildDocument(body.html, title, o, body.css, this.customCss(), total === undefined ? ctx : { ...ctx, total });
 		};
 		const front = frontOf(parts, o, cover);
@@ -205,6 +211,7 @@ export class PdfExporter {
 				found = again;
 			}
 		}
+		if (problems) hooks.onCaptionProblems?.(problems);
 		const printed = new Uint8Array(bytes);
 		let out: Uint8Array = printed;
 		if (info.details) out = withDocumentDetails(out, info.details);

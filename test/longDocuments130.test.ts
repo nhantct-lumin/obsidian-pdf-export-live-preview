@@ -3,7 +3,7 @@ import { assembleBody, type RenderedPart } from '../src/shared/documentParts';
 import { buildCss } from '../src/shared/exportHtml';
 import { prepareMarkdown } from '../src/shared/exportMarkdown';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, RENDER_OPTIONS, sanitizeExportOptions } from '../src/shared/exportOptions';
-import { headingNumbers, linkHeading, linkNotes, markCaptions, numberCaptions, prepareFootnotes, withHeadingNumbers } from '../src/shared/longDocuments';
+import { captionNotes, headingNumbers, linkHeading, linkNotes, markCaptions, numberCaptions, placeCaptions, prepareFootnotes, splitLinkHref, withHeadingNumbers } from '../src/shared/longDocuments';
 import { NOTE_PROPS, optionsForNote } from '../src/shared/noteExportOptions';
 
 const opts = (over: Partial<ExportOptions> = {}): ExportOptions => ({ ...DEFAULT_EXPORT_OPTIONS, ...over });
@@ -40,11 +40,28 @@ describe('heading numbers', () => {
 });
 
 describe('captions', () => {
-	it('turns Figure: and Table: lines into caption blocks, with a label when its kind matches', () => {
-		const md = markCaptions('![[chart.png]]\nFigure: Sales by region {#fig:sales}\n\n| a |\n|---|\n| 1 |\nTable: Prices & <b>tax</b>\nTable: Wrong {#fig:x}');
-		expect(md).toContain('\n\n<div class="lumin-caption lumin-caption-figure lumin-ref-fig-sales">Sales by region</div>\n\n');
-		expect(md).toContain('<div class="lumin-caption lumin-caption-table">Prices &amp; &lt;b&gt;tax&lt;/b&gt;</div>');
-		expect(md).toContain('<div class="lumin-caption lumin-caption-table">Wrong</div>');
+	it('turns Figure: and Table: lines into caption blocks; the line\'s word decides the kind', () => {
+		const md = markCaptions('![[chart.png]]\nFigure: Sales by region {#fig:sales}\n\n| a |\n|---|\n| 1 |\nTable: Prices & <b>tax</b>\nTable: Other kind {#fig:x}');
+		expect(md).toContain('\n\n<div class="lumin-caption lumin-caption-figure lumin-ref-fig-sales"><span class="lumin-caption-number">Figure</span> Sales by region</div>\n\n');
+		expect(md).toContain('<div class="lumin-caption lumin-caption-table"><span class="lumin-caption-number">Table</span> Prices &amp; &lt;b&gt;tax&lt;/b&gt;</div>');
+		expect(md).toContain('<div class="lumin-caption lumin-caption-table lumin-ref-fig-x"><span class="lumin-caption-number">Table</span> Other kind</div>');
+	});
+
+	it('takes caption words in other languages and prints the word as written', () => {
+		const md = markCaptions('Hình: Doanh thu {#fig:dt}\nBảng: Giá\nAbbildung: Umsatz\n表：価格\nXem @fig:dt.');
+		expect(md).toContain('<span class="lumin-caption-number">Hình</span> Doanh thu');
+		expect(md).toContain('lumin-caption-table"><span class="lumin-caption-number">Bảng</span> Giá');
+		expect(md).toContain('lumin-caption-figure"><span class="lumin-caption-number">Abbildung</span> Umsatz');
+		expect(md).toContain('lumin-caption-table"><span class="lumin-caption-number">表</span> 価格');
+		const { htmls } = numberCaptions([md]);
+		expect(htmls[0]).toContain('<span class="lumin-caption-number">Hình 1.</span> Doanh thu');
+		expect(htmls[0]).toContain('<span class="lumin-caption-number">Bảng 1.</span> Giá');
+		expect(htmls[0]).toContain('Xem <a class="lumin-xref" href="#lumin-1-fig-dt">Hình 1</a>.');
+	});
+
+	it('uses one pattern for labels and references: a label ending in - or _ is not a label', () => {
+		expect(markCaptions('Figure: A {#fig:a-}')).toContain('A {#fig:a-}</div>');
+		expect(markCaptions('@fig:a-')).toContain('<span class="lumin-xref lumin-ref-fig-a">@fig:a</span>-');
 	});
 
 	it('leaves code, inline code, addresses and empty captions alone', () => {
@@ -59,18 +76,30 @@ describe('captions', () => {
 	it('numbers captions across notes and links references within a note', () => {
 		const one = markCaptions('As @fig:a shows.\nFigure: A {#fig:a}\nTable: T {#tbl:t}\nSee @tbl:t and @fig:missing.');
 		const two = markCaptions('Figure: B {#fig:a}\nAgain @fig:a.');
-		const [a, b] = numberCaptions([one, two]);
+		const { htmls: [a, b], problems } = numberCaptions([one, two]);
 		expect(a).toContain('<div class="lumin-caption lumin-caption-figure lumin-ref-fig-a" id="lumin-1-fig-a"><span class="lumin-caption-number">Figure 1.</span> A</div>');
 		expect(a).toContain('<span class="lumin-caption-number">Table 1.</span> T');
 		expect(a).toContain('As <a class="lumin-xref" href="#lumin-1-fig-a">Figure 1</a> shows.');
 		expect(a).toContain('See <a class="lumin-xref" href="#lumin-1-tbl-t">Table 1</a> and <span class="lumin-xref lumin-xref-missing">@fig:missing</span>.');
 		expect(b).toContain('id="lumin-2-fig-a"><span class="lumin-caption-number">Figure 2.</span> B');
 		expect(b).toContain('Again <a class="lumin-xref" href="#lumin-2-fig-a">Figure 2</a>.');
+		expect(problems).toEqual({ missing: ['fig:missing'], duplicate: [] });
+	});
+
+	it('reports labels used twice in a note, and points references to the first', () => {
+		const { htmls, problems } = numberCaptions([markCaptions('Figure: A {#fig:a}\nFigure: B {#fig:a}\nSee @fig:a.')]);
+		expect(problems).toEqual({ missing: [], duplicate: ['fig:a'] });
+		expect(htmls[0]).toContain('See <a class="lumin-xref" href="#lumin-1-fig-a">Figure 1</a>.');
+		expect(captionNotes(problems)).toBe(' · Label used twice, so references go to the first: fig:a');
+		expect(captionNotes({ missing: ['fig:x', 'tbl:y'], duplicate: [] })).toBe(' · 2 references not found: @fig:x, @tbl:y');
+		expect(captionNotes({ missing: [], duplicate: [] })).toBe('');
 	});
 
 	it('finds captions after the renderer adds attributes', () => {
-		const [out] = numberCaptions(['<div xmlns="http://www.w3.org/1999/xhtml" class="lumin-caption lumin-caption-table">T</div>']);
+		const { htmls: [out] } = numberCaptions(['<div xmlns="http://www.w3.org/1999/xhtml" class="lumin-caption lumin-caption-table"><span class="lumin-caption-number">Table</span> T</div>']);
 		expect(out).toContain('<span class="lumin-caption-number">Table 1.</span> T');
+		const { htmls: [old] } = numberCaptions(['<div class="lumin-caption lumin-caption-figure">F</div>']);
+		expect(old).toContain('<span class="lumin-caption-number">Figure 1.</span> F');
 	});
 
 	it('is applied to the Markdown only with the option on, and renders the note again when it changes', () => {

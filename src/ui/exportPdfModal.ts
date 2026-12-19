@@ -34,6 +34,7 @@ import {
 import { type ExportPreset, MAX_PRESETS, MAX_PRESET_NAME_LENGTH, cleanPresetName, findPreset, matchingPreset, savePreset } from '../shared/exportPresets';
 import { tabStep } from '../shared/accessibility';
 import { sizeNotes } from '../shared/imageBudget';
+import { type CaptionProblems, captionNotes } from '../shared/longDocuments';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
 import { DEFAULT_ZOOM, type Size, ZOOM_STEPS, type Zoom, pageIndex, parseZoom, stepZoom, zoomPercent, zoomScale } from '../shared/previewZoom';
@@ -131,6 +132,8 @@ export class ExportPdfModal extends Modal {
 	private settled = true;
 	/** Images the last build left out because they were too large. */
 	private imagesLeftOut = 0;
+	/** Caption references that found nothing, and labels used twice, in the last preview. */
+	private captionProblems: CaptionProblems = { missing: [], duplicate: [] };
 	private closed = false;
 	private busy = false;
 	// Not `doc`: Obsidian's Modal has a read-only `doc` getter, and assigning to
@@ -639,6 +642,9 @@ export class ExportPdfModal extends Modal {
 			onImagesLeftOut: (count) => {
 				this.imagesLeftOut = count;
 			},
+			onCaptionProblems: (problems) => {
+				this.captionProblems = problems;
+			},
 			onPage: (page) => {
 				entry.page = page;
 			},
@@ -701,7 +707,8 @@ export class ExportPdfModal extends Modal {
 			this.previewEl.scrollTop = scrollTopFor(this.pageBoxes(), anchor);
 			if (old) void old.destroy();
 			const unfinished = this.settled ? '' : TEXT.exportWindow.unfinished;
-			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}`);
+			const captions = o.captions ? captionNotes(this.captionProblems) : '';
+			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
 			this.pageTotalEl.setText(`of ${doc.numPages}`);
 			this.pageInput.max = String(doc.numPages);
 			this.drawVisible();

@@ -48,7 +48,7 @@ On the **Document** tab:
 
 On the **Document** tab:
 
-- **Number headings** puts 1, 1.1, 1.1.1 before the headings. The numbers are in the contents and the bookmarks too. When the note starts with one heading that is the only one at its level, such as a title, that heading gets no number.
+- **Number headings** puts 1, 1.1, 1.1.1 before the headings. The numbers are in the contents and the bookmarks too. When the note starts with one heading that is the only one at its level, such as a title, that heading gets no number. The title from **Title from file name** never gets one.
 - **Captions** turns a line that starts with `Figure:` or `Table:` into a numbered caption. Write it on its own line, under an image or above or under a table:
 
   ```markdown
@@ -58,7 +58,11 @@ On the **Document** tab:
   As @fig:sales shows, the north grew fastest.
   ```
 
-  The caption prints as "Figure 1. Sales by region" and `@fig:sales` as a link reading "Figure 1". The label in `{#…}` is optional, and starts with `fig:` for figures and `tbl:` for tables. Figures and tables are numbered apart, through all the notes of a combined PDF. A reference finds captions in its own note; one it can't find prints as written.
+  The caption prints as "Figure 1. Sales by region" and `@fig:sales` as a link reading "Figure 1". The label in `{#…}` is optional, starts with `fig:` or `tbl:`, and ends with a letter or digit. Figures and tables are numbered apart, through all the notes of a combined PDF. A reference finds captions in its own note; one it can't find prints as written, in red, and the export window lists it, as it does a label used twice.
+
+  The caption line can start with the word in your language, and prints with that word: `Hình:` and `Bảng:` (Vietnamese), `Abbildung:` and `Tabelle:` (German), `Figura:` and `Tabla:` (Spanish), `Tableau:` (French), `Figura:` and `Tabela:` (Portuguese), `Tabella:` (Italian), `Figuur:` and `Tabel:` (Dutch), `Рисунок:` and `Таблица:` (Russian), `図：`/`图：` and `表：` (Japanese, Chinese). `Hình: Doanh thu` prints as "Hình 1. Doanh thu", and a reference to it reads "Hình 1".
+
+  In the PDF, a caption is tied to the image or table next to it, so screen readers read them together.
 
 **Footnotes** (`text[^1]` and `[^1]: the note`, or inline `^[the note]`) print at the end of their note, with links from the number to the note and back.
 

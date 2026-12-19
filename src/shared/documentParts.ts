@@ -9,7 +9,7 @@ import type { ExportOptions } from './exportOptions';
 import { escapeHtml } from './html';
 import { BODY_ANCHOR, type Numbering } from './pageNumbering';
 import { type FieldMark, withFieldLinks } from './formFields';
-import { headingNumbers, linkNotes, numberCaptions, withHeadingNumbers } from './longDocuments';
+import { type CaptionProblems, anchorHtml, headingNumbers, linkNotes, numberCaptions, placeCaptions, withHeadingNumbers } from './longDocuments';
 
 // ---------------------------------------------------------------- headings and contents
 
@@ -180,7 +180,7 @@ export function frontOf(parts: readonly RenderedPart[], o: ExportOptions, cover:
 }
 
 /** An empty block where the notes start, and a link to it, so the PDF gets a destination there. */
-export const BODY_ANCHOR_HTML = `<div id="${BODY_ANCHOR}" class="lumin-anchor"><a class="lumin-anchor-link" href="#${BODY_ANCHOR}"></a></div>`;
+export const BODY_ANCHOR_HTML = anchorHtml(BODY_ANCHOR);
 
 export interface BodyLayout {
 	/** Mark where the notes start, for the first of two prints. */
@@ -193,10 +193,16 @@ export interface BodyLayout {
  * The PDF's body: the title page (when on and given), the contents page (when
  * on and there are headings), then each note, with a page break between notes.
  */
-export function assembleBody(parts: readonly RenderedPart[], o: ExportOptions, cover: TitlePageInfo | null, layout: BodyLayout = {}): { html: string; css: string } {
+export function assembleBody(
+	parts: readonly RenderedPart[],
+	o: ExportOptions,
+	cover: TitlePageInfo | null,
+	layout: BodyLayout = {},
+): { html: string; css: string; captionProblems?: CaptionProblems } {
 	const pieces: string[] = [];
 	const allHeadings = parts.flatMap((p) => p.headings);
-	const numbers = o.headingNumbers ? headingNumbers(allHeadings) : {};
+	// One note with its name added as the first heading: that heading is the title, not section 1.
+	const numbers = o.headingNumbers ? headingNumbers(allHeadings, o.titleFromFileName && parts.length === 1) : {};
 	if (o.titlePage && cover) pieces.push(titlePageHtml(cover));
 	if (o.toc) {
 		const toc = tocHtml(
@@ -208,12 +214,17 @@ export function assembleBody(parts: readonly RenderedPart[], o: ExportOptions, c
 	}
 	if (layout.anchor) pieces.push(BODY_ANCHOR_HTML);
 	let htmls = parts.map((p) => (o.formFields && p.fields?.length ? withFieldLinks(p.html) : p.html));
-	if (o.captions) htmls = numberCaptions(htmls);
+	let captionProblems: CaptionProblems | undefined;
+	if (o.captions) {
+		const numbered = numberCaptions(htmls);
+		htmls = numbered.htmls.map(placeCaptions);
+		captionProblems = numbered.problems;
+	}
 	htmls = linkNotes(parts.map((p, i) => ({ html: htmls[i]!, headings: p.headings, ...(p.path === undefined ? {} : { path: p.path }) })));
 	if (o.headingNumbers) htmls = htmls.map((h) => withHeadingNumbers(h, numbers));
 	pieces.push(htmls.join(PAGE_BREAK_HTML));
 	const css = [...new Set(parts.map((p) => p.css.trim()).filter((c) => c !== ''))].join('\n');
-	return { html: pieces.join(''), css };
+	return { html: pieces.join(''), css, ...(captionProblems ? { captionProblems } : {}) };
 }
 
 // ---------------------------------------------------------------- several notes

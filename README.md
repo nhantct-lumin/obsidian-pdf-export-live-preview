@@ -159,7 +159,7 @@ The options in the export window, by tab. Your last choices are saved and presel
 | New page before each H1 | Start a new page before every level-1 heading except the first. Default off. |
 | Bookmarks | Add a PDF outline from the headings. Default on. |
 | Number headings | Put 1, 1.1, 1.1.1 before the headings, in the contents and the bookmarks too. A single title heading at the top gets no number. Default off. |
-| Captions | A line that starts with `Figure:` or `Table:` becomes a numbered caption, and `@fig:name` refers to it. Default off. |
+| Captions | A line that starts with `Figure:` or `Table:` (or the word in your language, such as `Hình:` or `Bảng:`) becomes a numbered caption, and `@fig:name` refers to it. Default off. |
 | Fillable fields | Turn field marks into form fields that can be filled in or signed. Without this, they print as blank lines. Default off. |
 
 ### Header and footer

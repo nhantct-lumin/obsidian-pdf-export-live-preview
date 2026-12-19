@@ -8,7 +8,7 @@ import { EMBED_HEADING_CLASS, calloutIconIds, isRedundantEmbedTitle, mathCss, ma
 import { ORIENT_CLASS, type Orientation } from '../shared/exportMarkdown';
 import { FIELD_CLASS, type FieldMark, fieldId, parseFieldMark } from '../shared/formFields';
 import { RENDER_POLL_MS, RENDER_WAIT_MS, waitState } from '../shared/renderWait';
-import { LINK_HEADING_ATTR, LINK_TARGET_ATTR, linkHeading, prepareFootnotes } from '../shared/longDocuments';
+import { LINK_HEADING_ATTR, LINK_TARGET_ATTR, prepareFootnotes, splitLinkHref } from '../shared/longDocuments';
 import { readMathFonts } from './mathFonts';
 
 /**
@@ -176,13 +176,26 @@ export class NoteRenderer {
 	 */
 	private markInternalLinks(el: HTMLElement, sourcePath: string): void {
 		for (const a of Array.from(el.querySelectorAll<HTMLAnchorElement>('a.internal-link'))) {
-			const href = a.getAttribute('data-href') ?? a.getAttribute('href') ?? '';
-			const hash = href.indexOf('#');
-			const link = (hash < 0 ? href : href.slice(0, hash)).trim();
-			const target = link === '' ? this.app.vault.getFileByPath(sourcePath) : this.app.metadataCache.getFirstLinkpathDest(link, sourcePath);
+			const { link, heading } = splitLinkHref(a.getAttribute('data-href') ?? a.getAttribute('href') ?? '');
+			// A link inside an embedded note is relative to that note, not to the one being exported.
+			const from = this.embedSource(a, el, sourcePath);
+			const target = link === '' ? this.app.vault.getFileByPath(from) : this.app.metadataCache.getFirstLinkpathDest(link, from);
 			a.setAttribute(LINK_TARGET_ATTR, target?.path ?? '');
-			a.setAttribute(LINK_HEADING_ATTR, hash < 0 ? '' : linkHeading(href.slice(hash)));
+			a.setAttribute(LINK_HEADING_ATTR, heading);
 		}
+	}
+
+	/** The path of the innermost embedded note `node` sits in, or `sourcePath` when it isn't in an embed. */
+	private embedSource(node: Element, root: HTMLElement, sourcePath: string): string {
+		const embeds: Element[] = [];
+		for (let e = node.parentElement?.closest('.internal-embed'); e && root.contains(e); e = e.parentElement?.closest('.internal-embed')) embeds.unshift(e);
+		let path = sourcePath;
+		for (const e of embeds) {
+			const { link } = splitLinkHref(e.getAttribute('src') ?? '');
+			const file = link === '' ? null : this.app.metadataCache.getFirstLinkpathDest(link, path);
+			if (file) path = file.path;
+		}
+		return path;
 	}
 
 	/** Records when anything in the rendered note last changed. */

@@ -52,7 +52,7 @@ The values each `pdf_` property accepts are in the README ("Options in a note's 
 | `{{file}}`, `{{title}}`, `{{date}}`, `{{current}}`, `{{total}}` | Filled in in the header, footer and page number text |
 | `![[image.png\|Description]]` | The image's description in the tagged PDF |
 | `` `field: signature 2` `` (inline code) | A field to fill in: `signature`, `initials`, `text`, `date` or `checkbox`, then the signer's number (1 when left out, up to 20) and an optional label. Printed as a blank line, or a box for a checkbox; with **Fillable fields** on, also a PDF form field |
-| `Figure: Text {#fig:name}`, `Table: Text {#tbl:name}` on their own line | With **Captions** on: a numbered caption. The label in `{#…}` is optional |
+| `Figure: Text {#fig:name}`, `Table: Text {#tbl:name}` on their own line | With **Captions** on: a numbered caption. The label in `{#…}` is optional. The line's word decides figure or table; these words work too: Hình, Abbildung, Figura, Figuur, Figur, Рисунок, 図, 图; Bảng, Tabelle, Tabla, Tableau, Tabella, Tabela, Tabel, Таблица, 表 |
 | `@fig:name`, `@tbl:name` | With **Captions** on: a link reading "Figure 2" or "Table 1" |
 
 ## Tracking notes
