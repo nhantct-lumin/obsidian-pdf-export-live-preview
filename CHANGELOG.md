@@ -4,6 +4,13 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
+Print a note on paper, straight from the export window.
+
+### Added
+- **Print.** A **Print** button in the export window sends the pages in the preview to your system's print window, where you pick a printer. The pages are the same as the PDF's, with your paper size, margins, header, footer and page numbers. Nothing is saved in the vault. Desktop only.
+
 ## [1.1.2] - 2026-12-16
 
 A clearer README. Nothing you use in the plugin changes.

@@ -1,7 +1,7 @@
 import { TEXT } from '../shared/text';
 import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath } from 'obsidian';
 import { type BodyLayout, type RenderedPart, type TitlePageInfo, assembleBody, frontOf, titlePageInfo } from '../shared/documentParts';
-import { type PrintContext, buildDocument, localDate, printOptions } from '../shared/exportHtml';
+import { type PrintContext, buildDocument, localDate, printOptions, printerOptions } from '../shared/exportHtml';
 import { prepareMarkdown } from '../shared/exportMarkdown';
 import { type ExportOptions, renderKey } from '../shared/exportOptions';
 import { BODY_ANCHOR, needsSecondPass, numberingFrom, sameHeadingPages, skipsPages, usesTotal } from '../shared/pageNumbering';
@@ -10,7 +10,7 @@ import { type DocumentDetails, documentDetails, documentLanguage, withDocumentDe
 import { dateFormatFor, formFieldSpecs } from '../shared/formFields';
 import { withFormFields } from '../shared/pdfForm';
 import { ImageBudget } from '../shared/imageBudget';
-import { printHtmlToPdf } from './electronPdf';
+import { printHtmlToPdf, printHtmlToPrinter } from './electronPdf';
 import { readPrintedPages } from './printedPages';
 import { IMAGE_TYPES, NoteRenderer } from './renderNote';
 import { dropEmbeds, hasWebResources, stripWebResources } from '../shared/webResources';
@@ -73,6 +73,8 @@ export interface BuildRun {
 	onSettled?: (settled: boolean) => void;
 	/** Told how many images were left out because they were too large. */
 	onImagesLeftOut?: (count: number) => void;
+	/** Told the page the finished PDF was made from, so the same page can be sent to a printer. */
+	onPage?: (html: string) => void;
 }
 
 /**
@@ -108,7 +110,7 @@ export class PdfExporter {
 		run.onStage?.('print');
 		const fm = this.frontmatter(file);
 		const cover = o.titlePage ? titlePageInfo(fm, file.basename) : null;
-		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm) }, stop);
+		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm) }, stop, run.onPage);
 		stop();
 		return bytes;
 	}
@@ -160,7 +162,15 @@ export class PdfExporter {
 	 * headings landed and prints again with the numbers. If the second
 	 * print moved a heading, it prints a third time with the new numbers.
 	 */
-	private async print(parts: RenderedPart[], o: ExportOptions, title: string, cover: TitlePageInfo | null, info: DocumentInfo = {}, stop: () => void = () => undefined): Promise<ArrayBuffer> {
+	private async print(
+		parts: RenderedPart[],
+		o: ExportOptions,
+		title: string,
+		cover: TitlePageInfo | null,
+		info: DocumentInfo = {},
+		stop: () => void = () => undefined,
+		onPage?: (html: string) => void,
+	): Promise<ArrayBuffer> {
 		const ctx: PrintContext = { file: title, date: localDate(new Date()) };
 		if (info.lang) ctx.lang = info.lang;
 		if (o.watermarkImage) ctx.watermarkImage = await this.watermarkImage(o.watermarkImage);
@@ -171,7 +181,9 @@ export class PdfExporter {
 		const front = frontOf(parts, o, cover);
 		let bytes: ArrayBuffer;
 		if (!needsSecondPass(o, front)) {
-			bytes = await printHtmlToPdf(page({}), printOptions(o));
+			const html = page({});
+			bytes = await printHtmlToPdf(html, printOptions(o));
+			onPage?.(html);
 		} else {
 			const ids = parts.flatMap((p) => p.headings.map((h) => h.id));
 			const fixedTotal = usesTotal(o) && skipsPages(o, front);
@@ -179,10 +191,13 @@ export class PdfExporter {
 			for (let pass = 2; ; pass++) {
 				stop();
 				const numbering = numberingFrom(o, front, found);
-				bytes = await printHtmlToPdf(page({ anchor: true, numbering }, fixedTotal ? numbering.total : undefined), printOptions(o));
-				if (pass >= 3) break;
-				const again = await readPrintedPages(bytes, ids, BODY_ANCHOR);
-				if (sameHeadingPages(found, again)) break;
+				const html = page({ anchor: true, numbering }, fixedTotal ? numbering.total : undefined);
+				bytes = await printHtmlToPdf(html, printOptions(o));
+				const again = pass >= 3 ? found : await readPrintedPages(bytes, ids, BODY_ANCHOR);
+				if (pass >= 3 || sameHeadingPages(found, again)) {
+					onPage?.(html);
+					break;
+				}
 				found = again;
 			}
 		}
@@ -203,6 +218,15 @@ export class PdfExporter {
 		if (!type) throw new Error(TEXT.errors.watermarkType(file.path));
 		if (file.stat.size > MAX_WATERMARK_IMAGE_BYTES) throw new Error(TEXT.errors.watermarkSize(file.path));
 		return `data:${type};base64,${arrayBufferToBase64(await this.app.vault.readBinary(file))}`;
+	}
+
+	/**
+	 * Opens the system's print window for a page that `build` made (see
+	 * `BuildRun.onPage`). Local: nothing is saved or uploaded. Resolves to false
+	 * when the print window was cancelled.
+	 */
+	async sendToPrinter(html: string, o: ExportOptions): Promise<boolean> {
+		return printHtmlToPrinter(html, printerOptions(o));
 	}
 
 	private frontmatter(file: TFile): Record<string, unknown> | undefined {

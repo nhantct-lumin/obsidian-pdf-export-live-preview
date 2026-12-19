@@ -627,6 +627,29 @@ export function printOptions(o: ExportOptions): PrintOptions {
 	};
 }
 
+/** Options for Electron's `webContents.print`, which opens the system's print window. */
+export interface PrinterOptions {
+	silent: boolean;
+	printBackground: boolean;
+	pageSize: string;
+	landscape: boolean;
+	margins: { marginType: 'default' };
+}
+
+/**
+ * Options for printing the same page on paper. The print window is always
+ * shown. Margins are left to the page's own `@page` rules, as in the PDF; the
+ * paper size is a starting value that the user can change in the print window.
+ */
+export function printerOptions(o: ExportOptions): PrinterOptions {
+	return { silent: false, printBackground: true, pageSize: o.pageSize, landscape: o.landscape, margins: { marginType: 'default' } };
+}
+
+/** True when the reason a print job failed is that the user closed the print window. */
+export function isPrintCancelled(reason: string | null | undefined): boolean {
+	return /cancel/i.test(reason ?? '');
+}
+
 /**
  * True when an embed's title line only repeats the first heading of the
  * embedded note (a note named "Plan" that starts with "# Plan"), or is empty.

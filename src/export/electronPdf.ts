@@ -1,6 +1,7 @@
 import { TEXT } from '../shared/text';
+import { isPrintCancelled } from '../shared/exportHtml';
 import { Platform } from 'obsidian';
-import type { PrintOptions } from '../shared/exportHtml';
+import type { PrintOptions, PrinterOptions } from '../shared/exportHtml';
 
 /**
  * Prints an HTML page to PDF with Chromium (Electron's `printToPDF`), in a
@@ -14,6 +15,7 @@ import type { PrintOptions } from '../shared/exportHtml';
 interface PdfWebContents {
 	loadFile(path: string): Promise<void>;
 	printToPDF(options: PrintOptions): Promise<Uint8Array>;
+	print(options: PrinterOptions, callback: (success: boolean, failureReason: string) => void): void;
 	on(event: 'will-navigate', listener: (e: { preventDefault(): void }) => void): void;
 	setWindowOpenHandler(handler: () => { action: 'deny' }): void;
 }
@@ -72,8 +74,8 @@ export function canExportPdf(): boolean {
 
 let counter = 0;
 
-/** Returns the PDF bytes for `html`. Writes a temporary file and always removes it. */
-export async function printHtmlToPdf(html: string, options: PrintOptions): Promise<ArrayBuffer> {
+/** Loads `html` in a hidden window with JavaScript off, runs `use` on it, then removes the window and the temporary file. */
+async function withPrintWindow<T>(html: string, use: (contents: PdfWebContents) => Promise<T>): Promise<T> {
 	const req = nodeRequire();
 	const BrowserWindow = req && Platform.isDesktopApp ? browserWindow(req) : null;
 	if (!req || !BrowserWindow) throw new PdfExportUnavailableError();
@@ -100,10 +102,36 @@ export async function printHtmlToPdf(html: string, options: PrintOptions): Promi
 		win.webContents.on('will-navigate', (e) => e.preventDefault());
 		win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 		await win.webContents.loadFile(tmp);
-		const bytes = await win.webContents.printToPDF(options);
-		return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+		return await use(win.webContents);
 	} finally {
 		if (!win.isDestroyed()) win.destroy();
 		await fs.promises.unlink(tmp).catch(() => undefined);
 	}
+}
+
+/** Returns the PDF bytes for `html`. Writes a temporary file and always removes it. */
+export async function printHtmlToPdf(html: string, options: PrintOptions): Promise<ArrayBuffer> {
+	return withPrintWindow(html, async (contents) => {
+		const bytes = await contents.printToPDF(options);
+		return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+	});
+}
+
+/**
+ * Opens the system's print window for `html`, the same page the PDF is made
+ * from. Resolves to false when the print window was cancelled. Nothing is
+ * saved in the vault.
+ */
+export async function printHtmlToPrinter(html: string, options: PrinterOptions): Promise<boolean> {
+	return withPrintWindow(
+		html,
+		(contents) =>
+			new Promise<boolean>((resolve, reject) => {
+				contents.print(options, (success, failureReason) => {
+					if (success) resolve(true);
+					else if (isPrintCancelled(failureReason)) resolve(false);
+					else reject(new Error(failureReason || TEXT.errors.printFailed));
+				});
+			}),
+	);
 }

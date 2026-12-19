@@ -113,10 +113,11 @@ export class ExportPdfModal extends Modal {
 	private previewEl!: HTMLElement;
 	private statusEl!: HTMLElement;
 	private exportBtn: HTMLButtonElement | null = null;
+	private printBtn: HTMLButtonElement | null = null;
 	private timer: number | null = null;
 	private token = 0;
 	/** The PDF for the options last asked for, finished or still being made. Shared by the preview and Export. */
-	private building: { key: string; bytes: Promise<ArrayBuffer> } | null = null;
+	private building: { key: string; bytes: Promise<ArrayBuffer>; html?: string } | null = null;
 	/** The rendered note, kept while the window is open. */
 	private readonly renders = new RenderCache();
 	/** False when the note was still changing (another plugin's block loading) when the wait ran out. */
@@ -198,6 +199,10 @@ export class ExportPdfModal extends Modal {
 		new Setting(contentEl)
 			.setClass('lumin-export-actions')
 			.addButton((b) => b.setButtonText(TEXT.exportWindow.cancel).onClick(() => this.close()))
+			.addButton((b) => {
+				this.printBtn = b.buttonEl;
+				b.setButtonText(TEXT.exportWindow.print).setTooltip(TEXT.exportWindow.printTip).onClick(() => void this.print());
+			})
 			.addButton((b) => {
 				this.exportBtn = b.buttonEl;
 				b.setButtonText(TEXT.exportWindow.export).setCta().onClick(() => void this.export());
@@ -600,6 +605,7 @@ export class ExportPdfModal extends Modal {
 	private bytesFor(o: ExportOptions): Promise<ArrayBuffer> {
 		const key = JSON.stringify(o);
 		if (this.building?.key === key) return this.building.bytes;
+		const entry: { key: string; bytes: Promise<ArrayBuffer>; html?: string } = { key, bytes: Promise.resolve(new ArrayBuffer(0)) };
 		const bytes = this.exporter.build(this.file, o, {
 			...(this.selection === null ? {} : { markdown: this.selection }),
 			cache: this.renders,
@@ -613,8 +619,11 @@ export class ExportPdfModal extends Modal {
 			onImagesLeftOut: (count) => {
 				this.imagesLeftOut = count;
 			},
+			onPage: (html) => {
+				entry.html = html;
+			},
 		});
-		const entry = { key, bytes };
+		entry.bytes = bytes;
 		this.building = entry;
 		bytes.catch(() => {
 			if (this.building === entry) this.building = null;
@@ -828,6 +837,32 @@ export class ExportPdfModal extends Modal {
 		} catch {
 			// The document was replaced or closed while this page was drawing.
 			p.drawn = false;
+		}
+	}
+
+	/** Sends the pages in the preview to the system's print window. Nothing is saved, and the window stays open. */
+	private async print(): Promise<void> {
+		if (this.busy) return;
+		this.busy = true;
+		this.printBtn?.setAttr('disabled', 'true');
+		this.exportBtn?.setAttr('disabled', 'true');
+		const before = this.statusEl.getText();
+		this.statusEl.setText(TEXT.exportWindow.printing);
+		try {
+			const o = this.opts;
+			await this.bytesFor(o);
+			const html = this.building?.key === JSON.stringify(o) ? this.building.html : undefined;
+			if (this.closed || html === undefined) return;
+			await this.exporter.sendToPrinter(html, o);
+			// The preview may have finished meanwhile and written its own line.
+			if (!this.closed && this.statusEl.getText() === TEXT.exportWindow.printing) this.statusEl.setText(before);
+		} catch (e) {
+			if (this.closed || e instanceof ExportStoppedError) return;
+			this.statusEl.setText(TEXT.exportWindow.printFailed(describeError(e)));
+		} finally {
+			this.busy = false;
+			this.printBtn?.removeAttribute('disabled');
+			this.exportBtn?.removeAttribute('disabled');
 		}
 	}
 

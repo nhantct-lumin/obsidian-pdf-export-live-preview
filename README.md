@@ -35,6 +35,7 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Header, footer and page numbers** — your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` filled in.
 - **Title page and contents** — a title page from the note's properties, and a table of contents with links and page numbers.
 - **Bookmarks** — a PDF outline built from your headings.
+- **Print** — send the same pages to a printer from the export window.
 - **Fields to fill in or sign** — `field: signature 2` in inline code prints a line to sign on, or a form field any PDF reader can fill in. Lumin Sign picks the fields up.
 - **Watermark** — text such as "Draft", or an image from the vault, faint across every page.
 - **Code blocks** — wrap long lines or shrink them to fit, and number the lines.
@@ -81,6 +82,8 @@ gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview
 **Add a watermark.** Type text such as `Draft` into **Watermark**, or pick an image from the vault, and set its colour, opacity and angle.
 
 **Save options for later.** Select the save button next to **Preset** and give the options a name, such as "Contract" or "Handout". Pick it again from **Preset** next time; rename or delete presets in settings. A note can also choose its own options with `pdf_` properties (see the [reference](#note-properties-reference)).
+
+**Print on paper.** Select **Print** in the export window. Your system's print window opens with the same pages as the preview; pick a printer there. Nothing is saved in the vault.
 
 **Export part of a note.** Select text in the editor and run **Export selection to PDF**, from the command palette or the editor's right-click menu. The PDF is named `<note> (selection)`.
 
