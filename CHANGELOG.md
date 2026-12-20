@@ -4,6 +4,13 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-20
+
+A small fix for the plugin review.
+
+### Fixed
+- Making images smaller now uses Obsidian's own way of creating page elements, as the plugin guidelines ask. Nothing changes in your PDFs.
+
 ## [1.5.0] - 2026-12-20
 
 Lighter PDFs, booklets and appendices.

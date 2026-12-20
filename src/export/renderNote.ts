@@ -410,7 +410,7 @@ async function smallerImage(data: ArrayBuffer, type: string, quality: ImageQuali
 	try {
 		const plan = imagePlan(quality, type, bitmap.width, bitmap.height);
 		if (!plan) return null;
-		const canvas = activeDocument.createElement('canvas');
+		const canvas = createEl('canvas');
 		canvas.width = plan.width;
 		canvas.height = plan.height;
 		const ctx = canvas.getContext('2d');
