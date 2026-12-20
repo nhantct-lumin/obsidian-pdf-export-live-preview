@@ -6,7 +6,9 @@ import { LuminClient, MAX_UPLOAD_BYTES, MAX_UPLOAD_BYTES_MOBILE } from './cloud/
 import { StatusPoller } from './cloud/statusPoller';
 import { UploadGate } from './cloud/uploadGate';
 import { canExportPdf } from './export/electronPdf';
-import { ExportStoppedError, PdfExporter } from './export/pdfExporter';
+import { ExportStoppedError, PdfExporter, isExportable } from './export/pdfExporter';
+import { PrintTableView } from './export/printTableView';
+import { PRINT_TABLE_VIEW } from './shared/baseDocument';
 import { ObsidianVaultPort } from './local/obsidianVaultPort';
 import { isPdfPath, listPdfs } from './local/pdfIndex';
 import { TrackingStore } from './local/trackingStore';
@@ -34,6 +36,8 @@ export default class LuminPlugin extends Plugin {
 	settings!: LuminSettings;
 	/** Fields in data.json this version doesn't know (from a newer version), kept when saving. */
 	private otherData: Record<string, unknown> = {};
+	/** Whether the print table view is registered with Bases. */
+	private printTableRegistered = false;
 	vaultPort!: ObsidianVaultPort;
 	store!: TrackingStore;
 	client!: LuminClient;
@@ -87,6 +91,8 @@ export default class LuminPlugin extends Plugin {
 		this.addRibbonIcon('file-signature', TEXT.notices.ribbon, () => void this.activateView());
 		this.addSettingTab(new LuminSettingTab(this.app, this));
 		this.registerCommands();
+		// So bases print every row. Returns false while the Bases core plugin is off; tried again at export.
+		if (canExportPdf()) this.printTableReady();
 		this.registerFileMenu();
 
 		this.app.workspace.onLayoutReady(async () => {
@@ -145,7 +151,7 @@ export default class LuminPlugin extends Plugin {
 			name: TEXT.commands.exportNote,
 			checkCallback: (checking) => {
 				const f = this.app.workspace.getActiveFile();
-				if (!f || f.extension !== 'md') return false;
+				if (!f || !isExportable(f)) return false;
 				// Listed where export can't run too, so the phone says why instead of hiding it.
 				if (!canExportPdf()) {
 					if (!checking) new Notice(TEXT.errors.desktopOnly);
@@ -173,7 +179,7 @@ export default class LuminPlugin extends Plugin {
 			name: TEXT.commands.exportNoteNow,
 			checkCallback: (checking) => {
 				const f = this.app.workspace.getActiveFile();
-				if (!f || f.extension !== 'md' || !canExportPdf()) return false;
+				if (!f || !isExportable(f) || !canExportPdf()) return false;
 				if (!checking) void this.run(() => this.exportPdfNow(f));
 				return true;
 			},
@@ -286,7 +292,7 @@ export default class LuminPlugin extends Plugin {
 
 		this.registerEvent(
 			this.app.workspace.on('files-menu', (menu, files) => {
-				const notes = files.filter((f): f is TFile => f instanceof TFile && f.extension === 'md');
+				const notes = files.filter((f): f is TFile => f instanceof TFile && isExportable(f));
 				if (notes.length < 2 || !canExportPdf()) return;
 				menu.addItem((i) =>
 					i
@@ -310,7 +316,7 @@ export default class LuminPlugin extends Plugin {
 					);
 					return;
 				}
-				if (file instanceof TFile && file.extension === 'md' && canExportPdf()) {
+				if (file instanceof TFile && isExportable(file) && canExportPdf()) {
 					menu.addItem((i) =>
 						i
 							.setTitle(TEXT.menus.exportAdvanced)
@@ -492,7 +498,23 @@ export default class LuminPlugin extends Plugin {
 	}
 
 	private pdfExporter(): PdfExporter {
-		return new PdfExporter(this.app, () => this.settings.exportCss);
+		return new PdfExporter(
+			this.app,
+			() => this.settings.exportCss,
+			() => this.printTableReady(),
+		);
+	}
+
+	/** Whether Bases has the print table view. Registered again when Bases was turned on after the plugin loaded. */
+	private printTableReady(): boolean {
+		if (!this.printTableRegistered) {
+			this.printTableRegistered = this.registerBasesView(PRINT_TABLE_VIEW, {
+				name: TEXT.pdf.baseView,
+				icon: 'printer',
+				factory: (controller, containerEl) => new PrintTableView(controller, containerEl),
+			});
+		}
+		return this.printTableRegistered;
 	}
 
 	/** The remembered options, changed by the note's own `pdf_` properties. */

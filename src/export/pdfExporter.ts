@@ -1,5 +1,5 @@
 import { TEXT } from '../shared/text';
-import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath } from 'obsidian';
+import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath, parseYaml } from 'obsidian';
 import { type BodyLayout, type RenderedPart, type TitlePageInfo, assembleBody, frontOf, titlePageInfo } from '../shared/documentParts';
 import type { CaptionProblems } from '../shared/longDocuments';
 import { type PrintContext, buildDocument, localDate, printOptions } from '../shared/exportHtml';
@@ -16,6 +16,25 @@ import { printHtmlToPdf, printHtmlToPrinter } from './electronPdf';
 import { readPrintedPages } from './printedPages';
 import { IMAGE_TYPES, NoteRenderer } from './renderNote';
 import { dropEmbeds, hasWebResources, stripWebResources } from '../shared/webResources';
+import { canvasToMarkdown, parseCanvas } from '../shared/canvasDocument';
+import { type BaseConfig, asBaseConfig, baseBlock, baseToMarkdown, pickView, printViewSource, printableBaseBlocks, splitBaseEmbed } from '../shared/baseDocument';
+
+/** The files the export window and commands can make a PDF of. */
+export const EXPORTABLE_EXTENSIONS = ['md', 'canvas', 'base'];
+
+/** Whether `file` can be exported: a note, a canvas or a base. */
+export function isExportable(file: TFile): boolean {
+	return EXPORTABLE_EXTENSIONS.includes(file.extension.toLowerCase());
+}
+
+/** What an exported file reads as, before it is rendered. */
+interface Source {
+	markdown: string;
+	/** The notes it embeds, when they aren't in the metadata cache (a canvas's cards). */
+	embeds?: Array<{ original: string; file: TFile }>;
+	/** The bases it embeds, the same way, as `original` text and link. */
+	bases?: Array<{ original: string; link: string }>;
+}
 
 /** How many levels of embeds inside embeds are checked for web content. */
 const MAX_EMBED_DEPTH = 5;
@@ -92,10 +111,15 @@ export interface BuildRun {
 export class PdfExporter {
 	private readonly renderer: NoteRenderer;
 
-	/** `customCss` returns the user's own CSS from settings; it only ever reaches the print page. */
+	/**
+	 * `customCss` returns the user's own CSS from settings; it only ever reaches
+	 * the print page. `basesReady` says whether the print table view is
+	 * registered with Bases (it isn't when the Bases core plugin is off).
+	 */
 	constructor(
 		private readonly app: App,
 		private readonly customCss: () => string = () => '',
+		private readonly basesReady: () => boolean = () => false,
 	) {
 		this.renderer = new NoteRenderer(app);
 	}
@@ -158,10 +182,64 @@ export class PdfExporter {
 	}
 
 	private async renderPart(file: TFile, o: ExportOptions, idPrefix: string, markdown?: string, shiftHeadings = false, budget?: ImageBudget): Promise<RenderedPart> {
-		const md = markdown ?? (await this.app.vault.cachedRead(file));
+		const source = markdown === undefined ? await this.sourceOf(file) : { markdown };
+		const md = this.basesReady() ? await this.printableBases(source.markdown, file, source.bases) : source.markdown;
 		// Nothing that loads from the web may reach Obsidian's renderer: it would be fetched while rendering.
-		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings })), await this.embedsThatLoadFromWeb(file));
+		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings })), await this.embedsThatLoadFromWeb(file, source.embeds));
 		return { ...(await this.renderer.render(offline, file.path, idPrefix, budget)), path: file.path };
+	}
+
+	/** The Markdown to render for a note, a canvas (its cards in reading order) or a base (each view as a table). */
+	private async sourceOf(file: TFile): Promise<Source> {
+		const text = await this.app.vault.cachedRead(file);
+		const ext = file.extension.toLowerCase();
+		if (ext === 'canvas') {
+			const doc = canvasToMarkdown(parseCanvas(text));
+			const embeds = doc.embeds.map((e) => ({ original: e.original, file: this.app.vault.getFileByPath(e.path) })).filter((e): e is { original: string; file: TFile } => e.file !== null);
+			return { markdown: doc.markdown, embeds, bases: doc.bases.map((b) => ({ original: b.original, link: b.path })) };
+		}
+		if (ext === 'base') {
+			if (!this.basesReady()) throw new Error(TEXT.errors.basesOff);
+			return { markdown: baseToMarkdown(this.readBase(text)) };
+		}
+		return { markdown: text };
+	}
+
+	/** A base file's settings. Throws when it isn't a base. */
+	private readBase(text: string): BaseConfig {
+		let config: BaseConfig | null = null;
+		try {
+			config = asBaseConfig(parseYaml(text));
+		} catch {
+			config = null;
+		}
+		if (!config) throw new Error(TEXT.errors.baseUnreadable);
+		return config;
+	}
+
+	/**
+	 * Bases in a note print every result: each ```base block, and each
+	 * `![[x.base]]` or `![[x.base#View]]` embed, becomes a print table block
+	 * with the same filters, formulas and sorting.
+	 */
+	private async printableBases(md: string, file: TFile, extra: Array<{ original: string; link: string }> = []): Promise<string> {
+		let out = printableBaseBlocks(md, (yaml) => parseYaml(yaml));
+		for (const embed of [...(this.app.metadataCache.getFileCache(file)?.embeds ?? []), ...extra]) {
+			if (!out.includes(embed.original)) continue;
+			const { path, view } = splitBaseEmbed(embed.link);
+			const dest = this.app.metadataCache.getFirstLinkpathDest(path, file.path);
+			if (!dest || dest.extension.toLowerCase() !== 'base') continue;
+			let config: BaseConfig | null;
+			try {
+				config = asBaseConfig(parseYaml(await this.app.vault.cachedRead(dest)));
+			} catch {
+				continue;
+			}
+			const chosen = config ? pickView(config, view) : null;
+			if (!config || !chosen) continue;
+			out = out.split(embed.original).join(`\n\n${baseBlock(printViewSource(config, chosen))}\n\n`);
+		}
+		return out;
 	}
 
 	/**
@@ -249,7 +327,7 @@ export class PdfExporter {
 	 * be cleaned like the exported note's. An embed whose note (or a note it
 	 * embeds in turn) would load from the web is left out, with a note saying so.
 	 */
-	private async embedsThatLoadFromWeb(file: TFile): Promise<Array<{ original: string; name: string }>> {
+	private async embedsThatLoadFromWeb(file: TFile, targets?: Array<{ original: string; file: TFile }>): Promise<Array<{ original: string; name: string }>> {
 		const verdicts = new Map<string, boolean>();
 		const loadsFromWeb = async (note: TFile, depth: number): Promise<boolean> => {
 			const known = verdicts.get(note.path);
@@ -268,7 +346,7 @@ export class PdfExporter {
 			return result;
 		};
 		const blocked: Array<{ original: string; name: string }> = [];
-		for (const target of this.embeddedNotes(file)) {
+		for (const target of targets ?? this.embeddedNotes(file)) {
 			if (target.file.path !== file.path && (await loadsFromWeb(target.file, 1))) blocked.push({ original: target.original, name: target.file.basename });
 		}
 		return blocked;

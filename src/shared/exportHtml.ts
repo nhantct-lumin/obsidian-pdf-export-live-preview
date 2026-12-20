@@ -5,6 +5,8 @@ import { type Alignment, type ExportOptions, type ExportStyle, type Margins, eff
 import { CODE_LINE_CLASS } from './codeBlocks';
 import { escapeHtml } from './html';
 import { LONG_DOCUMENT_CSS } from './longDocuments';
+import { BASE_CSS } from './baseDocument';
+import { CANVAS_CSS } from './canvasDocument';
 
 export { escapeHtml };
 
@@ -255,6 +257,8 @@ ${calloutTypeCss()}
 .callout-content { display: block !important; color: ${s.text}; }.lumin-missing-image { font-style: italic; color: #57606a; }
 ${FIELD_CSS}
 ${LONG_DOCUMENT_CSS}
+${CANVAS_CSS}
+${BASE_CSS}
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
 ${documentCss(o, s)}`;

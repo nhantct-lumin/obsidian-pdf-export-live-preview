@@ -120,7 +120,7 @@ export function sanitizeExportLinks(raw: unknown): ExportLink[] {
 
 /** "Plan", or "3 notes" for a combined PDF. */
 export function sourceLabel(link: ExportLink): string {
-	if (link.notes.length === 1) return basename(link.notes[0]!).replace(/\.md$/i, '');
+	if (link.notes.length === 1) return basename(link.notes[0]!).replace(/\.(md|canvas|base)$/i, '');
 	return `${link.notes.length} notes`;
 }
 

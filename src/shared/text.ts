@@ -320,6 +320,9 @@ export const TEXT = {
 
 	/** Error messages: what happened, then what to do next (describeError). Never with the API key. */
 	errors: {
+		canvasUnreadable: 'This canvas file could not be read. Open it in Obsidian to check it, then export again.',
+		baseUnreadable: 'This base file could not be read. Open it in Obsidian to check its filters and views, then export again.',
+		basesOff: 'Turn on the Bases core plugin (Settings, core plugins) to export bases.',
 		notConnected: 'Connect your Lumin account first: run "Connect account", or press Upload in the Lumin panel.',
 		network: 'Could not reach Lumin. Check your internet connection and try again.',
 		changedAfterConfirm: 'The file changed after you confirmed the upload, so it wasn\'t sent. Upload it again.',
@@ -452,6 +455,11 @@ export const TEXT = {
 		webContent: 'Web content not included',
 		webImage: (alt: string) => `Image not included${alt ? `: ${alt}` : ''}`,
 		webEmbed: (name: string) => `Embedded note not included, it loads content from the web: ${name}`,
+		canvasCard: 'Card',
+		canvasGroup: 'Group',
+		canvasConnections: 'Connections',
+		baseEmpty: 'No results',
+		baseView: 'Print table',
 	},
 
 	images: {

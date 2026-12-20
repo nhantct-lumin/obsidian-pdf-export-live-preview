@@ -37,6 +37,7 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Bookmarks** — a PDF outline built from your headings.
 - **Longer documents** — numbered headings, numbered figure and table captions you can refer to, footnotes and links to other notes that jump inside the PDF.
 - **Print** — send the same pages to a printer from the export window.
+- **Canvas and Bases** — export a canvas as a document of its cards, and a base as full tables of every result.
 - **Fields to fill in or sign** — `field: signature 2` in inline code prints a line to sign on, or a form field any PDF reader can fill in. Lumin Sign picks the fields up.
 - **Watermark** — text such as "Draft", or an image from the vault, faint across every page.
 - **Code blocks** — wrap long lines or shrink them to fit, and number the lines.
@@ -87,6 +88,8 @@ gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview
 **Save options for later.** Select the save button next to **Preset** and give the options a name, such as "Contract" or "Handout". Pick it again from **Preset** next time; rename or delete presets in settings. A note can also choose its own options with `pdf_` properties (see the [reference](#note-properties-reference)).
 
 **Print on paper.** Select **Print** in the export window. Your system's print window opens with the same pages as the preview; pick a printer there. Nothing is saved in the vault.
+
+**Export a canvas or a base.** Open it and run **Export note to PDF**, or right-click it and choose **Export to PDF (Advanced)**. A canvas prints its cards from top to bottom and left to right, with groups as headings, the notes and images it shows, and a list of its connections at the end. A base prints each view as a table with every result, using the view's filters, sorting and grouping. A base embedded in a note prints in full too. Bases need the Bases core plugin on; the plugin adds a **Print table** view to Bases for this.
 
 **Export part of a note.** Select text in the editor and run **Export selection to PDF**, from the command palette or the editor's right-click menu. The PDF is named `<note> (selection)`.
 

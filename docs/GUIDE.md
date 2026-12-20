@@ -16,6 +16,16 @@ The PDF is saved next to the note, or in the **Export folder** from settings. An
 
 **Without the window:** **Export note to PDF with last options** uses your last options, the note's properties and its name. Give it a hotkey under **Settings → Hotkeys**.
 
+### Canvases and bases
+
+Open a canvas or a base, or right-click it in the file explorer, and export it like a note.
+
+- **A canvas** prints as a document: its cards from top to bottom and left to right, each group's name as a heading over its cards, the notes and images on the cards, and web links as links. The connections between cards are listed at the end, such as "Plan → Budget: then". To get a picture of the whole board instead, use **Export as image** in the canvas's own menu.
+- **A base** prints every view, each as a table under the view's name, with the view's columns, filters, sorting, grouping and limit. Every result is printed, not only the rows that fit on screen. Card and list views print as tables too.
+- **A base in a note** (`![[Books.base]]`, `![[Books.base#Read]]` or a `base` code block) prints the same way, in full.
+
+Bases need the **Bases** core plugin turned on. To print every row, the plugin adds a view called **Print table** to Bases; you can also pick it yourself to see a base the way it prints.
+
 ### The preview
 
 - The bar above the pages shows the paper size and anything worth knowing about the PDF: content that was still loading, images left out because they were too large, or a PDF over the upload limit of free Lumin plans.
@@ -120,7 +130,7 @@ Text such as "Draft" printed large and faint across every page, in the colour, o
 
 ## Export several notes
 
-Right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. Then pick:
+Right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. A selection can include canvases and bases; a folder exports only its notes. Then pick:
 
 - **One PDF per note**: each note with your last options and its own `pdf_` properties.
 - **One PDF with all notes**: in file order, each note on a new page, optionally starting each note with its name as a heading and with a table of contents.

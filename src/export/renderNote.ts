@@ -10,6 +10,7 @@ import { FIELD_CLASS, type FieldMark, fieldId, parseFieldMark } from '../shared/
 import { RENDER_POLL_MS, RENDER_WAIT_MS, waitState } from '../shared/renderWait';
 import { LINK_HEADING_ATTR, LINK_TARGET_ATTR, prepareFootnotes, splitLinkHref } from '../shared/longDocuments';
 import { readMathFonts } from './mathFonts';
+import { BASE_TOOLBAR, PENDING_BASES } from '../shared/baseDocument';
 
 /**
  * Renders Markdown to standalone HTML with Obsidian's own renderer.
@@ -40,6 +41,7 @@ const STRIP_SELECTORS = [
 	'.edit-block-button',
 	'.frontmatter-container',
 	'.metadata-container',
+	BASE_TOOLBAR,
 	'button',
 ].join(',');
 
@@ -47,6 +49,13 @@ const IMAGE_WAIT_MS = 3000;
 
 /** Mermaid blocks not drawn yet: still source code, or a diagram container without its SVG. */
 const PENDING_DIAGRAMS = 'pre > code.language-mermaid, .mermaid:not(:has(svg))';
+
+/**
+ * Blocks still being filled in, waited for up to the render limit: diagrams,
+ * bases without their results, and Dataview queries that haven't written
+ * anything yet (Dataview fills them in once its index is ready).
+ */
+const PENDING_BLOCKS = [PENDING_DIAGRAMS, PENDING_BASES, '.block-language-dataview:empty', '.block-language-dataviewjs:empty'].join(', ');
 
 /** Elements that actually draw something inside an SVG icon. */
 const SVG_SHAPES = 'svg path, svg circle, svg line, svg polyline, svg polygon, svg rect, svg ellipse, svg use';
@@ -216,11 +225,11 @@ export class NoteRenderer {
 	 */
 	private async settle(el: HTMLElement, changes: { last: () => number }, deadline: number): Promise<boolean> {
 		let state = waitState(changes.last(), Date.now(), deadline);
-		while (state === 'wait' || (state === 'done' && el.querySelector(PENDING_DIAGRAMS) && Date.now() < deadline)) {
+		while (state === 'wait' || (state === 'done' && el.querySelector(PENDING_BLOCKS) && Date.now() < deadline)) {
 			await new Promise((r) => window.setTimeout(r, RENDER_POLL_MS));
 			state = waitState(changes.last(), Date.now(), deadline);
 		}
-		const settled = state === 'done' && !el.querySelector(PENDING_DIAGRAMS);
+		const settled = state === 'done' && !el.querySelector(PENDING_BLOCKS);
 		const pending = Array.from(el.querySelectorAll('img')).filter((img) => !img.complete);
 		await Promise.race([
 			Promise.all(

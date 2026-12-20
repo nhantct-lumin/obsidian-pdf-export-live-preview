@@ -17,6 +17,12 @@ An embedded web page, video, or a note that loads something from the web can't b
 **The status line says "Some content was still loading when the pages were made".**
 A diagram, math or another plugin's block hadn't finished drawing. Wait a moment and change any option to make the preview again, or export again. If one plugin's blocks never print, report it with the plugin's name.
 
+**"Turn on the Bases core plugin…" when exporting a base.**
+Bases is a core plugin. Turn it on under **Settings → Core plugins**, then export again. While it is off, bases embedded in notes print as Obsidian shows them, without their rows.
+
+**A base prints without results, or a canvas prints a card as plain text.**
+A base whose filters or formulas have a mistake prints Obsidian's error message: open the base and fix it there. A canvas card whose file was moved or deleted prints as its name only.
+
 **Math or a diagram looks different from the editor.**
 Math is printed with MathJax's own fonts. Diagrams print as Obsidian draws them in reading view. Open the note in reading view: if it looks wrong there too, the cause is the note or the other plugin.
 

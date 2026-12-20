@@ -460,7 +460,7 @@ export class LuminView extends ItemView {
 		if (link && !item.missing) {
 			const notes = link.notes.slice(0, 5);
 			for (const n of notes) {
-				const name = basename(n).replace(/\.md$/i, '');
+				const name = basename(n).replace(/\.(md|canvas|base)$/i, '');
 				add(link.notes.length === 1 ? TEXT.panel.openNote : TEXT.panel.openNoteNamed(name), 'file-text', () => a.openFile(n));
 			}
 			if (a.exportAgain && canExportAgain(link)) add(TEXT.panel.exportAgain, 'file-output', () => a.exportAgain?.(item.path));

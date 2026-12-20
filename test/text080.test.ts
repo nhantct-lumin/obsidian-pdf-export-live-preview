@@ -13,7 +13,7 @@ function strings(node: unknown, path = 'TEXT'): Array<[string, string]> {
 }
 
 // Names of things, and of controls the text points at ("next to Preset").
-const PROPER = new Set(['PDF', 'PDFs', 'Lumin', 'Space', 'README', 'API', 'CSS', 'XY', 'Advanced', 'Preset', 'Local', 'H1', 'Obsidian', 'Spaces', 'Settings', 'Developer', 'Upload', 'MB', 'PNG', 'JPEG', 'GIF', 'WebP', 'SVG']);
+const PROPER = new Set(['PDF', 'PDFs', 'Lumin', 'Space', 'README', 'API', 'CSS', 'XY', 'Advanced', 'Preset', 'Local', 'H1', 'Obsidian', 'Bases', 'Spaces', 'Settings', 'Developer', 'Upload', 'MB', 'PNG', 'JPEG', 'GIF', 'WebP', 'SVG']);
 
 /** Capitalised words that don't start a sentence, a quote or a bracket: Obsidian's UI is in sentence case. */
 function titleCaseWords(s: string): string[] {

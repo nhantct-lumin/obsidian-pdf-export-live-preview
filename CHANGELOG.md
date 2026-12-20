@@ -4,6 +4,20 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-20
+
+Canvases and bases to PDF.
+
+### Added
+- **Export a canvas.** Its cards print from top to bottom and left to right, with each group's name as a heading, the notes and images on the cards, and a list of the connections between cards at the end.
+- **Export a base.** Each view prints as a table of every result, with its columns, filters, sorting and grouping. Card and list views print as tables too.
+- A **Print table** view in Bases, which shows a base the way it prints.
+- Canvases and bases can be part of a selection exported to one PDF.
+
+### Fixed
+- A base embedded in a note printed only the rows that fit on screen. It now prints every result.
+- The export now waits for Dataview queries that are still loading, as it does for diagrams, so they are less likely to print empty.
+
 ## [1.3.2] - 2026-12-20
 
 Captions in your language, and mistakes in references you can see.
