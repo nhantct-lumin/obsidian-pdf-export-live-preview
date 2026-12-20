@@ -8,7 +8,7 @@ Find what you see, then try the fix. If none helps, [report a bug](https://githu
 Exporting uses the desktop app's print engine. On a phone or tablet, export on a computer; the panel and uploads still work on mobile.
 
 **An image shows as "[Image not included: …]".**
-- Images from the web are left out on purpose: exporting never uses the network. Save the image into the vault and embed it with `![[image.png]]`.
+- Images from the web are left out unless you turn on **Images from the web** in settings: by default exporting never uses the network. Or save the image into the vault and embed it with `![[image.png]]`.
 - An image over 50 MB, or images past 250 MB in one export, are left out too, and the export window says how many. Make the image smaller (a JPEG of a few MB prints just as well), or split the export.
 
 **"Web content not included" or "Embedded note not included…".**
@@ -22,6 +22,21 @@ Bases is a core plugin. Turn it on under **Settings → Core plugins**, then exp
 
 **A base prints without results, or a canvas prints a card as plain text.**
 A base whose filters or formulas have a mistake prints Obsidian's error message: open the base and fix it there. A canvas card whose file was moved or deleted prints as its name only.
+
+**A web image prints as a broken image.**
+With **Images from the web** on, the image is downloaded when the PDF is made. The site may be down, need a sign-in, or block downloads. Save the image into the vault instead.
+
+**"The appendix … in pdf_appendix was not found" or "…is not a PDF".**
+Check the link in the note's `pdf_appendix` property: it must point to a PDF in the vault, such as `[[Terms.pdf]]`. Only PDF files can be appended.
+
+**"The appendix … is protected with a password".**
+Its pages can't be copied. Open the PDF in a viewer that can remove the password, save a copy without it, and append that.
+
+**The PDF is too large to send.**
+Set **Images** on the **Document** tab to **Small, for reading on screen**. Most of a PDF's size is usually its images.
+
+**Links or bookmarks don't work in a two-pages-per-sheet PDF or a booklet.**
+The pages are drawn onto new sheets, and links, bookmarks and fillable fields don't carry over. Export with one page per sheet for a PDF to read on screen, and use the other layouts for printing.
 
 **Math or a diagram looks different from the editor.**
 Math is printed with MathJax's own fonts. Diagrams print as Obsidian draws them in reading view. Open the note in reading view: if it looks wrong there too, the cause is the note or the other plugin.
@@ -48,6 +63,9 @@ Large images take the memory. Use smaller images, or export fewer notes at once 
 
 **"Print failed: No printer is set up on this computer."**
 Add a printer in your system's settings, or a "Save as PDF" printer. Or select **Export** and print the PDF from any PDF viewer.
+
+**Print doesn't print the booklet or the appended PDFs.**
+Print sends the note's own pages, laid out by the printer. Save the PDF and print it from a PDF viewer to get the booklet order and the appendices. For a booklet, print on both sides and flip on the short edge.
 
 **The print window doesn't appear.**
 It opens over the window that shows the pages. Look behind Obsidian, or close the page window to cancel and select **Print** again. If it still doesn't open, export the PDF and print it from a PDF viewer.

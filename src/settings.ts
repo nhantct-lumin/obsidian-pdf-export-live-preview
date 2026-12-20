@@ -68,6 +68,8 @@ export interface LuminSettings {
 	exportFolder: string;
 	/** Open the PDF in a new tab right after it is exported. */
 	openAfterExport: boolean;
+	/** Let exports show images from the web, downloaded from their sites. Off: the export uses only the vault. */
+	webImages: boolean;
 	/** Last options used in Export to PDF, preselected next time. */
 	exportOptions: ExportOptions;
 	/** The user's own CSS, added to every exported PDF after the plugin's styles. */
@@ -92,6 +94,7 @@ export const DEFAULT_SETTINGS: LuminSettings = {
 	workspace: null,
 	exportFolder: '',
 	openAfterExport: false,
+	webImages: false,
 	exportOptions: DEFAULT_EXPORT_OPTIONS,
 	exportCss: '',
 	exportPresets: [],
@@ -170,6 +173,7 @@ export function sanitizeSettings(raw: unknown): LuminSettings {
 	if (w && typeof w.id === 'string' && typeof w.name === 'string') s.workspace = { id: w.id, name: w.name };
 	s.exportFolder = cleanFolder(r.exportFolder);
 	if (typeof r.openAfterExport === 'boolean') s.openAfterExport = r.openAfterExport;
+	if (typeof r.webImages === 'boolean') s.webImages = r.webImages;
 	s.exportOptions = sanitizeExportOptions(r.exportOptions);
 	if (typeof r.exportCss === 'string') s.exportCss = r.exportCss.slice(0, MAX_EXPORT_CSS_LENGTH);
 	s.exportPresets = sanitizePresets(r.exportPresets);

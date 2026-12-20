@@ -13,6 +13,8 @@ export interface PrinterOptions {
 	pageSize: string;
 	landscape: boolean;
 	margins: { marginType: 'default' };
+	/** Pages on each sheet of paper; set for two pages per sheet. */
+	pagesPerSheet?: number;
 }
 
 /**
@@ -21,7 +23,10 @@ export interface PrinterOptions {
  * paper size is a starting value that the user can change in the print window.
  */
 export function printerOptions(o: ExportOptions): PrinterOptions {
-	return { silent: false, printBackground: true, pageSize: o.pageSize, landscape: o.landscape, margins: { marginType: 'default' } };
+	const options: PrinterOptions = { silent: false, printBackground: true, pageSize: o.pageSize, landscape: o.landscape, margins: { marginType: 'default' } };
+	// Two pages per sheet is the printer's own setting. A booklet needs its page order, which only the saved PDF has.
+	if (o.sheetLayout === 'two-up') options.pagesPerSheet = 2;
+	return options;
 }
 
 /** True when the reason a print job failed is that the user closed the print window. */

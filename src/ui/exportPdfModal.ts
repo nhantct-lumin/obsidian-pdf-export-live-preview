@@ -34,6 +34,8 @@ import {
 import { type ExportPreset, MAX_PRESETS, MAX_PRESET_NAME_LENGTH, cleanPresetName, findPreset, matchingPreset, savePreset } from '../shared/exportPresets';
 import { tabStep } from '../shared/accessibility';
 import { sizeNotes } from '../shared/imageBudget';
+import { IMAGE_QUALITIES, IMAGE_QUALITY_LABELS, type ImageQuality } from '../shared/imageQuality';
+import { SHEET_LAYOUTS, SHEET_LAYOUT_LABELS, type SheetLayout } from '../shared/sheetLayout';
 import { type CaptionProblems, captionNotes } from '../shared/longDocuments';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
@@ -132,6 +134,8 @@ export class ExportPdfModal extends Modal {
 	private settled = true;
 	/** Images the last build left out because they were too large. */
 	private imagesLeftOut = 0;
+	/** PDFs from the vault the last build added after the note's pages. */
+	private appendices = 0;
 	/** Caption references that found nothing, and labels used twice, in the last preview. */
 	private captionProblems: CaptionProblems = { missing: [], duplicate: [] };
 	private closed = false;
@@ -395,6 +399,13 @@ export class ExportPdfModal extends Modal {
 				.setValue(o.landscape ? 'landscape' : 'portrait')
 				.onChange((v) => this.change({ landscape: v === 'landscape' })),
 		);
+		new Setting(el)
+			.setName(TEXT.exportOptions.sheetLayout)
+			.setDesc(TEXT.exportOptions.sheetLayoutDesc)
+			.addDropdown((d) => {
+				for (const l of SHEET_LAYOUTS) d.addOption(l, SHEET_LAYOUT_LABELS[l]);
+				d.setValue(o.sheetLayout).onChange((v) => this.change({ sheetLayout: v as SheetLayout }));
+			});
 		// Custom keeps the margins as they are and shows four fields to change them.
 		// The fields aren't rewritten while typing; a preset fills them in again.
 		const fields = {} as Record<MarginSide, HTMLInputElement>;
@@ -557,6 +568,13 @@ export class ExportPdfModal extends Modal {
 			.setDesc(TEXT.exportOptions.captionsDesc)
 			.addToggle((t) => t.setValue(o.captions).onChange((v) => this.change({ captions: v })));
 		new Setting(el)
+			.setName(TEXT.exportOptions.images)
+			.setDesc(TEXT.exportOptions.imagesDesc)
+			.addDropdown((d) => {
+				for (const q of IMAGE_QUALITIES) d.addOption(q, IMAGE_QUALITY_LABELS[q]);
+				d.setValue(o.imageQuality).onChange((v) => this.change({ imageQuality: v as ImageQuality }));
+			});
+		new Setting(el)
 			.setName(TEXT.exportOptions.formFields)
 			.setDesc(TEXT.exportOptions.formFieldsDesc)
 			.addToggle((t) => t.setValue(o.formFields).onChange((v) => this.change({ formFields: v })));
@@ -642,6 +660,9 @@ export class ExportPdfModal extends Modal {
 			onImagesLeftOut: (count) => {
 				this.imagesLeftOut = count;
 			},
+			onAppendices: (count) => {
+				this.appendices = count;
+			},
 			onCaptionProblems: (problems) => {
 				this.captionProblems = problems;
 			},
@@ -708,7 +729,8 @@ export class ExportPdfModal extends Modal {
 			if (old) void old.destroy();
 			const unfinished = this.settled ? '' : TEXT.exportWindow.unfinished;
 			const captions = o.captions ? captionNotes(this.captionProblems) : '';
-			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
+			const appended = this.appendices > 0 ? TEXT.exportWindow.appendices(this.appendices) : '';
+			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${appended}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
 			this.pageTotalEl.setText(`of ${doc.numPages}`);
 			this.pageInput.max = String(doc.numPages);
 			this.drawVisible();
@@ -882,7 +904,9 @@ export class ExportPdfModal extends Modal {
 			if (!entry.page) throw new Error(TEXT.errors.printFailed);
 			await this.exporter.sendToPrinter(entry.page, o);
 			// The preview may have finished meanwhile and written its own line.
-			if (!this.closed && this.statusEl.getText() === TEXT.exportWindow.printing) this.statusEl.setText(before);
+			// A booklet or appended PDFs aren't in the page the printer gets, so say so.
+			const plain = o.sheetLayout === 'booklet' || this.appendices > 0;
+			if (!this.closed && this.statusEl.getText() === TEXT.exportWindow.printing) this.statusEl.setText(plain ? TEXT.exportWindow.printPlain : before);
 		} catch (e) {
 			if (this.closed || e instanceof ExportStoppedError) return;
 			this.statusEl.setText(TEXT.exportWindow.printFailed(describeError(e)));

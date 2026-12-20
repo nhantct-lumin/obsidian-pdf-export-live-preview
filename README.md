@@ -38,6 +38,7 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Longer documents** — numbered headings, numbered figure and table captions you can refer to, footnotes and links to other notes that jump inside the PDF.
 - **Print** — send the same pages to a printer from the export window.
 - **Canvas and Bases** — export a canvas as a document of its cards, and a base as full tables of every result.
+- **Lighter PDFs and printing layouts** — make large images smaller, put two pages on each sheet or make a booklet, and add PDFs from your vault at the end as an appendix.
 - **Fields to fill in or sign** — `field: signature 2` in inline code prints a line to sign on, or a form field any PDF reader can fill in. Lumin Sign picks the fields up.
 - **Watermark** — text such as "Draft", or an image from the vault, faint across every page.
 - **Code blocks** — wrap long lines or shrink them to fit, and number the lines.
@@ -97,7 +98,11 @@ gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview
 
 **Export several notes.** Right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. Make one PDF per note (each with its own `pdf_` properties) or one PDF with all of them, in file order, each note on a new page, with a table of contents if you like. You can stop between notes.
 
-**Images.** Images stored in the vault are included. Give one a description for screen readers with `![[chart.png|Sales by region, 2026]]`. Images from the web are left out and shown as `[Image not included]`, because exporting doesn't use the network.
+**Images.** Images stored in the vault are included. Give one a description for screen readers with `![[chart.png|Sales by region, 2026]]`. Images from the web are left out and shown as `[Image not included]`, because exporting doesn't use the network. To include them, turn on **Images from the web** in settings: the export then downloads them from their sites. Videos and other web content are always left out. To make a PDF lighter, set **Images** in the **Document** tab to **High, for printing** or **Small, for reading on screen**: large images are made smaller, and the images in your vault don't change.
+
+**Add PDFs at the end.** List PDFs from your vault in the note's `pdf_appendix` property, such as `[[Terms.pdf]]`. Their pages are added after the note's, each with a bookmark, in the order listed. The export window's status line says how many were added.
+
+**Two pages per sheet, or a booklet.** In the **Page** tab, set **Pages per sheet**. **Two pages per sheet** puts pages side by side on paper turned sideways. **Booklet** orders the pages so that, printed on both sides (flip on the short edge) and folded in half, they read in order. Links, bookmarks and fillable fields work only with one page per sheet. **Print** in the export window sends two pages per sheet to the printer, but not a booklet or the added PDFs: for those, save the PDF and print it from a PDF viewer.
 
 **Open the PDF panel.** Select the ribbon icon or run **Open panel**. The **Files** tab lists every PDF in the vault, newest activity first. Filter by **All**, **Local**, **Uploaded** or **Exported**, or search by name. Each row says where the file is:
 
@@ -132,6 +137,7 @@ The options in the export window, by tab. Your last choices are saved and presel
 |--------|-------------|
 | Paper size | A4, Letter, Legal, A5 or A3. Default A4. |
 | Orientation | Portrait or landscape. Default portrait. |
+| Pages per sheet | One page per sheet, two pages per sheet, or a booklet. Default one. |
 | Margins | Normal, narrow, wide or custom. Default normal. |
 | Custom margins | Top, right, bottom and left, 0 to 50 mm. |
 | Watermark | Text printed large and faint across every page, such as "Draft". Default none. |
@@ -162,6 +168,7 @@ The options in the export window, by tab. Your last choices are saved and presel
 | New page before each H1 | Start a new page before every level-1 heading except the first. Default off. |
 | Bookmarks | Add a PDF outline from the headings. Default on. |
 | Number headings | Put 1, 1.1, 1.1.1 before the headings, in the contents and the bookmarks too. A single title heading at the top gets no number. Default off. |
+| Images | Original, high (for printing, up to 2400 pixels on the longest side) or small (for reading on screen, up to 1400 pixels, photos saved as JPEG). Only makes images smaller, never larger. Default original. |
 | Captions | A line that starts with `Figure:` or `Table:` (or the word in your language, such as `Hình:` or `Bảng:`) becomes a numbered caption, and `@fig:name` refers to it. Default off. |
 | Fillable fields | Turn field marks into form fields that can be filled in or signed. Without this, they print as blank lines. Default off. |
 
@@ -207,6 +214,9 @@ A note can carry its own export options. They're applied when that note is expor
 | `pdf_form_fields` | `true` or `false` |
 | `pdf_heading_numbers` | `true` or `false` |
 | `pdf_captions` | `true` or `false` |
+| `pdf_images` | `original`, `print` or `screen` |
+| `pdf_layout` | `single`, `two-up` or `booklet` |
+| `pdf_appendix` | A PDF in the vault, such as `[[Terms.pdf]]`, or a list of them, added after the note's pages |
 
 The export also reads `title`, `subtitle`, `author` and `date` for the title page, `author`, `description` and `tags` for the PDF's details, and `lang` for its language.
 
@@ -227,6 +237,7 @@ Open **Settings → PDF Export with Live Preview**.
 |---------|-------------|
 | Export folder | Where exported PDFs are saved. Leave empty to save each PDF next to its note. The folder is created when needed. |
 | Open after export | Open the PDF in a new tab as soon as it's saved. |
+| Images from the web | Include images that a note links from the web, downloaded from their sites when you export. Default off: the export uses only your vault. |
 | Presets | Rename or delete your saved presets. Add one with the save button next to **Preset** in the export window. |
 | Custom CSS | Added to every exported PDF after the built-in styles. The note is inside `.lumin-export`. Nothing can be loaded from the web or from files. |
 
@@ -319,7 +330,7 @@ See [Troubleshooting](docs/TROUBLESHOOTING.md) for the messages you might see wh
 
 - **Account.** Export to PDF and the panel work without an account. Uploading needs a Lumin account and an API key. API keys are created in Lumin under **Settings → Developer settings → API keys**, and only workspace owners can create them.
 - **Payment.** The plugin is free. Lumin has free and paid plans. Upload size limits depend on your Lumin plan: 20 MB on free plans, 200 MB on paid plans. From a phone or tablet the plugin uploads files up to 50 MB; larger ones upload from a computer.
-- **Network use.** Export to PDF never uses the network. The plugin talks only to Lumin, and only when you connect or upload:
+- **Network use.** Export to PDF doesn't use the network, unless you turn on **Images from the web** in settings: then exporting a note downloads the web images it shows, from the sites they are on, and nothing else. Apart from that, the plugin talks only to Lumin, and only when you connect or upload:
 
   | Host | Why |
   |------|-----|
@@ -337,7 +348,7 @@ See [Troubleshooting](docs/TROUBLESHOOTING.md) for the messages you might see wh
 ## Limitations
 
 - Export to PDF works in the desktop app only. The panel and uploading also work on mobile, for files up to 50 MB.
-- Images from the web aren't included in exported PDFs.
+- Images from the web are included only when you turn on **Images from the web**. Videos and other web content are never included.
 - Uploading works on PDF files. Export a note first to upload it.
 - In the tagged PDF, screen readers don't read math out, and flag emoji show as letters on Windows, which has no flag emoji.
 - The panel shows as uploaded only the PDFs uploaded through this plugin, because Lumin doesn't let plugins list your documents.

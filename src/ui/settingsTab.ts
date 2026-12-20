@@ -28,7 +28,8 @@ type Key =
 	| 'trackingFolder'
 	| 'signedFolder'
 	| 'exportFolder'
-	| 'openAfterExport';
+	| 'openAfterExport'
+	| 'webImages';
 
 const EXPORT_FOLDER_PLACEHOLDER = UI_TEXT.settings.nextToNote;
 
@@ -71,6 +72,7 @@ export class LuminSettingTab extends PluginSettingTab {
 				items: [
 					{ ...TEXT.exportFolder, aliases: ['output folder', 'save PDF'], control: { type: 'folder', key: 'exportFolder', placeholder: EXPORT_FOLDER_PLACEHOLDER } },
 					{ ...TEXT.openAfterExport, control: { type: 'toggle', key: 'openAfterExport' } },
+					{ ...TEXT.webImages, aliases: ['web images', 'download images', 'online images'], control: { type: 'toggle', key: 'webImages' } },
 					{ ...TEXT.presets, aliases: ['rename preset', 'delete preset'], render: (setting) => this.renderPresets(setting) },
 					{ ...TEXT.css, aliases: ['style', 'stylesheet'], render: (setting) => this.renderCss(setting) },
 				],
@@ -152,6 +154,9 @@ export class LuminSettingTab extends PluginSettingTab {
 				break;
 			case 'openAfterExport':
 				s.openAfterExport = value === true;
+				break;
+			case 'webImages':
+				s.webImages = value === true;
 				break;
 			case 'signedFolder':
 				s.signedFolder = normalizePath(asText(value) || DEFAULT_SETTINGS.signedFolder);
@@ -354,6 +359,10 @@ export class LuminSettingTab extends PluginSettingTab {
 			.setName(TEXT.openAfterExport.name)
 			.setDesc(TEXT.openAfterExport.desc)
 			.addToggle((t) => t.setValue(s.openAfterExport).onChange((v) => this.apply('openAfterExport', v)));
+		new Setting(containerEl)
+			.setName(TEXT.webImages.name)
+			.setDesc(TEXT.webImages.desc)
+			.addToggle((t) => t.setValue(s.webImages).onChange((v) => this.apply('webImages', v)));
 		this.renderPresets(new Setting(containerEl).setName(TEXT.presets.name).setDesc(TEXT.presets.desc));
 		this.renderCss(new Setting(containerEl).setName(TEXT.css.name).setDesc(TEXT.css.desc));
 

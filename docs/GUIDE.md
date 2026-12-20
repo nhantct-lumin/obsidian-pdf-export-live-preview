@@ -36,6 +36,8 @@ Bases need the **Bases** core plugin turned on. To print every row, the plugin a
 
 On the **Page** tab: paper size, portrait or landscape, and margins (**Normal**, **Narrow**, **Wide**, or **Custom** in millimetres).
 
+**Pages per sheet.** **Two pages per sheet** puts two pages side by side on paper turned sideways, which saves paper for handouts. **Booklet** orders the pages for a folded booklet: print the PDF on both sides, flipping on the short edge, then fold the stack in half. Blank pages are added at the end to make a multiple of four. The pages are drawn as they are, text stays sharp, but links, bookmarks and fillable fields work only with one page per sheet. A note can set this with `pdf_layout: booklet`.
+
 **Page breaks.** Type `///` on its own line where a new page should start. `/// landscape` turns the pages that follow sideways and `/// portrait` turns them back, for a wide table in the middle of a document. **New page before each H1** on the **Document** tab starts each level-1 heading on a new page.
 
 ## Style the text
@@ -173,6 +175,22 @@ Every PDF is tagged, so screen readers read it in order. Give images a descripti
 
 Right-to-left text (Arabic, Hebrew, Persian) is aligned to the right. Chinese, Japanese, Korean and emoji print with your system's fonts.
 
+## Images and appendices
+
+**Lighter PDFs.** **Images** on the **Document** tab makes large images smaller in the PDF; the files in your vault stay as they are. **High, for printing** keeps up to 2400 pixels on the longest side, enough for a sharp A4 page, and keeps screenshots lossless. **Small, for reading on screen** keeps up to 1400 pixels and saves photos as JPEG, for a PDF to send by email. An image that wouldn't get smaller is kept as it is. A note can set this with `pdf_images: screen`.
+
+**Images from the web.** By default the export uses only your vault, and a web image prints as `[Image not included]`. Turn on **Images from the web** in the plugin settings to include them: the export then downloads them from their sites, each time you export or the preview is made. Videos, embedded pages and web styles are still left out. An image that can't be downloaded prints as a broken image.
+
+**Appendix.** To add PDFs from your vault after the note, list them in the note's properties:
+
+```yaml
+pdf_appendix:
+  - "[[Terms.pdf]]"
+  - "[[Price list.pdf]]"
+```
+
+Their pages come after the note's, in that order, each PDF with a bookmark under its name (when **Bookmarks** is on). They keep their own look: no header, footer or page numbers are added. In a combined export, the appendices of every note go at the end, each once. A PDF protected with a password can't be added; together the appendices can be up to 200 MB.
+
 ## Large exports
 
-Long notes and many notes are fine. Images take the memory: one image over 50 MB, or images past 250 MB in one export, are left out with a note in their place, and the export window says how many. Lumin's free plans take PDFs up to 20 MB.
+Long notes and many notes are fine. Images take the memory: one image over 50 MB, or images past 250 MB in one export, are left out with a note in their place, and the export window says how many. Lumin's free plans take PDFs up to 20 MB; **Images** set to **Small, for reading on screen** often brings a PDF with photos under it.

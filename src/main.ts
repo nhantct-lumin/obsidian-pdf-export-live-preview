@@ -502,6 +502,7 @@ export default class LuminPlugin extends Plugin {
 			this.app,
 			() => this.settings.exportCss,
 			() => this.printTableReady(),
+			() => this.settings.webImages,
 		);
 	}
 

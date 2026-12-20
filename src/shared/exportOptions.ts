@@ -1,4 +1,6 @@
 import { TEXT } from './text';
+import { IMAGE_QUALITIES, type ImageQuality } from './imageQuality';
+import { SHEET_LAYOUTS, type SheetLayout } from './sheetLayout';
 
 /**
  * Options for "Export to PDF". Pure data and validation, no Obsidian imports.
@@ -96,6 +98,10 @@ export interface ExportOptions {
 	headingNumbers: boolean;
 	/** Lines that start with `Figure:` or `Table:` become numbered captions, and `@fig:name` refers to them. */
 	captions: boolean;
+	/** Make large images smaller, so the PDF is lighter. */
+	imageQuality: ImageQuality;
+	/** One page per sheet, two side by side, or a booklet. */
+	sheetLayout: SheetLayout;
 }
 
 /**
@@ -103,7 +109,7 @@ export interface ExportOptions {
  * how the rendered note is laid out and printed, so the export window renders
  * a note once and prints it again when one of those changes.
  */
-export const RENDER_OPTIONS = ['titleFromFileName', 'hideFrontmatter', 'breakBeforeH1', 'captions'] as const satisfies ReadonlyArray<keyof ExportOptions>;
+export const RENDER_OPTIONS = ['titleFromFileName', 'hideFrontmatter', 'breakBeforeH1', 'captions', 'imageQuality'] as const satisfies ReadonlyArray<keyof ExportOptions>;
 
 /** Equal for two sets of options that render the note the same way. */
 export function renderKey(o: ExportOptions): string {
@@ -182,6 +188,8 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	formFields: false,
 	headingNumbers: false,
 	captions: false,
+	imageQuality: 'original',
+	sheetLayout: 'single',
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -262,6 +270,8 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		formFields: bool(r.formFields, d.formFields),
 		headingNumbers: bool(r.headingNumbers, d.headingNumbers),
 		captions: bool(r.captions, d.captions),
+		imageQuality: choice(r.imageQuality, IMAGE_QUALITIES, d.imageQuality),
+		sheetLayout: choice(r.sheetLayout, SHEET_LAYOUTS, d.sheetLayout),
 	};
 }
 

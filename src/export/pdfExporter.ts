@@ -7,11 +7,13 @@ import { printerOptions } from '../shared/printing';
 import { prepareMarkdown } from '../shared/exportMarkdown';
 import { type ExportOptions, renderKey } from '../shared/exportOptions';
 import { BODY_ANCHOR, needsSecondPass, numberingFrom, sameHeadingPages, skipsPages, usesTotal } from '../shared/pageNumbering';
-import { availablePath, cleanFolder, exportFileName } from '../shared/paths';
+import { availablePath, cleanFolder, exportFileName, formatBytes } from '../shared/paths';
 import { type DocumentDetails, documentDetails, documentLanguage, withDocumentDetails } from '../shared/pdfInfo';
 import { dateFormatFor, formFieldSpecs } from '../shared/formFields';
 import { withFormFields } from '../shared/pdfForm';
 import { ImageBudget } from '../shared/imageBudget';
+import { NOTE_PROPS, appendixLinks } from '../shared/noteExportOptions';
+import { type Appendix, withAppendices, withSheetLayout } from './pdfPages';
 import { printHtmlToPdf, printHtmlToPrinter } from './electronPdf';
 import { readPrintedPages } from './printedPages';
 import { IMAGE_TYPES, NoteRenderer } from './renderNote';
@@ -42,10 +44,15 @@ const MAX_EMBED_DEPTH = 5;
 /** The largest image file used as a watermark. */
 export const MAX_WATERMARK_IMAGE_BYTES = 1024 * 1024;
 
+/** The most PDF data appended to one export, all appendices together. */
+export const MAX_APPENDIX_BYTES = 200 * 1024 * 1024;
+
 /** Details of the whole document, from the note's properties. */
 interface DocumentInfo {
 	details?: DocumentDetails;
 	lang?: string;
+	/** PDFs from the vault to add after the pages. */
+	appendices?: Appendix[];
 }
 
 /** What an export is doing, for the progress shown while it runs. */
@@ -102,6 +109,8 @@ export interface BuildRun {
 	onPage?: (page: () => string) => void;
 	/** Told about caption references that found no caption and labels used twice, when captions are on. */
 	onCaptionProblems?: (problems: CaptionProblems) => void;
+	/** Told how many PDFs from the vault were added after the note's pages (`pdf_appendix`). */
+	onAppendices?: (count: number) => void;
 }
 
 /**
@@ -115,11 +124,13 @@ export class PdfExporter {
 	 * `customCss` returns the user's own CSS from settings; it only ever reaches
 	 * the print page. `basesReady` says whether the print table view is
 	 * registered with Bases (it isn't when the Bases core plugin is off).
+	 * `webImages` says whether the user allowed images from the web.
 	 */
 	constructor(
 		private readonly app: App,
 		private readonly customCss: () => string = () => '',
 		private readonly basesReady: () => boolean = () => false,
+		private readonly webImages: () => boolean = () => false,
 	) {
 		this.renderer = new NoteRenderer(app);
 	}
@@ -134,7 +145,7 @@ export class PdfExporter {
 			return this.renderPart(file, o, '', run.markdown);
 		};
 		// The key holds the file's modification time, so an edited note is rendered again.
-		const key = `${file.path}|${file.stat.mtime}|${renderKey(o)}`;
+		const key = `${file.path}|${file.stat.mtime}|${renderKey(o)}|web=${String(this.webImages())}`;
 		const part = await (run.cache ? run.cache.get(key, render).part : render());
 		run.onSettled?.(!part.unsettled);
 		run.onImagesLeftOut?.(part.imagesLeftOut ?? 0);
@@ -142,7 +153,9 @@ export class PdfExporter {
 		run.onStage?.('print');
 		const fm = this.frontmatter(file);
 		const cover = o.titlePage ? titlePageInfo(fm, file.basename) : null;
-		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm) }, stop, run);
+		const appendices = await this.appendicesOf([file]);
+		run.onAppendices?.(appendices.length);
+		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm), appendices }, stop, run);
 		stop();
 		return bytes;
 	}
@@ -171,8 +184,9 @@ export class PdfExporter {
 		run.onImagesLeftOut?.(budget.leftOut);
 		if (run.stopped?.()) return null;
 		run.onProgress?.(files.length, files.length);
+		const appendices = await this.appendicesOf(files);
 		try {
-			return await this.print(parts, o, title, o.titlePage ? { title } : null, {}, () => {
+			return await this.print(parts, o, title, o.titlePage ? { title } : null, { appendices }, () => {
 				if (run.stopped?.()) throw new ExportStoppedError();
 			});
 		} catch (e) {
@@ -185,8 +199,10 @@ export class PdfExporter {
 		const source = markdown === undefined ? await this.sourceOf(file) : { markdown };
 		const md = this.basesReady() ? await this.printableBases(source.markdown, file, source.bases) : source.markdown;
 		// Nothing that loads from the web may reach Obsidian's renderer: it would be fetched while rendering.
-		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings })), await this.embedsThatLoadFromWeb(file, source.embeds));
-		return { ...(await this.renderer.render(offline, file.path, idPrefix, budget)), path: file.path };
+		// Only images, when the user allowed images from the web.
+		const allow = { images: this.webImages() };
+		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings }), allow), await this.embedsThatLoadFromWeb(file, source.embeds, allow));
+		return { ...(await this.renderer.render(offline, file.path, idPrefix, budget, { quality: o.imageQuality, webImages: allow.images })), path: file.path };
 	}
 
 	/** The Markdown to render for a note, a canvas (its cards in reading order) or a base (each view as a table). */
@@ -261,6 +277,7 @@ export class PdfExporter {
 		let problems: CaptionProblems | undefined;
 		const ctx: PrintContext = { file: title, date: localDate(new Date()) };
 		if (info.lang) ctx.lang = info.lang;
+		if (this.webImages()) ctx.webImages = true;
 		if (o.watermarkImage) ctx.watermarkImage = await this.watermarkImage(o.watermarkImage);
 		const page = (layout: BodyLayout, total?: number): string => {
 			const body = assembleBody(parts, o, cover, layout);
@@ -296,7 +313,32 @@ export class PdfExporter {
 		// After the details: the fields' update follows every earlier one, so it can find the newest objects.
 		const marks = parts.flatMap((p) => p.fields ?? []);
 		if (o.formFields && marks.length > 0) out = withFormFields(out, formFieldSpecs(marks), dateFormatFor(info.lang)).bytes;
+		// Last: these write the whole file again, which the updates above can't follow.
+		if (info.appendices && info.appendices.length > 0) out = await withAppendices(out, info.appendices, o.outline);
+		stop();
+		out = await withSheetLayout(out, o.sheetLayout);
 		return out === printed ? bytes : (out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer);
+	}
+
+	/**
+	 * The PDFs the notes name in `pdf_appendix`, in order, each once. Throws
+	 * with a clear message when one is missing, isn't a PDF, or they are too
+	 * large together.
+	 */
+	private async appendicesOf(files: readonly TFile[]): Promise<Appendix[]> {
+		const found: TFile[] = [];
+		for (const file of files) {
+			for (const link of appendixLinks(this.frontmatter(file)?.[NOTE_PROPS.appendix])) {
+				const dest = this.app.metadataCache.getFirstLinkpathDest(link, file.path) ?? this.app.vault.getFileByPath(link);
+				if (!dest) throw new Error(TEXT.errors.appendixMissing(link));
+				if (dest.extension.toLowerCase() !== 'pdf') throw new Error(TEXT.errors.appendixType(dest.path));
+				if (!found.some((f) => f.path === dest.path)) found.push(dest);
+			}
+		}
+		if (found.reduce((sum, f) => sum + f.stat.size, 0) > MAX_APPENDIX_BYTES) throw new Error(TEXT.errors.appendixSize(formatBytes(MAX_APPENDIX_BYTES)));
+		const out: Appendix[] = [];
+		for (const f of found) out.push({ name: f.basename, bytes: await this.app.vault.readBinary(f) });
+		return out;
 	}
 
 	/** The watermark image from the vault, as a data: URL. A path or a file name both work. */
@@ -327,13 +369,13 @@ export class PdfExporter {
 	 * be cleaned like the exported note's. An embed whose note (or a note it
 	 * embeds in turn) would load from the web is left out, with a note saying so.
 	 */
-	private async embedsThatLoadFromWeb(file: TFile, targets?: Array<{ original: string; file: TFile }>): Promise<Array<{ original: string; name: string }>> {
+	private async embedsThatLoadFromWeb(file: TFile, targets?: Array<{ original: string; file: TFile }>, allow: { images?: boolean } = {}): Promise<Array<{ original: string; name: string }>> {
 		const verdicts = new Map<string, boolean>();
 		const loadsFromWeb = async (note: TFile, depth: number): Promise<boolean> => {
 			const known = verdicts.get(note.path);
 			if (known !== undefined) return known;
 			verdicts.set(note.path, false); // a note that embeds itself isn't a reason on its own
-			let result = hasWebResources(await this.app.vault.cachedRead(note));
+			let result = hasWebResources(await this.app.vault.cachedRead(note), allow);
 			if (!result && depth < MAX_EMBED_DEPTH) {
 				for (const target of this.embeddedNotes(note)) {
 					if (await loadsFromWeb(target.file, depth + 1)) {

@@ -39,7 +39,12 @@ const OTHER: { [K in keyof ExportOptions]: ExportOptions[K] } = {
 	formFields: true,
 	headingNumbers: true,
 	captions: true,
+	imageQuality: 'screen',
+	sheetLayout: 'booklet',
 };
+
+/** Options that change the rendered note without changing its Markdown: the images are drawn again. */
+const RENDERED_IMAGES: ReadonlyArray<keyof ExportOptions> = ['imageQuality'];
 
 const NOTE = `---
 title: Plan
@@ -69,7 +74,7 @@ describe('render once, print many', () => {
 		const base = opts();
 		for (const k of Object.keys(OTHER) as Array<keyof ExportOptions>) {
 			const changed = opts({ [k]: OTHER[k] });
-			const sameMarkdown = prepareMarkdown(NOTE, 'Plan', changed) === prepareMarkdown(NOTE, 'Plan', base);
+			const sameMarkdown = prepareMarkdown(NOTE, 'Plan', changed) === prepareMarkdown(NOTE, 'Plan', base) && !RENDERED_IMAGES.includes(k);
 			const sameKey = renderKey(changed) === renderKey(base);
 			expect({ option: k, sameKey }).toEqual({ option: k, sameKey: sameMarkdown });
 			expect((RENDER_OPTIONS as readonly string[]).includes(k)).toBe(!sameMarkdown);

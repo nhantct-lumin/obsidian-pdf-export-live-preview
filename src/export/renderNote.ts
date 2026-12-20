@@ -11,15 +11,29 @@ import { RENDER_POLL_MS, RENDER_WAIT_MS, waitState } from '../shared/renderWait'
 import { LINK_HEADING_ATTR, LINK_TARGET_ATTR, prepareFootnotes, splitLinkHref } from '../shared/longDocuments';
 import { readMathFonts } from './mathFonts';
 import { BASE_TOOLBAR, PENDING_BASES } from '../shared/baseDocument';
+import { type ImageQuality, imagePlan, isOpaque } from '../shared/imageQuality';
 
 /**
  * Renders Markdown to standalone HTML with Obsidian's own renderer.
  * Images stored in the vault are inlined as data: URLs, so the printed page
- * needs nothing from disk or the network. Images that aren't in the vault
- * (for example https:// links) are replaced by their alt text.
+ * needs nothing from disk or the network, and made smaller first when the
+ * export asks for it. Images that aren't in the vault (for example https://
+ * links) are replaced by their alt text, unless the user turned on images
+ * from the web: then those keep their address and load from the web.
  *
- * Local zone: reads the vault only, never the network.
+ * Local zone: reads the vault only. The plugin's code never uses the network;
+ * a web image the user allowed is loaded by Chromium itself.
  */
+
+/** How images are handled in one render. */
+export interface ImageHandling {
+	quality?: ImageQuality;
+	/** Keep images from the web, which the user allowed. */
+	webImages?: boolean;
+}
+
+/** An https: or http: address. */
+const WEB_IMAGE_SRC = /^https?:\/\//i;
 
 export const IMAGE_TYPES: Record<string, string> = {
 	png: 'image/png',
@@ -70,7 +84,7 @@ export class NoteRenderer {
 	 * keeps ids apart when several notes go into one PDF. `budget` limits the
 	 * image data, shared by the notes of one PDF.
 	 */
-	async render(markdown: string, sourcePath: string, idPrefix = '', budget = new ImageBudget()): Promise<RenderedPart> {
+	async render(markdown: string, sourcePath: string, idPrefix = '', budget = new ImageBudget(), images: ImageHandling = {}): Promise<RenderedPart> {
 		// Rendered inside the document, off screen: Mermaid measures text while it
 		// draws, which it can't do in a detached element (diagrams printed as code).
 		const host = activeDocument.body.createDiv({ cls: 'lumin-export-render-host' });
@@ -98,7 +112,7 @@ export class NoteRenderer {
 			this.markInternalLinks(el, sourcePath);
 			const headings = this.nameHeadings(el, idPrefix);
 			const leftBefore = budget.leftOut;
-			await this.inlineImages(el, sourcePath, budget);
+			await this.inlineImages(el, sourcePath, budget, images);
 			const imagesLeftOut = budget.leftOut - leftBefore;
 			const css = el.querySelector('mjx-container') ? await this.mathStyles() : '';
 			const xs = new XMLSerializer();
@@ -325,7 +339,7 @@ export class NoteRenderer {
 		}
 	}
 
-	private async inlineImages(el: HTMLElement, sourcePath: string, budget: ImageBudget): Promise<void> {
+	private async inlineImages(el: HTMLElement, sourcePath: string, budget: ImageBudget, images: ImageHandling): Promise<void> {
 		for (const img of Array.from(el.querySelectorAll('img'))) {
 			const file = this.vaultImage(img, sourcePath);
 			const type = file ? IMAGE_TYPES[file.extension.toLowerCase()] : undefined;
@@ -335,12 +349,18 @@ export class NoteRenderer {
 				continue;
 			}
 			if (file && type) {
-				const data = await this.app.vault.readBinary(file);
-				img.setAttribute('src', `data:${type};base64,${arrayBufferToBase64(data)}`);
+				const original = await this.app.vault.readBinary(file);
+				const smaller = images.quality ? await smallerImage(original, type, images.quality) : null;
+				const data = smaller?.data ?? original;
+				img.setAttribute('src', `data:${smaller?.type ?? type};base64,${arrayBufferToBase64(data)}`);
 				img.removeAttribute('srcset');
 				// An image with no alt attribute is a Figure without a description in the tagged PDF;
 				// the file's name is what Obsidian itself uses for embeds. alt="" (decorative) is kept.
 				if (!img.hasAttribute('alt')) img.setAttribute('alt', file.basename);
+				continue;
+			}
+			if (images.webImages && WEB_IMAGE_SRC.test(img.getAttribute('src') ?? '')) {
+				img.removeAttribute('srcset');
 				continue;
 			}
 			const alt = img.getAttribute('alt')?.trim();
@@ -371,5 +391,40 @@ export class NoteRenderer {
 		const norm = abs.replace(/\\/g, '/').replace(/^\/([A-Za-z]:\/)/, '$1');
 		if (!norm.startsWith(`${base}/`)) return null;
 		return this.app.vault.getFileByPath(norm.slice(base.length + 1));
+	}
+}
+
+/**
+ * The image drawn again smaller, as `imagePlan` says, or null when it is
+ * better kept as it is: nothing to gain, the result isn't smaller, or the
+ * image can't be decoded here.
+ */
+async function smallerImage(data: ArrayBuffer, type: string, quality: ImageQuality): Promise<{ data: ArrayBuffer; type: string } | null> {
+	if (quality === 'original') return null;
+	let bitmap: ImageBitmap;
+	try {
+		bitmap = await createImageBitmap(new Blob([data], { type }));
+	} catch {
+		return null;
+	}
+	try {
+		const plan = imagePlan(quality, type, bitmap.width, bitmap.height);
+		if (!plan) return null;
+		const canvas = activeDocument.createElement('canvas');
+		canvas.width = plan.width;
+		canvas.height = plan.height;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = 'high';
+		ctx.drawImage(bitmap, 0, 0, plan.width, plan.height);
+		const jpeg = plan.format === 'jpeg' || (plan.format === 'jpeg-if-opaque' && isOpaque(ctx.getImageData(0, 0, plan.width, plan.height).data));
+		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, jpeg ? 'image/jpeg' : 'image/png', jpeg ? plan.quality : undefined));
+		if (!blob || blob.size >= data.byteLength) return null;
+		return { data: await blob.arrayBuffer(), type: jpeg ? 'image/jpeg' : 'image/png' };
+	} catch {
+		return null;
+	} finally {
+		bitmap.close();
 	}
 }

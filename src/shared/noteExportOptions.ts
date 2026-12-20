@@ -19,6 +19,8 @@ import {
 	sanitizeExportOptions,
 } from './exportOptions';
 import { type ExportPreset, findPreset } from './exportPresets';
+import { IMAGE_QUALITIES, type ImageQuality } from './imageQuality';
+import { SHEET_LAYOUTS, type SheetLayout } from './sheetLayout';
 
 export const NOTE_PROPS = {
 	preset: 'pdf_preset',
@@ -49,7 +51,29 @@ export const NOTE_PROPS = {
 	formFields: 'pdf_form_fields',
 	headingNumbers: 'pdf_heading_numbers',
 	captions: 'pdf_captions',
+	images: 'pdf_images',
+	layout: 'pdf_layout',
+	/** Not an export option: PDFs from the vault added after the note's pages. */
+	appendix: 'pdf_appendix',
 } as const;
+
+/** `pdf_layout` values, besides the option names themselves. */
+const LAYOUT_WORDS: Record<string, SheetLayout> = { '2-up': 'two-up', 'two up': 'two-up', '2 up': 'two-up', one: 'single', '1-up': 'single' };
+
+/**
+ * The files a note's `pdf_appendix` names, as links: `[[Terms.pdf]]`,
+ * `Terms.pdf`, or a list of either. An alias after `|` is dropped.
+ */
+export function appendixLinks(v: unknown): string[] {
+	const items = Array.isArray(v) ? (v as unknown[]) : [v];
+	const out: string[] = [];
+	for (const item of items) {
+		if (typeof item !== 'string') continue;
+		const link = item.trim().replace(/^!?\[\[/, '').replace(/\]\]$/, '').split('|')[0]!.split('#')[0]!.trim();
+		if (link !== '' && !out.includes(link)) out.push(link);
+	}
+	return out;
+}
 
 /** `pdf_page_numbers_from` values, besides the option names themselves. */
 const PAGE_NUMBER_START_WORDS: Record<string, PageNumberStart> = {
@@ -162,5 +186,12 @@ export function optionsForNote(
 	set(NOTE_PROPS.formFields, readBool(fm[NOTE_PROPS.formFields]), (formFields) => ({ formFields }));
 	set(NOTE_PROPS.headingNumbers, readBool(fm[NOTE_PROPS.headingNumbers]), (headingNumbers) => ({ headingNumbers }));
 	set(NOTE_PROPS.captions, readBool(fm[NOTE_PROPS.captions]), (captions) => ({ captions }));
+	set(NOTE_PROPS.images, readChoice<ImageQuality>(fm[NOTE_PROPS.images], IMAGE_QUALITIES), (imageQuality) => ({ imageQuality }));
+	const layout = fm[NOTE_PROPS.layout];
+	set(
+		NOTE_PROPS.layout,
+		readChoice<SheetLayout>(layout, SHEET_LAYOUTS) ?? (typeof layout === 'string' ? (LAYOUT_WORDS[layout.trim().toLowerCase()] ?? null) : null),
+		(sheetLayout) => ({ sheetLayout }),
+	);
 	return { options: sanitizeExportOptions(o), used };
 }

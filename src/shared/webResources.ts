@@ -8,6 +8,8 @@
  * the web is replaced in the source, and the export stays offline.
  *
  * Links (`[text](https://…)`, `<a href>`) are kept: a link loads nothing.
+ * When the user turns on images from the web (off by default), web images
+ * are kept too, and only images: videos, frames and web styles still go.
  * Pure string work, no Obsidian.
  */
 
@@ -23,6 +25,20 @@ const WEB_URL = /^\s*(?:(?:https?|ftp):)?\/\//i;
 const WEB_URL_IN_VALUE = /(?:^|[\s,])(?:(?:https?|ftp):)?\/\//i;
 
 const NOTE_CLASS = 'lumin-missing-image';
+
+/** What may still load from the web. */
+export interface WebAllowance {
+	/** Keep images from the web (the user turned this on). */
+	images?: boolean;
+}
+
+/** Sites whose links Obsidian shows as a player or a post in a frame, not as an image. */
+const FRAME_SITES = /^\s*(?:(?:https?:)?\/\/)(?:[^/]*\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|twitter\.com|x\.com)(?:[/:?#]|$)/i;
+
+/** A web address that Obsidian shows as an ordinary image. */
+function isWebImage(url: string): boolean {
+	return WEB_URL.test(url) && !FRAME_SITES.test(url);
+}
 
 function note(text: string): string {
 	return `<span class="${NOTE_CLASS}">[${escapeHtml(text)}]</span>`;
@@ -96,15 +112,26 @@ function altOf(tag: string): string {
 /** `url(https://…)` inside a tag's style attribute or a style block. */
 const CSS_WEB_URL = /url\(\s*(['"]?)\s*(?:(?:https?|ftp):)?\/\/[^)]*\)/gi;
 
-function stripText(text: string): string {
+/** Labels of reference definitions that point at a web image, which the user allowed. */
+function webImageLabels(text: string): Set<string> {
+	const labels = new Set<string>();
+	for (const m of text.matchAll(/^ {0,3}\[([^\]\n]+)\]:[ \t]*<?([^\s>]+)/gm)) {
+		if (isWebImage(m[2]!)) labels.add(m[1]!.trim().toLowerCase());
+	}
+	return labels;
+}
+
+function stripText(text: string, allow: WebAllowance): string {
 	const refs = webReferenceLabels(text);
+	if (allow.images) for (const label of webImageLabels(text)) refs.delete(label);
+	const keepUrl = (url: string): boolean => !WEB_URL.test(url) || (allow.images === true && isWebImage(url));
 	let s = text;
 
 	// Markdown images: ![alt](https://… "title"). Obsidian turns some of these into iframes (video sites).
 	// The URL may be in angle brackets, which allows spaces: ![alt](<https://… …>).
 	s = s.replace(
 		/!\[([^\]]*)\]\(\s*(?:<([^>\n]*)>|([^\s)]+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g,
-		(all: string, alt: string, bracketed: string | undefined, plain: string | undefined) => (WEB_URL.test(bracketed ?? plain ?? '') ? imageNote(alt) : all),
+		(all: string, alt: string, bracketed: string | undefined, plain: string | undefined) => (keepUrl(bracketed ?? plain ?? '') ? all : imageNote(alt)),
 	);
 
 	// Reference-style images: ![alt][label], ![label][] and ![label].
@@ -114,7 +141,8 @@ function stripText(text: string): string {
 	}
 
 	// HTML elements with content: an iframe, a video with <source> children, and so on.
-	s = s.replace(/<(iframe|video|audio|object|picture)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, (all: string) => {
+	s = s.replace(/<(iframe|video|audio|object|picture)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, (all: string, name: string) => {
+		if (allow.images && name.toLowerCase() === 'picture') return all;
 		const tags = all.match(/<[^>]+>/g) ?? [];
 		return tags.some(tagLoadsFromWeb) ? note(WEB_CONTENT_NOTE) : all;
 	});
@@ -122,7 +150,9 @@ function stripText(text: string): string {
 	// Single tags.
 	s = s.replace(/<(img|iframe|video|audio|source|embed|object|track|link|input)\b[^>]*>/gi, (tag: string, name: string) => {
 		if (!tagLoadsFromWeb(tag)) return tag;
-		return name.toLowerCase() === 'img' ? imageNote(altOf(tag)) : note(WEB_CONTENT_NOTE);
+		const img = name.toLowerCase() === 'img';
+		if (img && allow.images) return tag;
+		return img ? imageNote(altOf(tag)) : note(WEB_CONTENT_NOTE);
 	});
 
 	// CSS that loads from the web.
@@ -132,14 +162,14 @@ function stripText(text: string): string {
 	return s;
 }
 
-/** The Markdown with everything that would load from the web replaced by a short note. */
-export function stripWebResources(md: string): string {
-	return mapOutsideCode(md, stripText);
+/** The Markdown with everything that would load from the web replaced by a short note, except what `allow` keeps. */
+export function stripWebResources(md: string, allow: WebAllowance = {}): string {
+	return mapOutsideCode(md, (text) => stripText(text, allow));
 }
 
-/** True when rendering this Markdown would load something from the web. */
-export function hasWebResources(md: string): boolean {
-	return stripWebResources(md) !== md.split(/\r?\n/).join('\n');
+/** True when rendering this Markdown would load something from the web that `allow` doesn't keep. */
+export function hasWebResources(md: string, allow: WebAllowance = {}): boolean {
+	return stripWebResources(md, allow) !== md.split(/\r?\n/).join('\n');
 }
 
 /**

@@ -16,9 +16,14 @@ export { escapeHtml };
  *
  * The page carries a Content-Security-Policy that blocks every network load
  * (images must be inlined as data: URLs), so exporting never sends anything.
+ * Only when the user turns on images from the web may the page load images,
+ * and nothing else, from https: and http: addresses.
  */
 
 export const EXPORT_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:";
+
+/** The policy when the user allowed images from the web. */
+export const EXPORT_CSP_WEB_IMAGES = "default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; font-src data:";
 
 const MM_PER_INCH = 25.4;
 
@@ -380,7 +385,7 @@ export function buildDocument(bodyHtml: string, title: string, o: ExportOptions,
 	return `<!doctype html>
 <html${lang ? ` lang="${lang}"` : ''}><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${EXPORT_CSP}">
+<meta http-equiv="Content-Security-Policy" content="${ctx.webImages ? EXPORT_CSP_WEB_IMAGES : EXPORT_CSP}">
 <title>${escapeHtml(title)}</title>
 <style>${buildCss(o, { title, ...ctx })}</style>${extraCss.trim() ? `\n<style>${safeStyleText(extraCss)}</style>` : ''}${customCss.trim() ? `\n<style>${safeStyleText(customCss)}</style>` : ''}
 </head><body><div class="lumin-export">${bodyHtml}</div></body></html>`;
@@ -467,6 +472,8 @@ export interface PrintContext {
 	lang?: string;
 	/** The watermark image as a `data:` URL. */
 	watermarkImage?: string;
+	/** The user allowed images from the web, so the page may load them. */
+	webImages?: boolean;
 }
 
 /** A date as `2026-12-04`, in local time. */

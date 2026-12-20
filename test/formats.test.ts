@@ -91,6 +91,9 @@ describe('stable formats', () => {
 				'pdf_form_fields',
 				'pdf_heading_numbers',
 				'pdf_captions',
+				'pdf_images',
+				'pdf_layout',
+				'pdf_appendix',
 			].sort(),
 		);
 		expect(TITLE_PAGE_PROPS).toEqual({ title: 'title', subtitle: 'subtitle', author: 'author', date: 'date' });
@@ -117,6 +120,7 @@ describe('stable formats', () => {
 				'workspace',
 				'exportFolder',
 				'openAfterExport',
+				'webImages',
 				'exportOptions',
 				'exportCss',
 				'exportPresets',
@@ -157,6 +161,8 @@ describe('stable formats', () => {
 			'formFields',
 			'headingNumbers',
 			'captions',
+			'imageQuality',
+			'sheetLayout',
 		]);
 	});
 

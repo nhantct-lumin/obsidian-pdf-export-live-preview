@@ -16,7 +16,8 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `uploadLocation`, `defaultSpace`, `workspace` | 0.1.0 | Where uploads go, and the connected workspace (name and ID only) |
 | `askUploadAfterExport` | 0.2.0 | Offer an upload after an export |
 | `exportFolder`, `openAfterExport` | 0.3.0 | Where PDFs are saved, and whether they open |
-| `exportOptions` | 0.1.0 | The last export options. Fields were added in 0.2.0, 0.3.0, 0.4.0, 0.6.0, 1.1.0 and 1.3.0; a missing one takes its default |
+| `webImages` | 1.5.0 | Whether exports may show images from the web (off by default) |
+| `exportOptions` | 0.1.0 | The last export options. Fields were added in 0.2.0, 0.3.0, 0.4.0, 0.6.0, 1.1.0, 1.3.0 and 1.5.0; a missing one takes its default |
 | `exportCss` | 0.3.0 | Custom CSS, up to 20,000 characters |
 | `exportPresets` | 0.3.0 | Up to 20 presets: `{ name, options }` |
 | `activity` | 0.1.0 | The Activity log, up to 200 entries: `{ at, kind, path, detail? }`. Never holds signer details |
@@ -41,6 +42,8 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `pdf_code`, `pdf_code_line_numbers` | Code blocks |
 | `pdf_form_fields` | Fillable fields |
 | `pdf_heading_numbers`, `pdf_captions` | Numbered headings; captions and references |
+| `pdf_images`, `pdf_layout` | Image size; pages per sheet |
+| `pdf_appendix` | PDFs from the vault added after the note's pages: a link or a list of links |
 
 The values each `pdf_` property accepts are in the README ("Options in a note's properties").
 

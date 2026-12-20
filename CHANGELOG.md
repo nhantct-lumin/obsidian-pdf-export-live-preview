@@ -4,6 +4,19 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-20
+
+Lighter PDFs, booklets and appendices.
+
+### Added
+- **Smaller images.** **Images** on the Document tab makes large images smaller in the PDF: high quality for printing, or small for reading on screen. The images in your vault don't change. A note can choose with `pdf_images`.
+- **Two pages per sheet, or a booklet.** **Pages per sheet** on the Page tab puts two pages side by side, or orders them for a booklet you print on both sides and fold. A note can choose with `pdf_layout`.
+- **Appendix.** List PDFs from your vault in a note's `pdf_appendix` property, and their pages are added after the note's, each with a bookmark.
+- **Images from the web**, a setting that is off by default. When on, the export downloads the images a note links from the web and puts them in the PDF. Videos and other web content are still left out.
+
+### Changed
+- **Print** sends two pages per sheet to the printer when that layout is chosen. A booklet and appended PDFs are only in the saved PDF; the export window says so after printing.
+
 ## [1.4.0] - 2026-12-20
 
 Canvases and bases to PDF.
