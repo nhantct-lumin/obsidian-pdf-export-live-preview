@@ -4,6 +4,8 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-22
+
 Properties in the PDF, Vietnamese, and fewer awkward page breaks.
 
 ### Added
@@ -328,7 +330,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.5.1...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.6.0...main
+[1.6.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.5.1...1.6.0
 [1.5.1]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.5.0...1.5.1
 [1.5.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.4.0...1.5.0
 [1.4.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.3.2...1.4.0
