@@ -26,7 +26,7 @@ npm run build    # type check and bundle
 ```
 
 - Add or update tests for what you changed. Pure logic belongs in `src/shared/` with a unit test.
-- Put new UI text in `src/shared/text.ts`, in sentence case.
+- Put new UI text in `src/shared/text.ts`, in sentence case, and the same entry in every translation (`src/shared/text.vi.ts`). The tests list any entry a translation is missing.
 - Add a line to `CHANGELOG.md` under **Unreleased** for anything a user would notice.
 - If you made a choice someone might question later, explain it in the pull request.
 - Commit messages start with `feat:`, `fix:`, `docs:`, `test:` or `chore:`.
@@ -56,6 +56,17 @@ Lint and tests check most of these:
 | `test/` | Unit tests with a fake vault and mocked HTTP. `test/integration/` runs against the real Lumin API and needs `LUMIN_API_KEY` |
 
 The names other people rely on (settings fields, `pdf_` properties, tracking properties, command IDs) are listed in [docs/FORMATS.md](docs/FORMATS.md) and must not change. The README is what people see in Obsidian's plugin browser, so keep it about using the plugin.
+
+## Translate the plugin
+
+The plugin shows its text in Obsidian's language when it has a translation for it. To add a language:
+
+1. Copy `src/shared/text.vi.ts` to `src/shared/text.<code>.ts`, using Obsidian's code for the language (Settings → General → Language), such as `de` or `pt-BR`.
+2. Translate every entry. Keep the function parameters, the `{{…}}` placeholders and `pdf_` property names as they are.
+3. Add it to `TRANSLATIONS` in `src/shared/i18n.ts`.
+4. Run `npm test`: it lists any entry that is missing, extra, or drops a value.
+
+Use the words Obsidian itself uses in that language, so the plugin reads like the rest of the app.
 
 ## Releases
 

@@ -32,7 +32,8 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Mixed orientation** — `/// landscape` turns the pages that follow and `/// portrait` turns them back, for wide tables in a portrait document.
 - **Five styles** — clean, formal serif (good for contracts), compact, report or large print, with your choice of font size, plus your own CSS.
 - **Page breaks** — type `///` on its own line, or start every level-1 heading on a new page.
-- **Header, footer and page numbers** — your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}` and `{{total}}` filled in.
+- **Header, footer and page numbers** — your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}`, `{{total}}` and any property, such as `{{prop:client}}`, filled in.
+- **Properties** — the note's properties as a neat table under the title, all of them or only the ones you name.
 - **Title page and contents** — a title page from the note's properties, and a table of contents with links and page numbers.
 - **Bookmarks** — a PDF outline built from your headings.
 - **Longer documents** — numbered headings, numbered figure and table captions you can refer to, footnotes and links to other notes that jump inside the PDF.
@@ -45,6 +46,7 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Accessible PDFs** — tagged for screen readers, with image descriptions, the note's language and right-to-left text.
 - **Several notes at once** — export a folder or a selection of notes to one PDF each, or to one PDF with all of them.
 - **Presets and note properties** — save options under a name, or let a note set its own with properties such as `pdf_preset`.
+- **In your language** — English and Vietnamese, following Obsidian's language setting.
 - **Never overwrites** — the PDF is saved next to the note or in your export folder; if the name is taken, a number is added.
 - **PDF panel** — every PDF in your vault in one list, with search, filters, **Export again** and an activity log.
 - **Upload to Lumin (optional)** — send one PDF or several to your Lumin workspace, personal documents or a Space, only when you choose and after you confirm.
@@ -153,7 +155,8 @@ The options in the export window, by tab. Your last choices are saved and presel
 | Style | Clean (sans-serif), formal (serif, for contracts), compact (smaller, tighter), report (serif headings, numbered look) or large print (bigger text, more space). Default clean. |
 | Font size | 9 to 18 px. Default 12. |
 | Title from file name | Start with the note's name as a heading. Default off. |
-| Hide properties | Leave out the frontmatter. When off, it's printed as a code block. Default on. |
+| Properties | Leave out the note's properties, print them as a table under the title, or as written (a YAML code block). Links print as their text and lists with commas; `pdf_` settings and empty values are left out. Default leave out. |
+| Only these properties | For the table: property names separated by commas, in the order to print them. Empty prints all. Default empty. |
 | Long code lines | Wrap onto the next line, or shrink the block's text until they fit. Default wrap. |
 | Code line numbers | Number the lines of code blocks. Default off. |
 
@@ -181,6 +184,8 @@ The options in the export window, by tab. Your last choices are saved and presel
 | Page numbers, Page number position | A toggle and a format. Default on, `Page {{current}} of {{total}}`, right. |
 | Page 1 is | The first page, the page after the title page, or the page after the contents. Pages before it show no number and aren't counted in `{{total}}`. Default after the title page. |
 
+The header, footer and page number text can use `{{file}}` (the note's name), `{{date}}`, `{{current}}` and `{{total}}`, and `{{prop:name}}` for any of the note's properties, such as `{{prop:client}}` or `{{prop:version}}`. A property the note doesn't have prints nothing.
+
 ## Note properties reference
 
 A note can carry its own export options. They're applied when that note is exported, on top of the options from your last export. While a note has any of them, changes you make in the export window aren't remembered. A value that isn't valid is ignored.
@@ -197,7 +202,8 @@ A note can carry its own export options. They're applied when that note is expor
 | `pdf_page_numbers` | `true` or `false` |
 | `pdf_watermark` | Text, such as `Draft` |
 | `pdf_title` | `true` to start the PDF with the file name as a heading |
-| `pdf_hide_properties` | `false` to print the properties as a code block |
+| `pdf_hide_properties` | `false` to print the properties |
+| `pdf_properties` | `hide`, `table` or `yaml`, or the names of the properties to print as a table, such as `client, due date` or a list |
 | `pdf_break_before_h1` | `true` to start a new page before each level-1 heading |
 | `pdf_bookmarks` | `true` or `false` |
 | `pdf_title_page` | `true` to start with a title page |
