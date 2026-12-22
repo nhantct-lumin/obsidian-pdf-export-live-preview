@@ -36,6 +36,7 @@ import { tabStep } from '../shared/accessibility';
 import { sizeNotes } from '../shared/imageBudget';
 import { IMAGE_QUALITIES, IMAGE_QUALITY_LABELS, type ImageQuality } from '../shared/imageQuality';
 import { SHEET_LAYOUTS, SHEET_LAYOUT_LABELS, type SheetLayout } from '../shared/sheetLayout';
+import type { PropertiesStyle } from '../shared/noteProperties';
 import { type CaptionProblems, captionNotes } from '../shared/longDocuments';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
@@ -363,7 +364,7 @@ export class ExportPdfModal extends Modal {
 	/** Below the tabs, always in view: the name the PDF is saved under, and where. */
 	private renderFileName(container: HTMLElement): void {
 		const folder = this.exporter.folderFor(this.file, this.exportFolder);
-		const where = folder === '' ? 'the vault root' : folder;
+		const where = folder === '' ? TEXT.exportOptions.vaultRoot : folder;
 		const row = new Setting(container)
 			.setClass('lumin-export-filename')
 			.setName(TEXT.exportOptions.fileName)
@@ -509,10 +510,24 @@ export class ExportPdfModal extends Modal {
 			.setName(TEXT.exportOptions.titleFromFileName)
 			.setDesc(TEXT.exportOptions.titleFromFileNameDesc)
 			.addToggle((t) => t.setValue(o.titleFromFileName).onChange((v) => this.change({ titleFromFileName: v })));
+		const propertiesChoice = o.hideFrontmatter ? 'hide' : o.propertiesStyle;
 		new Setting(el)
-			.setName(TEXT.exportOptions.hideProperties)
-			.setDesc(TEXT.exportOptions.hidePropertiesDesc)
-			.addToggle((t) => t.setValue(o.hideFrontmatter).onChange((v) => this.change({ hideFrontmatter: v })));
+			.setName(TEXT.exportOptions.properties)
+			.setDesc(TEXT.exportOptions.propertiesDesc)
+			.addDropdown((d) =>
+				d
+					.addOptions(TEXT.labels.properties)
+					.setValue(propertiesChoice)
+					.onChange((v) => {
+						names.settingEl.toggle(v === 'table');
+						this.change(v === 'hide' ? { hideFrontmatter: true } : { hideFrontmatter: false, propertiesStyle: v as PropertiesStyle });
+					}),
+			);
+		const names = new Setting(el)
+			.setName(TEXT.exportOptions.propertyNames)
+			.setDesc(TEXT.exportOptions.propertyNamesDesc)
+			.addText((t) => t.setValue(o.propertyNames).onChange((v) => this.change({ propertyNames: v })));
+		names.settingEl.toggle(propertiesChoice === 'table');
 		new Setting(el)
 			.setName(TEXT.exportOptions.longCodeLines)
 			.setDesc(TEXT.exportOptions.longCodeLinesDesc)
@@ -730,8 +745,8 @@ export class ExportPdfModal extends Modal {
 			const unfinished = this.settled ? '' : TEXT.exportWindow.unfinished;
 			const captions = o.captions ? captionNotes(this.captionProblems) : '';
 			const appended = this.appendices > 0 ? TEXT.exportWindow.appendices(this.appendices) : '';
-			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${appended}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
-			this.pageTotalEl.setText(`of ${doc.numPages}`);
+			this.statusEl.setText(`${TEXT.exportWindow.paper(o.pageSize, o.landscape)}${appended}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
+			this.pageTotalEl.setText(TEXT.exportWindow.ofPages(doc.numPages));
 			this.pageInput.max = String(doc.numPages);
 			this.drawVisible();
 			this.showCurrentPage();

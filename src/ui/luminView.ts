@@ -478,7 +478,7 @@ export class LuminView extends ItemView {
 			}
 			if (a.newVersion && !item.missing) {
 				m.addItem((i) => {
-					i.setTitle(item.change === 'none' ? TEXT.panel.newVersionNoChanges : 'Upload new version')
+					i.setTitle(item.change === 'none' ? TEXT.panel.newVersionNoChanges : TEXT.panel.newVersion)
 						.setIcon('file-up')
 						.onClick(() => a.newVersion?.(r));
 					if (r.status === 'signing') {

@@ -2,16 +2,18 @@ import { FEATURES } from './features';
 import type { ZoneFilter } from './panelItems';
 
 /**
- * The plugin's UI text in one place, so it can be translated
- * later: a translation would be another object of the same shape. Plain text
- * and functions for text with values in it; nothing here touches the DOM.
+ * The plugin's UI text in one place, in English. Plain text and functions
+ * for text with values in it; nothing here touches the DOM. Translations
+ * (`text.vi.ts`, listed in `i18n.ts`) have the same shape and are written into
+ * this object when the plugin loads, in Obsidian's language (`src/language.ts`).
  *
  * Since 1.0.0 it holds every text a person sees in Obsidian: commands,
  * menus, windows, the panel, settings, notices, error messages, and the notes
  * the plugin prints in a PDF. Not here: the README and tracking note text the
  * plugin writes into the vault (`src/local/`), diagram names used as alt text
  * (`accessibility.ts`), and errors that only a developer sees. New UI text goes
- * here; test/text080.test.ts checks it is in sentence case.
+ * here, and into every translation; test/text080.test.ts checks it is in
+ * sentence case, and test/i18n160.test.ts that every translation has it.
  */
 export const TEXT = {
 	common: {
@@ -141,6 +143,8 @@ export const TEXT = {
 		stage: { render: 'Rendering the note…', print: 'Making the pages…' },
 		preview: 'Preview',
 		page: (i: number, n: number) => `Page ${i} of ${n}`,
+		ofPages: (n: number) => `of ${n}`,
+		paper: (size: string, landscape: boolean) => `${size} ${landscape ? 'landscape' : 'portrait'}`,
 		previousPage: 'Previous page',
 		nextPage: 'Next page',
 		pageInput: 'Page',
@@ -179,6 +183,7 @@ export const TEXT = {
 		presetNeedsName: 'The preset needs a name.',
 		fileName: 'File name',
 		fileNameLabel: 'File name, without .pdf',
+		vaultRoot: 'the vault root',
 		paperSize: 'Paper size',
 		orientation: 'Orientation',
 		portrait: 'Portrait',
@@ -199,8 +204,10 @@ export const TEXT = {
 		fontSize: 'Font size',
 		titleFromFileName: 'Title from file name',
 		titleFromFileNameDesc: 'Start with the note name as a heading.',
-		hideProperties: 'Hide properties',
-		hidePropertiesDesc: 'Leave out the frontmatter. When off, it is printed as a code block.',
+		properties: 'Properties',
+		propertiesDesc: 'The note\'s properties under the title: as a table, or as written. The header and footer can show one with {{prop:name}}.',
+		propertyNames: 'Only these properties',
+		propertyNamesDesc: 'Names separated by commas, in the order to print them. Leave empty for all.',
 		longCodeLines: 'Long code lines',
 		longCodeLinesDesc: 'Wrap them onto the next line, or make the block\'s text smaller until they fit.',
 		codeLineNumbers: 'Code line numbers',
@@ -228,12 +235,12 @@ export const TEXT = {
 		formFields: 'Fillable fields',
 		formFieldsDesc: 'Turn field marks, such as `field: signature 2` in inline code, into form fields that can be filled in or signed. Without this, they print as blank lines.',
 		header: 'Header',
-		headerDesc: 'Header and footer can use {{file}}, {{date}}, {{current}} and {{total}}.',
+		headerDesc: 'Header and footer can use {{file}}, {{date}}, {{current}}, {{total}} and a property with {{prop:name}}.',
 		headerPosition: 'Header position',
 		footer: 'Footer',
 		footerPosition: 'Footer position',
 		pageNumbers: 'Page numbers',
-		pageNumbersDesc: 'Use {{current}} and {{total}}; {{file}} and {{date}} work too.',
+		pageNumbersDesc: 'Use {{current}} and {{total}}; {{file}}, {{date}} and {{prop:name}} work too.',
 		pageNumberPosition: 'Page number position',
 		pageOneIs: 'Page 1 is',
 		pageOneIsDesc: 'Pages before it show no page number and aren\'t in {{total}}.',
@@ -287,6 +294,9 @@ export const TEXT = {
 		personalDocuments: 'My personal documents',
 		workspaceDocuments: 'Workspace documents',
 		space: (name: string) => `Space: ${name}`,
+		skipMissing: 'no longer in the vault',
+		skipUploaded: 'already uploaded; use Upload new version',
+		skipTooMany: (max: number) => `more than ${max} files at once`,
 	},
 
 	/** The window that asks for the API key. */
@@ -390,6 +400,7 @@ export const TEXT = {
 			'after-contents': 'The page after the contents',
 		},
 		codeWrap: { wrap: 'Wrap long lines', shrink: 'Shrink to fit' },
+		properties: { hide: 'Leave out', table: 'As a table', yaml: 'As written' } as Record<string, string>,
 		imageQuality: { original: 'Original', print: 'High, for printing', screen: 'Small, for reading on screen' },
 		sheetLayout: { single: 'One page per sheet', 'two-up': 'Two pages per sheet', booklet: 'Booklet' },
 		margins: { normal: 'Normal', narrow: 'Narrow', wide: 'Wide', custom: 'Custom' } as Record<string, string>,
@@ -473,6 +484,8 @@ export const TEXT = {
 		canvasConnections: 'Connections',
 		baseEmpty: 'No results',
 		baseView: 'Print table',
+		yes: 'Yes',
+		no: 'No',
 	},
 
 	images: {

@@ -5,6 +5,7 @@ import type { CaptionProblems } from '../shared/longDocuments';
 import { type PrintContext, buildDocument, localDate, printOptions } from '../shared/exportHtml';
 import { printerOptions } from '../shared/printing';
 import { prepareMarkdown } from '../shared/exportMarkdown';
+import { placeholderValues } from '../shared/noteProperties';
 import { type ExportOptions, renderKey } from '../shared/exportOptions';
 import { BODY_ANCHOR, needsSecondPass, numberingFrom, sameHeadingPages, skipsPages, usesTotal } from '../shared/pageNumbering';
 import { availablePath, cleanFolder, exportFileName, formatBytes } from '../shared/paths';
@@ -53,6 +54,8 @@ interface DocumentInfo {
 	lang?: string;
 	/** PDFs from the vault to add after the pages. */
 	appendices?: Appendix[];
+	/** The note's properties for `{{prop:name}}`, for a PDF of one note. */
+	properties?: Record<string, string>;
 }
 
 /** What an export is doing, for the progress shown while it runs. */
@@ -155,7 +158,7 @@ export class PdfExporter {
 		const cover = o.titlePage ? titlePageInfo(fm, file.basename) : null;
 		const appendices = await this.appendicesOf([file]);
 		run.onAppendices?.(appendices.length);
-		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm), appendices }, stop, run);
+		const bytes = await this.print([part], o, file.basename, cover, { details: documentDetails(fm), lang: documentLanguage(fm), appendices, properties: placeholderValues(fm) }, stop, run);
 		stop();
 		return bytes;
 	}
@@ -201,7 +204,9 @@ export class PdfExporter {
 		// Nothing that loads from the web may reach Obsidian's renderer: it would be fetched while rendering.
 		// Only images, when the user allowed images from the web.
 		const allow = { images: this.webImages() };
-		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings }), allow), await this.embedsThatLoadFromWeb(file, source.embeds, allow));
+		// The properties table only for a whole note: a selection, a canvas or a base has none.
+		const properties = markdown === undefined && file.extension.toLowerCase() === 'md' ? (this.frontmatter(file) ?? null) : null;
+		const offline = dropEmbeds(stripWebResources(prepareMarkdown(md, file.basename, o, { shiftHeadings, properties }), allow), await this.embedsThatLoadFromWeb(file, source.embeds, allow));
 		return { ...(await this.renderer.render(offline, file.path, idPrefix, budget, { quality: o.imageQuality, webImages: allow.images })), path: file.path };
 	}
 
@@ -277,6 +282,7 @@ export class PdfExporter {
 		let problems: CaptionProblems | undefined;
 		const ctx: PrintContext = { file: title, date: localDate(new Date()) };
 		if (info.lang) ctx.lang = info.lang;
+		if (info.properties) ctx.properties = info.properties;
 		if (this.webImages()) ctx.webImages = true;
 		if (o.watermarkImage) ctx.watermarkImage = await this.watermarkImage(o.watermarkImage);
 		const page = (layout: BodyLayout, total?: number): string => {

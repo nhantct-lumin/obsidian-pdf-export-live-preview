@@ -7,6 +7,7 @@ import { escapeHtml } from './html';
 import { LONG_DOCUMENT_CSS } from './longDocuments';
 import { BASE_CSS } from './baseDocument';
 import { CANVAS_CSS } from './canvasDocument';
+import { PROPERTIES_CSS } from './noteProperties';
 
 export { escapeHtml };
 
@@ -239,6 +240,8 @@ a.tag { text-decoration: none; font-size: 0.88em; padding: 0.1em 0.55em; border-
 img, svg { max-width: 100%; height: auto; break-inside: avoid; }
 hr { border: 0; border-top: 1px solid #d0d7de; margin: 1.2em 0; }
 blockquote { border-left: 3px solid #d0d7de; padding: 0.1em 0 0.1em 1em; color: #57606a; }
+/* Keep short blocks on one page. Chromium still splits a block taller than the page, so long ones aren't cut off. */
+blockquote, li:not(:has(ul, ol)), mjx-container[display="true"], .math-block, .lumin-properties { break-inside: avoid; }
 /* Right-to-left text. Obsidian marks blocks dir="auto"; lists and quotes stay left to right, so their marks move here. */
 li:dir(rtl) { margin-right: 1.5em; }
 blockquote:has(> :first-child:dir(rtl)) { border-left: 0; border-right: 3px solid #d0d7de; padding: 0.1em 1em 0.1em 0; }
@@ -264,6 +267,7 @@ ${FIELD_CSS}
 ${LONG_DOCUMENT_CSS}
 ${CANVAS_CSS}
 ${BASE_CSS}
+${PROPERTIES_CSS}
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
 ${documentCss(o, s)}`;
@@ -474,6 +478,8 @@ export interface PrintContext {
 	watermarkImage?: string;
 	/** The user allowed images from the web, so the page may load them. */
 	webImages?: boolean;
+	/** The note's properties as text, by lower-case name, for `{{prop:name}}`. */
+	properties?: Readonly<Record<string, string>>;
 }
 
 /** A date as `2026-12-04`, in local time. */
@@ -494,14 +500,17 @@ export function cssString(s: string): string {
 /**
  * Header or footer text as a CSS `content` value for a page margin box.
  * `{{current}}` and `{{total}}` become the page counters; `{{title}}`,
- * `{{file}}` and `{{date}}` are filled in from `ctx`.
+ * `{{file}}`, `{{date}}` and `{{prop:name}}` are filled in from `ctx`. A
+ * property the note doesn't have prints nothing.
  */
 export function marginContent(format: string, ctx: PrintContext = {}): string {
 	const title = ctx.title ?? ctx.file ?? '';
 	const file = ctx.file ?? ctx.title ?? '';
 	return format
-		.split(/(\{\{(?:current|total|title|file|date)\}\})/)
+		.split(/(\{\{(?:current|total|title|file|date|prop:[^{}]+)\}\})/)
 		.map((part) => {
+			const prop = /^\{\{prop:([^{}]+)\}\}$/.exec(part);
+			if (prop) return cssString(ctx.properties?.[prop[1]!.trim().toLowerCase()] ?? '');
 			if (part === '{{current}}') return 'counter(page)';
 			if (part === '{{total}}') return ctx.total === undefined ? 'counter(pages)' : cssString(String(ctx.total));
 			if (part === '{{title}}') return cssString(title);

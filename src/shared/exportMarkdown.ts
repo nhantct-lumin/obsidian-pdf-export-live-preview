@@ -1,6 +1,7 @@
 import type { ExportOptions } from './exportOptions';
 import { markCaptions } from './longDocuments';
 import { mapOutsideFences } from './markdownLines';
+import { propertiesTableHtml, propertyNameList, propertyRows } from './noteProperties';
 
 /**
  * Prepares a note's Markdown for PDF export. Pure string work, no Obsidian.
@@ -69,14 +70,22 @@ export function shiftHeadings(body: string): string {
 	return mapOutsideFences(body, (line) => line.replace(/^( {0,3})(#{1,5})(?=[ \t]|$)/, '$1$2#'));
 }
 
-export function prepareMarkdown(md: string, fileStem: string, o: ExportOptions, extra: { shiftHeadings?: boolean } = {}): string {
+/**
+ * The Markdown to render for one note. `extra.properties` is the note's parsed
+ * frontmatter (from Obsidian's cache), needed for the properties table; without
+ * it the table is left out, as for a selection, a canvas or a base.
+ */
+export function prepareMarkdown(md: string, fileStem: string, o: ExportOptions, extra: { shiftHeadings?: boolean; properties?: Record<string, unknown> | null } = {}): string {
 	const split = splitFrontmatter(md);
 	const frontmatter = split.frontmatter;
 	const shifted = extra.shiftHeadings ? shiftHeadings(split.body) : split.body;
 	const body = o.captions ? markCaptions(shifted) : shifted;
 	const parts: string[] = [];
 	if (o.titleFromFileName) parts.push(`# ${fileStem.replace(/^#+\s*/, '')}`, '');
-	if (frontmatter !== null && !o.hideFrontmatter && frontmatter.trim() !== '') {
+	if (frontmatter !== null && !o.hideFrontmatter && o.propertiesStyle === 'table') {
+		const table = propertiesTableHtml(propertyRows(extra.properties, propertyNameList(o.propertyNames)));
+		if (table !== '') parts.push(table, '');
+	} else if (frontmatter !== null && !o.hideFrontmatter && frontmatter.trim() !== '') {
 		const fence = frontmatter.includes('```') ? '~~~~' : '```';
 		parts.push(`${fence}yaml`, frontmatter, fence, '');
 	}

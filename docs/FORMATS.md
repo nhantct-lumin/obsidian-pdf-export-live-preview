@@ -17,7 +17,7 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `askUploadAfterExport` | 0.2.0 | Offer an upload after an export |
 | `exportFolder`, `openAfterExport` | 0.3.0 | Where PDFs are saved, and whether they open |
 | `webImages` | 1.5.0 | Whether exports may show images from the web (off by default) |
-| `exportOptions` | 0.1.0 | The last export options. Fields were added in 0.2.0, 0.3.0, 0.4.0, 0.6.0, 1.1.0, 1.3.0 and 1.5.0; a missing one takes its default |
+| `exportOptions` | 0.1.0 | The last export options. Fields were added in 0.2.0, 0.3.0, 0.4.0, 0.6.0, 1.1.0, 1.3.0, 1.5.0 and 1.6.0; a missing one takes its default |
 | `exportCss` | 0.3.0 | Custom CSS, up to 20,000 characters |
 | `exportPresets` | 0.3.0 | Up to 20 presets: `{ name, options }` |
 | `activity` | 0.1.0 | The Activity log, up to 200 entries: `{ at, kind, path, detail? }`. Never holds signer details |
@@ -37,6 +37,7 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `pdf_page_size`, `pdf_landscape`, `pdf_margins`, `pdf_style`, `pdf_font_size` | Page and text |
 | `pdf_header`, `pdf_footer`, `pdf_page_numbers`, `pdf_page_numbers_from` | Header and footer |
 | `pdf_title`, `pdf_hide_properties`, `pdf_break_before_h1`, `pdf_bookmarks` | Document |
+| `pdf_properties` | 1.6.0: how the note's properties print: `hide`, `table`, `yaml`, or the names to list in the table |
 | `pdf_title_page`, `pdf_toc`, `pdf_toc_depth`, `pdf_toc_page_numbers` | Title page and contents |
 | `pdf_watermark`, `pdf_watermark_color`, `pdf_watermark_opacity`, `pdf_watermark_angle`, `pdf_watermark_image` | Watermark |
 | `pdf_code`, `pdf_code_line_numbers` | Code blocks |
@@ -53,6 +54,7 @@ The values each `pdf_` property accepts are in the README ("Options in a note's 
 |--------|---------|
 | `///` on its own line | A page break. `/// landscape` and `/// portrait` turn the pages that follow |
 | `{{file}}`, `{{title}}`, `{{date}}`, `{{current}}`, `{{total}}` | Filled in in the header, footer and page number text |
+| `{{prop:name}}` | 1.6.0: the note's property `name` (any case), in the header, footer and page number text. Empty when the note doesn't have it |
 | `![[image.png\|Description]]` | The image's description in the tagged PDF |
 | `` `field: signature 2` `` (inline code) | A field to fill in: `signature`, `initials`, `text`, `date` or `checkbox`, then the signer's number (1 when left out, up to 20) and an optional label. Printed as a blank line, or a box for a checkbox; with **Fillable fields** on, also a PDF form field |
 | `Figure: Text {#fig:name}`, `Table: Text {#tbl:name}` on their own line | With **Captions** on: a numbered caption. The label in `{#…}` is optional. The line's word decides figure or table; these words work too: Hình, Abbildung, Figura, Figuur, Figur, Рисунок, 図, 图; Bảng, Tabelle, Tabla, Tableau, Tabella, Tabela, Tabel, Таблица, 表 |

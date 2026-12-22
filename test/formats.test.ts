@@ -93,6 +93,7 @@ describe('stable formats', () => {
 				'pdf_captions',
 				'pdf_images',
 				'pdf_layout',
+				'pdf_properties',
 				'pdf_appendix',
 			].sort(),
 		);
@@ -163,6 +164,8 @@ describe('stable formats', () => {
 			'captions',
 			'imageQuality',
 			'sheetLayout',
+			'propertiesStyle',
+			'propertyNames',
 		]);
 	});
 

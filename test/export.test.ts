@@ -34,7 +34,11 @@ describe('prepareMarkdown', () => {
 		const md = '---\ntitle: NDA\nparty: Acme\n---\n# Body';
 		expect(splitFrontmatter(md)).toEqual({ frontmatter: 'title: NDA\nparty: Acme', body: '# Body' });
 		expect(prepareMarkdown(md, 'NDA', opts())).toBe('# Body');
-		expect(prepareMarkdown(md, 'NDA', opts({ hideFrontmatter: false }))).toContain('```yaml\ntitle: NDA\nparty: Acme\n```');
+		expect(prepareMarkdown(md, 'NDA', opts({ hideFrontmatter: false, propertiesStyle: 'yaml' }))).toContain('```yaml\ntitle: NDA\nparty: Acme\n```');
+		const table = prepareMarkdown(md, 'NDA', opts({ hideFrontmatter: false }), { properties: { title: 'NDA', party: 'Acme' } });
+		expect(table).toBe('<table class="lumin-properties"><tbody><tr><th scope="row">title</th><td>NDA</td></tr><tr><th scope="row">party</th><td>Acme</td></tr></tbody></table>\n\n# Body');
+		// Without parsed properties (a selection), nothing is printed for them.
+		expect(prepareMarkdown(md, 'NDA', opts({ hideFrontmatter: false }))).toBe('# Body');
 	});
 
 	it('leaves a body that only contains --- separators alone', () => {

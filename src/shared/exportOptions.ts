@@ -1,6 +1,7 @@
 import { TEXT } from './text';
 import { IMAGE_QUALITIES, type ImageQuality } from './imageQuality';
 import { SHEET_LAYOUTS, type SheetLayout } from './sheetLayout';
+import { PROPERTIES_STYLES, type PropertiesStyle } from './noteProperties';
 
 /**
  * Options for "Export to PDF". Pure data and validation, no Obsidian imports.
@@ -102,6 +103,10 @@ export interface ExportOptions {
 	imageQuality: ImageQuality;
 	/** One page per sheet, two side by side, or a booklet. */
 	sheetLayout: SheetLayout;
+	/** How the properties print when `hideFrontmatter` is off: a table, or the YAML as written (before 1.6.0). */
+	propertiesStyle: PropertiesStyle;
+	/** For the table: the property names to print, separated by commas, in that order. Empty prints all. */
+	propertyNames: string;
 }
 
 /**
@@ -109,7 +114,7 @@ export interface ExportOptions {
  * how the rendered note is laid out and printed, so the export window renders
  * a note once and prints it again when one of those changes.
  */
-export const RENDER_OPTIONS = ['titleFromFileName', 'hideFrontmatter', 'breakBeforeH1', 'captions', 'imageQuality'] as const satisfies ReadonlyArray<keyof ExportOptions>;
+export const RENDER_OPTIONS = ['titleFromFileName', 'hideFrontmatter', 'breakBeforeH1', 'captions', 'imageQuality', 'propertiesStyle', 'propertyNames'] as const satisfies ReadonlyArray<keyof ExportOptions>;
 
 /** Equal for two sets of options that render the note the same way. */
 export function renderKey(o: ExportOptions): string {
@@ -190,6 +195,8 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	captions: false,
 	imageQuality: 'original',
 	sheetLayout: 'single',
+	propertiesStyle: 'table',
+	propertyNames: '',
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -272,6 +279,8 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		captions: bool(r.captions, d.captions),
 		imageQuality: choice(r.imageQuality, IMAGE_QUALITIES, d.imageQuality),
 		sheetLayout: choice(r.sheetLayout, SHEET_LAYOUTS, d.sheetLayout),
+		propertiesStyle: choice(r.propertiesStyle, PROPERTIES_STYLES, d.propertiesStyle),
+		propertyNames: text(r.propertyNames, d.propertyNames, 500).replace(/\s+/g, ' ').trim(),
 	};
 }
 

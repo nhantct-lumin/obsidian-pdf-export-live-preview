@@ -1,3 +1,5 @@
+// Must stay the first import: it translates the UI text before any module reads it.
+import './language';
 import { type Editor, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
 import { CloudService } from './cloud/cloudService';
 import { SecretStorageCredentials } from './cloud/credentials';

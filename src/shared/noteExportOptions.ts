@@ -53,6 +53,7 @@ export const NOTE_PROPS = {
 	captions: 'pdf_captions',
 	images: 'pdf_images',
 	layout: 'pdf_layout',
+	properties: 'pdf_properties',
 	/** Not an export option: PDFs from the vault added after the note's pages. */
 	appendix: 'pdf_appendix',
 } as const;
@@ -91,6 +92,25 @@ function readBool(v: unknown): boolean | null {
 	if (t === 'true' || t === 'yes' || t === 'on') return true;
 	if (t === 'false' || t === 'no' || t === 'off') return false;
 	return null;
+}
+
+/**
+ * `pdf_properties`: `hide` (or false, no, none), `table` (or true, yes), `yaml`,
+ * or the names of the properties to print as a table, as a list or separated by commas.
+ */
+export function readPropertiesChoice(v: unknown): Pick<ExportOptions, 'hideFrontmatter'> & Partial<Pick<ExportOptions, 'propertiesStyle' | 'propertyNames'>> | null {
+	if (Array.isArray(v)) {
+		const names = (v as unknown[]).filter((n): n is string | number => typeof n === 'string' || typeof n === 'number').map((n) => String(n).replace(/,/g, ' ').trim()).filter((n) => n !== '');
+		return names.length === 0 ? null : { hideFrontmatter: false, propertiesStyle: 'table', propertyNames: names.join(', ') };
+	}
+	const bool = readBool(v);
+	if (bool !== null) return bool ? { hideFrontmatter: false, propertiesStyle: 'table' } : { hideFrontmatter: true };
+	if (typeof v !== 'string' || v.trim() === '') return null;
+	const t = v.trim().toLowerCase();
+	if (t === 'hide' || t === 'none') return { hideFrontmatter: true };
+	if (t === 'table') return { hideFrontmatter: false, propertiesStyle: 'table' };
+	if (t === 'yaml') return { hideFrontmatter: false, propertiesStyle: 'yaml' };
+	return { hideFrontmatter: false, propertiesStyle: 'table', propertyNames: v.trim() };
 }
 
 function readNumber(v: unknown): number | null {
@@ -165,6 +185,7 @@ export function optionsForNote(
 	set(NOTE_PROPS.watermark, readText(fm[NOTE_PROPS.watermark]), (watermarkText) => ({ watermarkText }));
 	set(NOTE_PROPS.title, readBool(fm[NOTE_PROPS.title]), (titleFromFileName) => ({ titleFromFileName }));
 	set(NOTE_PROPS.hideProperties, readBool(fm[NOTE_PROPS.hideProperties]), (hideFrontmatter) => ({ hideFrontmatter }));
+	set(NOTE_PROPS.properties, readPropertiesChoice(fm[NOTE_PROPS.properties]), (choice) => choice);
 	set(NOTE_PROPS.breakBeforeH1, readBool(fm[NOTE_PROPS.breakBeforeH1]), (breakBeforeH1) => ({ breakBeforeH1 }));
 	set(NOTE_PROPS.bookmarks, readBool(fm[NOTE_PROPS.bookmarks]), (outline) => ({ outline }));
 	set(NOTE_PROPS.titlePage, readBool(fm[NOTE_PROPS.titlePage]), (titlePage) => ({ titlePage }));
