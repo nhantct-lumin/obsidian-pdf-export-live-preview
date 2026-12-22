@@ -282,10 +282,10 @@ export class CloudService {
 			const skip = (reason: string): void => {
 				result.skipped.push({ path, reason });
 			};
-			if (!info) skip('no longer in the vault');
-			else if (!canShare(this.d.store.stateOf(path))) skip('already uploaded; use Upload new version');
+			if (!info) skip(TEXT.upload.skipMissing);
+			else if (!canShare(this.d.store.stateOf(path))) skip(TEXT.upload.skipUploaded);
 			else if (info.size > this.d.gate.maxBytes()) skip(describeError(new FileTooLargeError(info.size, this.d.gate.maxBytes())));
-			else if (items.length >= MAX_UPLOAD_MANY) skip(`more than ${MAX_UPLOAD_MANY} files at once`);
+			else if (items.length >= MAX_UPLOAD_MANY) skip(TEXT.upload.skipTooMany(MAX_UPLOAD_MANY));
 			else {
 				const previousUploadAt = this.d.lastUpload?.(path) ?? null;
 				items.push({ filePath: path, fileName: basename(path), size: info.size, ...(previousUploadAt ? { previousUploadAt } : {}) });

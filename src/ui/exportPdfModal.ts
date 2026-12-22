@@ -364,7 +364,7 @@ export class ExportPdfModal extends Modal {
 	/** Below the tabs, always in view: the name the PDF is saved under, and where. */
 	private renderFileName(container: HTMLElement): void {
 		const folder = this.exporter.folderFor(this.file, this.exportFolder);
-		const where = folder === '' ? 'the vault root' : folder;
+		const where = folder === '' ? TEXT.exportOptions.vaultRoot : folder;
 		const row = new Setting(container)
 			.setClass('lumin-export-filename')
 			.setName(TEXT.exportOptions.fileName)
@@ -745,8 +745,8 @@ export class ExportPdfModal extends Modal {
 			const unfinished = this.settled ? '' : TEXT.exportWindow.unfinished;
 			const captions = o.captions ? captionNotes(this.captionProblems) : '';
 			const appended = this.appendices > 0 ? TEXT.exportWindow.appendices(this.appendices) : '';
-			this.statusEl.setText(`${o.pageSize} ${o.landscape ? 'landscape' : 'portrait'}${appended}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
-			this.pageTotalEl.setText(`of ${doc.numPages}`);
+			this.statusEl.setText(`${TEXT.exportWindow.paper(o.pageSize, o.landscape)}${appended}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
+			this.pageTotalEl.setText(TEXT.exportWindow.ofPages(doc.numPages));
 			this.pageInput.max = String(doc.numPages);
 			this.drawVisible();
 			this.showCurrentPage();

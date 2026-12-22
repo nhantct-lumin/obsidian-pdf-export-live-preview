@@ -2,16 +2,18 @@ import { FEATURES } from './features';
 import type { ZoneFilter } from './panelItems';
 
 /**
- * The plugin's UI text in one place, so it can be translated
- * later: a translation would be another object of the same shape. Plain text
- * and functions for text with values in it; nothing here touches the DOM.
+ * The plugin's UI text in one place, in English. Plain text and functions
+ * for text with values in it; nothing here touches the DOM. Translations
+ * (`text.vi.ts`, listed in `i18n.ts`) have the same shape and are written into
+ * this object when the plugin loads, in Obsidian's language (`src/language.ts`).
  *
  * Since 1.0.0 it holds every text a person sees in Obsidian: commands,
  * menus, windows, the panel, settings, notices, error messages, and the notes
  * the plugin prints in a PDF. Not here: the README and tracking note text the
  * plugin writes into the vault (`src/local/`), diagram names used as alt text
  * (`accessibility.ts`), and errors that only a developer sees. New UI text goes
- * here; test/text080.test.ts checks it is in sentence case.
+ * here, and into every translation; test/text080.test.ts checks it is in
+ * sentence case, and test/i18n160.test.ts that every translation has it.
  */
 export const TEXT = {
 	common: {
@@ -141,6 +143,8 @@ export const TEXT = {
 		stage: { render: 'Rendering the note…', print: 'Making the pages…' },
 		preview: 'Preview',
 		page: (i: number, n: number) => `Page ${i} of ${n}`,
+		ofPages: (n: number) => `of ${n}`,
+		paper: (size: string, landscape: boolean) => `${size} ${landscape ? 'landscape' : 'portrait'}`,
 		previousPage: 'Previous page',
 		nextPage: 'Next page',
 		pageInput: 'Page',
@@ -179,6 +183,7 @@ export const TEXT = {
 		presetNeedsName: 'The preset needs a name.',
 		fileName: 'File name',
 		fileNameLabel: 'File name, without .pdf',
+		vaultRoot: 'the vault root',
 		paperSize: 'Paper size',
 		orientation: 'Orientation',
 		portrait: 'Portrait',
@@ -289,6 +294,9 @@ export const TEXT = {
 		personalDocuments: 'My personal documents',
 		workspaceDocuments: 'Workspace documents',
 		space: (name: string) => `Space: ${name}`,
+		skipMissing: 'no longer in the vault',
+		skipUploaded: 'already uploaded; use Upload new version',
+		skipTooMany: (max: number) => `more than ${max} files at once`,
 	},
 
 	/** The window that asks for the API key. */
