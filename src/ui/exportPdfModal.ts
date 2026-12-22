@@ -36,6 +36,7 @@ import { tabStep } from '../shared/accessibility';
 import { sizeNotes } from '../shared/imageBudget';
 import { IMAGE_QUALITIES, IMAGE_QUALITY_LABELS, type ImageQuality } from '../shared/imageQuality';
 import { SHEET_LAYOUTS, SHEET_LAYOUT_LABELS, type SheetLayout } from '../shared/sheetLayout';
+import type { PropertiesStyle } from '../shared/noteProperties';
 import { type CaptionProblems, captionNotes } from '../shared/longDocuments';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
@@ -509,10 +510,24 @@ export class ExportPdfModal extends Modal {
 			.setName(TEXT.exportOptions.titleFromFileName)
 			.setDesc(TEXT.exportOptions.titleFromFileNameDesc)
 			.addToggle((t) => t.setValue(o.titleFromFileName).onChange((v) => this.change({ titleFromFileName: v })));
+		const propertiesChoice = o.hideFrontmatter ? 'hide' : o.propertiesStyle;
 		new Setting(el)
-			.setName(TEXT.exportOptions.hideProperties)
-			.setDesc(TEXT.exportOptions.hidePropertiesDesc)
-			.addToggle((t) => t.setValue(o.hideFrontmatter).onChange((v) => this.change({ hideFrontmatter: v })));
+			.setName(TEXT.exportOptions.properties)
+			.setDesc(TEXT.exportOptions.propertiesDesc)
+			.addDropdown((d) =>
+				d
+					.addOptions(TEXT.labels.properties)
+					.setValue(propertiesChoice)
+					.onChange((v) => {
+						names.settingEl.toggle(v === 'table');
+						this.change(v === 'hide' ? { hideFrontmatter: true } : { hideFrontmatter: false, propertiesStyle: v as PropertiesStyle });
+					}),
+			);
+		const names = new Setting(el)
+			.setName(TEXT.exportOptions.propertyNames)
+			.setDesc(TEXT.exportOptions.propertyNamesDesc)
+			.addText((t) => t.setValue(o.propertyNames).onChange((v) => this.change({ propertyNames: v })));
+		names.settingEl.toggle(propertiesChoice === 'table');
 		new Setting(el)
 			.setName(TEXT.exportOptions.longCodeLines)
 			.setDesc(TEXT.exportOptions.longCodeLinesDesc)

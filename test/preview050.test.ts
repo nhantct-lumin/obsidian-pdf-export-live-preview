@@ -41,7 +41,13 @@ const OTHER: { [K in keyof ExportOptions]: ExportOptions[K] } = {
 	captions: true,
 	imageQuality: 'screen',
 	sheetLayout: 'booklet',
+	propertiesStyle: 'yaml',
+	propertyNames: 'client',
 };
+
+/** Options that change the Markdown only while the properties are printed, so they are compared with properties on. */
+const WITH_PROPERTIES: ReadonlyArray<keyof ExportOptions> = ['propertiesStyle', 'propertyNames'];
+const PROPERTIES = { title: 'Plan', client: 'Acme' };
 
 /** Options that change the rendered note without changing its Markdown: the images are drawn again. */
 const RENDERED_IMAGES: ReadonlyArray<keyof ExportOptions> = ['imageQuality'];
@@ -71,10 +77,12 @@ describe('render once, print many', () => {
 	});
 
 	it('renders again only for the options that change the Markdown', () => {
-		const base = opts();
 		for (const k of Object.keys(OTHER) as Array<keyof ExportOptions>) {
-			const changed = opts({ [k]: OTHER[k] });
-			const sameMarkdown = prepareMarkdown(NOTE, 'Plan', changed) === prepareMarkdown(NOTE, 'Plan', base) && !RENDERED_IMAGES.includes(k);
+			const shown = WITH_PROPERTIES.includes(k) ? { hideFrontmatter: false } : {};
+			const base = opts(shown);
+			const changed = opts({ ...shown, [k]: OTHER[k] });
+			const md = (o: ExportOptions): string => prepareMarkdown(NOTE, 'Plan', o, { properties: PROPERTIES });
+			const sameMarkdown = md(changed) === md(base) && !RENDERED_IMAGES.includes(k);
 			const sameKey = renderKey(changed) === renderKey(base);
 			expect({ option: k, sameKey }).toEqual({ option: k, sameKey: sameMarkdown });
 			expect((RENDER_OPTIONS as readonly string[]).includes(k)).toBe(!sameMarkdown);
