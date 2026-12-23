@@ -27,6 +27,24 @@ function idOf(name: string): string {
 	}
 }
 
+/** The page count, and the distance down the page from `start` to `end`, in points. Null when either isn't found. */
+export async function readHeight(bytes: ArrayBuffer, start: string, end: string): Promise<{ pages: number; height: number | null }> {
+	const pdfjs = (await loadPdfJs()) as PdfJs;
+	const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+	try {
+		const dests = Object.entries((await doc.getDestinations()) ?? {});
+		// A destination is [page, /XYZ, x, y, zoom], with y measured up from the bottom.
+		const y = (id: string): number | null => {
+			const v = dests.find(([name]) => idOf(name) === id)?.[1]?.[3];
+			return typeof v === 'number' ? v : null;
+		};
+		const [top, bottom] = [y(start), y(end)];
+		return { pages: doc.numPages, height: top === null || bottom === null ? null : top - bottom };
+	} finally {
+		await doc.destroy();
+	}
+}
+
 /** The page count, and the page (from 1) of each id in `ids` and of `bodyAnchor`, when the PDF has a destination for it. */
 export async function readPrintedPages(bytes: ArrayBuffer, ids: readonly string[], bodyAnchor: string): Promise<PrintedPages> {
 	const pdfjs = (await loadPdfJs()) as PdfJs;

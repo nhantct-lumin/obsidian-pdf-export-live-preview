@@ -40,7 +40,7 @@ import type { PropertiesStyle } from '../shared/noteProperties';
 import { type CaptionProblems, captionNotes } from '../shared/longDocuments';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
-import { DEFAULT_ZOOM, type Size, ZOOM_STEPS, type Zoom, pageIndex, parseZoom, stepZoom, zoomPercent, zoomScale } from '../shared/previewZoom';
+import { DEFAULT_ZOOM, type Size, ZOOM_STEPS, type Zoom, canvasRatio, pageIndex, parseZoom, stepZoom, zoomPercent, zoomScale } from '../shared/previewZoom';
 import { TEXT } from '../shared/text';
 import { focusSoon } from './keys';
 import { TextPromptModal } from './textPromptModal';
@@ -158,6 +158,8 @@ export class ExportPdfModal extends Modal {
 	/** The file name as typed. Belongs to this export only; it isn't remembered. */
 	private fileName: string;
 	private controlsEl!: HTMLElement;
+	/** Whether the last build with **One long page** fitted on it. */
+	private longPageFits = true;
 	private presetDropdown: DropdownComponent | null = null;
 	private readonly exportFolder: string;
 	private readonly presets: PresetAccess;
@@ -407,6 +409,10 @@ export class ExportPdfModal extends Modal {
 				for (const l of SHEET_LAYOUTS) d.addOption(l, SHEET_LAYOUT_LABELS[l]);
 				d.setValue(o.sheetLayout).onChange((v) => this.change({ sheetLayout: v as SheetLayout }));
 			});
+		new Setting(el)
+			.setName(TEXT.exportOptions.longPage)
+			.setDesc(TEXT.exportOptions.longPageDesc)
+			.addToggle((t) => t.setValue(o.longPage).onChange((longPage) => this.change({ longPage })));
 		// Custom keeps the margins as they are and shows four fields to change them.
 		// The fields aren't rewritten while typing; a preset fills them in again.
 		const fields = {} as Record<MarginSide, HTMLInputElement>;
@@ -678,6 +684,9 @@ export class ExportPdfModal extends Modal {
 			onAppendices: (count) => {
 				this.appendices = count;
 			},
+			onLongPage: (fits) => {
+				this.longPageFits = fits;
+			},
 			onCaptionProblems: (problems) => {
 				this.captionProblems = problems;
 			},
@@ -744,8 +753,9 @@ export class ExportPdfModal extends Modal {
 			if (old) void old.destroy();
 			const unfinished = this.settled ? '' : TEXT.exportWindow.unfinished;
 			const captions = o.captions ? captionNotes(this.captionProblems) : '';
+			const long = !o.longPage ? '' : this.longPageFits ? TEXT.exportWindow.longPage : TEXT.exportWindow.longPageTooLong;
 			const appended = this.appendices > 0 ? TEXT.exportWindow.appendices(this.appendices) : '';
-			this.statusEl.setText(`${TEXT.exportWindow.paper(o.pageSize, o.landscape)}${appended}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
+			this.statusEl.setText(`${TEXT.exportWindow.paper(o.pageSize, o.landscape)}${long}${appended}${unfinished}${sizeNotes(bytes.byteLength, this.imagesLeftOut)}${captions}`);
 			this.pageTotalEl.setText(TEXT.exportWindow.ofPages(doc.numPages));
 			this.pageInput.max = String(doc.numPages);
 			this.drawVisible();
@@ -815,8 +825,9 @@ export class ExportPdfModal extends Modal {
 		return sources.map(({ page, size }, i) => {
 			const viewport = page.getViewport({ scale });
 			const canvas = createEl('canvas', { cls: 'lumin-export-page', attr: { role: 'img', 'aria-label': TEXT.exportWindow.page(i + 1, sources.length) } });
-			canvas.width = Math.floor(viewport.width * this.ratio());
-			canvas.height = Math.floor(viewport.height * this.ratio());
+			const ratio = canvasRatio(viewport, this.ratio());
+			canvas.width = Math.floor(viewport.width * ratio);
+			canvas.height = Math.floor(viewport.height * ratio);
 			canvas.style.setProperty('--lumin-page-w', `${Math.floor(viewport.width)}px`);
 			return { page, size, viewport, canvas, drawn: false };
 		});
@@ -895,7 +906,7 @@ export class ExportPdfModal extends Modal {
 		p.drawn = true;
 		const ctx = p.canvas.getContext('2d');
 		if (!ctx) return;
-		const ratio = this.ratio();
+		const ratio = canvasRatio(p.viewport, this.ratio());
 		try {
 			await p.page.render({ canvasContext: ctx, viewport: p.viewport, transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0] }).promise;
 		} catch {
@@ -911,7 +922,8 @@ export class ExportPdfModal extends Modal {
 		const before = this.statusEl.getText();
 		this.statusEl.setText(TEXT.exportWindow.printing);
 		try {
-			const o = this.opts;
+			// Paper has pages: one long page is for reading on screen.
+			const o = { ...this.opts, longPage: false };
 			// The entry is taken now: changing an option while it builds starts another build, but prints this one.
 			const entry = this.entryFor(o);
 			await entry.bytes;
@@ -920,7 +932,7 @@ export class ExportPdfModal extends Modal {
 			await this.exporter.sendToPrinter(entry.page, o);
 			// The preview may have finished meanwhile and written its own line.
 			// A booklet or appended PDFs aren't in the page the printer gets, so say so.
-			const plain = o.sheetLayout === 'booklet' || this.appendices > 0;
+			const plain = this.opts.longPage || o.sheetLayout === 'booklet' || this.appendices > 0;
 			if (!this.closed && this.statusEl.getText() === TEXT.exportWindow.printing) this.statusEl.setText(plain ? TEXT.exportWindow.printPlain : before);
 		} catch (e) {
 			if (this.closed || e instanceof ExportStoppedError) return;

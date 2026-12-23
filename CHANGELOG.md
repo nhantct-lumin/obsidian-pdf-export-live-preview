@@ -4,6 +4,18 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-23
+
+Documents from many notes, and one long page.
+
+### Added
+- **Export note and linked notes to PDF**, a command and a file menu item: one PDF of a note and the notes it links to, in the order of the links. The index note's properties fill in the title page and `{{prop:name}}`, and **Export again** follows the links it has by then.
+- Exporting a folder as one PDF can follow the order of the folder's index note: a note named after the folder, `index`, `_index` or `README`.
+- **One long page** on the Page tab, or `pdf_long_page: true`: the whole note on a single page as wide as the paper, for reading on screen. A note longer than about 5 metres gets normal pages.
+
+### Fixed
+- "3 notes" in the panel now follows Obsidian's language.
+
 ## [1.6.0] - 2026-12-22
 
 Properties in the PDF, Vietnamese, and fewer awkward page breaks.
@@ -330,7 +342,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.6.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.7.0...main
+[1.7.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.6.0...1.7.0
 [1.6.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.5.1...1.6.0
 [1.5.1]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.5.0...1.5.1
 [1.5.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.4.0...1.5.0

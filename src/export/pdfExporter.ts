@@ -3,10 +3,12 @@ import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath, parseY
 import { type BodyLayout, type RenderedPart, type TitlePageInfo, assembleBody, frontOf, titlePageInfo } from '../shared/documentParts';
 import type { CaptionProblems } from '../shared/longDocuments';
 import { type PrintContext, buildDocument, localDate, printOptions } from '../shared/exportHtml';
+import { anchorHtml } from '../shared/longDocuments';
+import { END_ANCHOR, LONG_PAGE_SLACK_MM, MAX_LONG_PAGE_MM, START_ANCHOR, longPageHeight, longPageOptions } from '../shared/longPage';
 import { printerOptions } from '../shared/printing';
 import { prepareMarkdown } from '../shared/exportMarkdown';
 import { placeholderValues } from '../shared/noteProperties';
-import { type ExportOptions, renderKey } from '../shared/exportOptions';
+import { type ExportOptions, effectiveMargins, paperOf, renderKey } from '../shared/exportOptions';
 import { BODY_ANCHOR, needsSecondPass, numberingFrom, sameHeadingPages, skipsPages, usesTotal } from '../shared/pageNumbering';
 import { availablePath, cleanFolder, exportFileName, formatBytes } from '../shared/paths';
 import { type DocumentDetails, documentDetails, documentLanguage, withDocumentDetails } from '../shared/pdfInfo';
@@ -16,7 +18,7 @@ import { ImageBudget } from '../shared/imageBudget';
 import { NOTE_PROPS, appendixLinks } from '../shared/noteExportOptions';
 import { type Appendix, withAppendices, withSheetLayout } from './pdfPages';
 import { printHtmlToPdf, printHtmlToPrinter } from './electronPdf';
-import { readPrintedPages } from './printedPages';
+import { readHeight, readPrintedPages } from './printedPages';
 import { IMAGE_TYPES, NoteRenderer } from './renderNote';
 import { dropEmbeds, hasWebResources, stripWebResources } from '../shared/webResources';
 import { canvasToMarkdown, parseCanvas } from '../shared/canvasDocument';
@@ -114,6 +116,8 @@ export interface BuildRun {
 	onCaptionProblems?: (problems: CaptionProblems) => void;
 	/** Told how many PDFs from the vault were added after the note's pages (`pdf_appendix`). */
 	onAppendices?: (count: number) => void;
+	/** With **One long page** on: told whether the document fitted. When it didn't, it has normal pages. */
+	onLongPage?: (fits: boolean) => void;
 }
 
 /**
@@ -167,13 +171,15 @@ export class PdfExporter {
 	 * Several notes in one PDF, in the order given, each starting on a new page.
 	 * `headingPerNote` starts each note with its name as a heading, so the
 	 * bookmarks and the contents list the notes; each note's own headings then
-	 * move down a level, under its name. Returns null when stopped.
+	 * move down a level, under its name. `main` is the index note the others were
+	 * found from: its properties fill in the title page, the details and
+	 * `{{prop:name}}`, as for a PDF of one note. Returns null when stopped.
 	 */
 	async buildCombined(
 		files: readonly TFile[],
 		o: ExportOptions,
 		title: string,
-		run: { headingPerNote: boolean; onProgress?: (done: number, total: number) => void; stopped?: () => boolean; onImagesLeftOut?: (count: number) => void },
+		run: { headingPerNote: boolean; onProgress?: (done: number, total: number) => void; stopped?: () => boolean; onImagesLeftOut?: (count: number) => void; onLongPage?: (fits: boolean) => void; main?: TFile },
 	): Promise<ArrayBuffer | null> {
 		const parts: RenderedPart[] = [];
 		// One image budget for the whole PDF.
@@ -189,9 +195,20 @@ export class PdfExporter {
 		run.onProgress?.(files.length, files.length);
 		const appendices = await this.appendicesOf(files);
 		try {
-			return await this.print(parts, o, title, o.titlePage ? { title } : null, { appendices }, () => {
-				if (run.stopped?.()) throw new ExportStoppedError();
-			});
+			const fm = run.main ? this.frontmatter(run.main) : undefined;
+			const info: DocumentInfo = run.main ? { details: documentDetails(fm), lang: documentLanguage(fm), properties: placeholderValues(fm) } : {};
+			const cover = !o.titlePage ? null : run.main ? titlePageInfo(fm, title) : { title };
+			return await this.print(
+				parts,
+				o,
+				title,
+				cover,
+				{ ...info, appendices },
+				() => {
+					if (run.stopped?.()) throw new ExportStoppedError();
+				},
+				run,
+			);
 		} catch (e) {
 			if (e instanceof ExportStoppedError) return null;
 			throw e;
@@ -276,7 +293,7 @@ export class PdfExporter {
 		cover: TitlePageInfo | null,
 		info: DocumentInfo = {},
 		stop: () => void = () => undefined,
-		hooks: Pick<BuildRun, 'onPage' | 'onCaptionProblems'> = {},
+		hooks: Pick<BuildRun, 'onPage' | 'onCaptionProblems' | 'onLongPage'> = {},
 	): Promise<ArrayBuffer> {
 		const { onPage } = hooks;
 		let problems: CaptionProblems | undefined;
@@ -292,7 +309,12 @@ export class PdfExporter {
 		};
 		const front = frontOf(parts, o, cover);
 		let bytes: ArrayBuffer;
-		if (!needsSecondPass(o, front)) {
+		const long = o.longPage ? await this.printLongPage(parts, o, title, cover, ctx, stop) : null;
+		if (o.longPage) hooks.onLongPage?.(long !== null);
+		if (long) {
+			bytes = long.bytes;
+			problems = long.problems;
+		} else if (!needsSecondPass(o, front)) {
 			bytes = await printHtmlToPdf(page({}), printOptions(o));
 			onPage?.(() => page({}));
 		} else {
@@ -322,8 +344,38 @@ export class PdfExporter {
 		// Last: these write the whole file again, which the updates above can't follow.
 		if (info.appendices && info.appendices.length > 0) out = await withAppendices(out, info.appendices, o.outline);
 		stop();
-		out = await withSheetLayout(out, o.sheetLayout);
+		if (!long) out = await withSheetLayout(out, o.sheetLayout);
 		return out === printed ? bytes : (out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer);
+	}
+
+	/**
+	 * The document on one long page, or null when it doesn't fit on the tallest
+	 * page a PDF may have. Printed once on that page to find where the content
+	 * ends, then on a page of that height.
+	 */
+	private async printLongPage(
+		parts: RenderedPart[],
+		o: ExportOptions,
+		title: string,
+		cover: TitlePageInfo | null,
+		ctx: PrintContext,
+		stop: () => void,
+	): Promise<{ bytes: ArrayBuffer; problems?: CaptionProblems } | null> {
+		const lo = longPageOptions(o);
+		const body = assembleBody(parts, lo, cover);
+		const html = anchorHtml(START_ANCHOR) + body.html + anchorHtml(END_ANCHOR);
+		// The page's own size says which way it is turned.
+		const options = { ...printOptions(lo), landscape: false };
+		const printAt = (longPageMm: number): Promise<ArrayBuffer> => printHtmlToPdf(buildDocument(html, title, lo, body.css, this.customCss(), { ...ctx, longPageMm }), options);
+		const measure = (bytes: ArrayBuffer): Promise<{ pages: number; height: number | null }> => readHeight(bytes, START_ANCHOR, END_ANCHOR);
+		const found = await measure(await printAt(MAX_LONG_PAGE_MM));
+		if (found.pages !== 1 || found.height === null) return null;
+		for (const slack of LONG_PAGE_SLACK_MM) {
+			stop();
+			const bytes = await printAt(longPageHeight(found.height, effectiveMargins(lo), paperOf(lo).height, slack));
+			if ((await measure(bytes)).pages === 1) return { bytes, ...(body.captionProblems ? { problems: body.captionProblems } : {}) };
+		}
+		return null;
 	}
 
 	/**

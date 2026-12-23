@@ -1,6 +1,6 @@
 // Must stay the first import: it translates the UI text before any module reads it.
 import './language';
-import { type Editor, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
+import { type Editor, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, type WorkspaceLeaf, getLinkpath } from 'obsidian';
 import { CloudService } from './cloud/cloudService';
 import { SecretStorageCredentials } from './cloud/credentials';
 import { describeError } from './cloud/errors';
@@ -15,17 +15,18 @@ import { ObsidianVaultPort } from './local/obsidianVaultPort';
 import { isPdfPath, listPdfs } from './local/pdfIndex';
 import { TrackingStore } from './local/trackingStore';
 import { type ActivityEntry, addActivity, lastUploadOf, renameInActivity } from './shared/activity';
-import { type NewExportLink, addExportLink, againPlan, dropExportLinks, linkFor, renameInExportLinks, serializeExportLinks } from './shared/exportLinks';
+import { type ExportLink, type NewExportLink, addExportLink, againPlan, dropExportLinks, linkFor, renameInExportLinks, serializeExportLinks } from './shared/exportLinks';
 import { basename } from './shared/paths';
 import { FEATURES } from './shared/features';
 import { leftOutNotice } from './shared/imageBudget';
 import { TEXT } from './shared/text';
-import { sortForExport } from './shared/documentParts';
+import { MAX_BATCH_NOTES, sortForExport } from './shared/documentParts';
+import { type NoteRef, compiledNotes, folderIndexNote, missingLinks, orderByIndex } from './shared/noteOrder';
 import { type NoteExportOptions, optionsForNote } from './shared/noteExportOptions';
 import { STATE_LABEL, canCancel, canDownload, canRefresh, canSend, canShare } from './shared/state';
 import type { TrackingRecord } from './shared/types';
 import { type LuminSettings, SETTINGS_VERSION, sanitizeSettings, unknownFields } from './settings';
-import { BatchExportModal } from './ui/batchExportModal';
+import { BatchExportModal, type BatchSource } from './ui/batchExportModal';
 import { ConfirmModal } from './ui/confirmModal';
 import { ConnectModal } from './ui/connectModal';
 import { ExportPdfModal } from './ui/exportPdfModal';
@@ -160,6 +161,17 @@ export default class LuminPlugin extends Plugin {
 					return true;
 				}
 				if (!checking) this.exportPdf(f);
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'export-linked-to-pdf',
+			name: TEXT.commands.exportLinked,
+			checkCallback: (checking) => {
+				const f = this.app.workspace.getActiveFile();
+				if (!f || f.extension !== 'md' || !canExportPdf()) return false;
+				if (!checking) this.exportPdfLinked(f);
 				return true;
 			},
 		});
@@ -314,7 +326,7 @@ export default class LuminPlugin extends Plugin {
 						i
 							.setTitle(TEXT.menus.exportFolder)
 							.setIcon('file-output')
-							.onClick(() => this.exportPdfMany(notes, file.isRoot() ? this.app.vault.getName() : file.name)),
+							.onClick(() => this.exportPdfMany(notes, file.isRoot() ? this.app.vault.getName() : file.name, this.folderOrder(file, notes))),
 					);
 					return;
 				}
@@ -325,6 +337,14 @@ export default class LuminPlugin extends Plugin {
 							.setIcon('file-output')
 							.onClick(() => this.exportPdf(file)),
 					);
+					if (file.extension === 'md' && this.filesOf(compiledNotes(file.path, this.linkedNotes(file), false)).length > 0) {
+						menu.addItem((i) =>
+							i
+								.setTitle(TEXT.menus.exportLinked)
+								.setIcon('files')
+								.onClick(() => this.exportPdfLinked(file)),
+						);
+					}
 					return;
 				}
 				if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'pdf') return;
@@ -441,14 +461,67 @@ export default class LuminPlugin extends Plugin {
 		return sortForExport(out);
 	}
 
-	/** Export several notes, from a folder or a selection in the file explorer. */
-	exportPdfMany(files: TFile[], sourceName: string | null): void {
+	/**
+	 * The notes, canvases and bases a note links to or embeds in its text, from
+	 * Obsidian's metadata cache. Links in its properties, to headings in the note
+	 * itself, and to other kinds of files are left out.
+	 */
+	private linkedNotes(file: TFile): NoteRef[] {
+		const cache = this.app.metadataCache.getFileCache(file);
+		const out: NoteRef[] = [];
+		const add = (link: string, offset: number, embed: boolean): void => {
+			const path = getLinkpath(link);
+			if (path === '') return;
+			const dest = this.app.metadataCache.getFirstLinkpathDest(path, file.path);
+			if (dest ? isExportable(dest) : !/\.[a-z0-9]{2,5}$/i.test(path)) out.push({ path: dest?.path ?? null, offset, embed });
+		};
+		for (const l of cache?.links ?? []) add(l.link, l.position.start.offset, false);
+		for (const e of cache?.embeds ?? []) add(e.link, e.position.start.offset, true);
+		return out;
+	}
+
+	private filesOf(paths: readonly string[]): TFile[] {
+		return paths.map((p) => this.app.vault.getFileByPath(p)).filter((f): f is TFile => f !== null);
+	}
+
+	/** The folder's notes in the order of its index note, when it has one that links to them. */
+	private folderOrder(folder: TFolder, notes: readonly TFile[]): BatchSource {
+		const paths = notes.map((f) => f.path);
+		const path = folderIndexNote(folder.isRoot() ? { path: '', name: this.app.vault.getName() } : folder, paths);
+		const index = path === null ? null : this.app.vault.getFileByPath(path);
+		const order = index ? orderByIndex(paths, index.path, this.linkedNotes(index)) : null;
+		return index && order ? { byIndex: { name: index.basename, files: this.filesOf(order) } } : {};
+	}
+
+	/** Export an index note and the notes it links to, as one PDF or one each. */
+	exportPdfLinked(file: TFile): void {
+		const refs = this.linkedNotes(file);
+		const notes = (withIndex: boolean): TFile[] => this.filesOf(compiledNotes(file.path, refs, withIndex));
+		if (notes(false).length === 0) {
+			new Notice(TEXT.notices.noLinkedNotes);
+			return;
+		}
+		this.exportPdfMany(notes(true), file.basename, { index: { file, notes, missing: missingLinks(refs) } });
+	}
+
+	/** A record made from an index note, with the notes the index links to now. Any other record as it is. */
+	private withCurrentLinks(link: ExportLink): ExportLink {
+		const index = link.index === undefined ? null : this.app.vault.getFileByPath(link.index);
+		if (!index) return link;
+		const notes = compiledNotes(index.path, this.linkedNotes(index), link.withIndex !== false);
+		if (notes.length > MAX_BATCH_NOTES) throw new Error(TEXT.batch.tooMany(notes.length, MAX_BATCH_NOTES));
+		return notes.length === 0 ? link : { ...link, notes };
+	}
+
+	/** Export several notes, from a folder, an index note or a selection in the file explorer. */
+	exportPdfMany(files: TFile[], sourceName: string | null, source: BatchSource = {}): void {
 		new BatchExportModal(this.app, files, sourceName, this.pdfExporter(), {
 			optionsFor: (f) => this.exportOptionsFor(f).options,
 			lastOptions: () => this.settings.exportOptions,
 			exportFolder: this.settings.exportFolder,
-			onDone: (saved, mode, failed, imagesLeftOut) => {
+			onDone: (saved, mode, failed, imagesLeftOut, longPageTooLong) => {
 				this.noticeLeftOut(imagesLeftOut);
+				if (longPageTooLong) this.noticeLongPage(false);
 				// One combined PDF is handled like any other export: logged, opened, and offered for upload.
 				if (mode === 'combined' && saved.length === 1 && failed.length === 0) {
 					this.exported(saved[0]!.pdf, saved[0]);
@@ -463,7 +536,7 @@ export default class LuminPlugin extends Plugin {
 				const problems = failed.length ? TEXT.notices.couldNotExport(failed.length, `${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '…' : ''}`) : '';
 				new Notice(paths.length === 0 && failed.length === 0 ? TEXT.notices.exportStopped : `${done}${problems}`, failed.length ? 0 : undefined);
 			},
-		}).open();
+		}, source).open();
 	}
 
 	/** Export without the window: the last options (and the note's own properties), the note's name, the export folder. */
@@ -486,6 +559,7 @@ export default class LuminPlugin extends Plugin {
 				onImagesLeftOut: (count) => {
 					imagesLeftOut = count;
 				},
+				onLongPage: (fits) => this.noticeLongPage(fits),
 			});
 			if (stopped) throw new ExportStoppedError();
 			const path = await exporter.save(file, bytes, { folder: this.settings.exportFolder });
@@ -531,8 +605,9 @@ export default class LuminPlugin extends Plugin {
 	 * and their current `pdf_` properties, saved next to it as a new copy.
 	 */
 	async exportAgain(pdfPath: string): Promise<void> {
-		const link = linkFor(this.settings.exports, pdfPath);
-		if (!link) throw new Error(TEXT.notices.noRecord);
+		const stored = linkFor(this.settings.exports, pdfPath);
+		if (!stored) throw new Error(TEXT.notices.noRecord);
+		const link = this.withCurrentLinks(stored);
 		const plan = againPlan(link, (p) => this.app.vault.getFileByPath(p) !== null);
 		const files = plan.notes.map((p) => this.app.vault.getFileByPath(p)).filter((f): f is TFile => f !== null);
 		const exporter = this.pdfExporter();
@@ -554,13 +629,22 @@ export default class LuminPlugin extends Plugin {
 			const onImagesLeftOut = (count: number): void => {
 				imagesLeftOut = count;
 			};
-			if (link.notes.length === 1) {
+			const onLongPage = (fits: boolean): void => this.noticeLongPage(fits);
+			if (link.notes.length === 1 && link.index === undefined) {
 				const file = files[0]!;
 				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
 				options = optionsForNote(fm, link.options, this.settings.exportPresets).options;
-				bytes = await exporter.build(file, options, { stopped: () => stopped, onImagesLeftOut });
+				bytes = await exporter.build(file, options, { stopped: () => stopped, onImagesLeftOut, onLongPage });
 			} else {
-				bytes = await exporter.buildCombined(files, options, plan.name, { headingPerNote: link.headingPerNote ?? true, stopped: () => stopped, onImagesLeftOut });
+				const main = link.index === undefined ? null : this.app.vault.getFileByPath(link.index);
+				if (main) options = { ...optionsForNote(this.app.metadataCache.getFileCache(main)?.frontmatter, link.options, this.settings.exportPresets).options, toc: link.options.toc };
+				bytes = await exporter.buildCombined(files, options, plan.name, {
+					headingPerNote: link.headingPerNote ?? true,
+					stopped: () => stopped,
+					onImagesLeftOut,
+					onLongPage,
+					...(main ? { main } : {}),
+				});
 			}
 			if (stopped || !bytes) throw new ExportStoppedError();
 			const path = await exporter.saveAs(plan.folder, plan.name, bytes);
@@ -581,6 +665,11 @@ export default class LuminPlugin extends Plugin {
 	private noticeLeftOut(imagesLeftOut: number): void {
 		const text = leftOutNotice(imagesLeftOut);
 		if (text) new Notice(text, 0);
+	}
+
+	/** Says when a PDF asked for on one long page has normal pages instead. */
+	private noticeLongPage(fits: boolean): void {
+		if (!fits) new Notice(TEXT.notices.longPageTooLong);
 	}
 
 	/** Remembers which notes a saved PDF came from. */

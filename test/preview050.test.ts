@@ -43,6 +43,7 @@ const OTHER: { [K in keyof ExportOptions]: ExportOptions[K] } = {
 	sheetLayout: 'booklet',
 	propertiesStyle: 'yaml',
 	propertyNames: 'client',
+	longPage: true,
 };
 
 /** Options that change the Markdown only while the properties are printed, so they are compared with properties on. */

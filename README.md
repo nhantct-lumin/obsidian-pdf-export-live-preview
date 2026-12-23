@@ -45,6 +45,8 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Code blocks** — wrap long lines or shrink them to fit, and number the lines.
 - **Accessible PDFs** — tagged for screen readers, with image descriptions, the note's language and right-to-left text.
 - **Several notes at once** — export a folder or a selection of notes to one PDF each, or to one PDF with all of them.
+- **Documents from an index note** — one PDF of a note and the notes it links to, in the order of the links.
+- **One long page** — the whole note on a single page, for reading on screen.
 - **Presets and note properties** — save options under a name, or let a note set its own with properties such as `pdf_preset`.
 - **In your language** — English and Vietnamese, following Obsidian's language setting.
 - **Never overwrites** — the PDF is saved next to the note or in your export folder; if the name is taken, a number is added.
@@ -100,6 +102,10 @@ gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview
 
 **Export several notes.** Right-click a folder and choose **Export folder to PDF**, or select notes in the file explorer and choose **Export N notes to PDF**. Make one PDF per note (each with its own `pdf_` properties) or one PDF with all of them, in file order, each note on a new page, with a table of contents if you like. You can stop between notes.
 
+**Export an index note.** Run **Export note and linked notes to PDF**, or right-click the note. The PDF has the note and the notes it links to, each once, in the order of the links. Only links in the note's text count, not links inside the linked notes or in properties. The title page, the PDF's details and `{{prop:name}}` come from the index note. Turn off **Start with this note** to leave the index itself out. **Export again** follows the links the note has by then.
+
+**Order a folder.** When a folder has an index note (named after the folder, `index`, `_index` or `README`) that links to its notes, **Export folder to PDF** can follow that order: choose it under **Order**.
+
 **Images.** Images stored in the vault are included. Give one a description for screen readers with `![[chart.png|Sales by region, 2026]]`. Images from the web are left out and shown as `[Image not included]`, because exporting doesn't use the network. To include them, turn on **Images from the web** in settings: the export then downloads them from their sites. Videos and other web content are always left out. To make a PDF lighter, set **Images** in the **Document** tab to **High, for printing** or **Small, for reading on screen**: large images are made smaller, and the images in your vault don't change.
 
 **Add PDFs at the end.** List PDFs from your vault in the note's `pdf_appendix` property, such as `[[Terms.pdf]]`. Their pages are added after the note's, each with a bookmark, in the order listed. The export window's status line says how many were added.
@@ -140,6 +146,7 @@ The options in the export window, by tab. Your last choices are saved and presel
 | Paper size | A4, Letter, Legal, A5 or A3. Default A4. |
 | Orientation | Portrait or landscape. Default portrait. |
 | Pages per sheet | One page per sheet, two pages per sheet, or a booklet. Default one. |
+| One long page | The whole note on one page as wide as the paper, for reading on screen, without page breaks, header, footer or page numbers. A watermark shows once, in the middle. A note longer than about 5 metres gets normal pages, and the window says so. **Print** always uses normal pages. Default off. |
 | Margins | Normal, narrow, wide or custom. Default normal. |
 | Custom margins | Top, right, bottom and left, 0 to 50 mm. |
 | Watermark | Text printed large and faint across every page, such as "Draft". Default none. |
@@ -221,6 +228,7 @@ A note can carry its own export options. They're applied when that note is expor
 | `pdf_heading_numbers` | `true` or `false` |
 | `pdf_captions` | `true` or `false` |
 | `pdf_images` | `original`, `print` or `screen` |
+| `pdf_long_page` | `true` for one long page |
 | `pdf_layout` | `single`, `two-up` or `booklet` |
 | `pdf_appendix` | A PDF in the vault, such as `[[Terms.pdf]]`, or a list of them, added after the note's pages |
 
@@ -266,6 +274,7 @@ Open **Settings → PDF Export with Live Preview**.
 | Command | Does |
 |---------|------|
 | Export note to PDF | Open the export window for the active note (desktop only) |
+| Export note and linked notes to PDF | Make one PDF of the active note and the notes it links to (desktop only) |
 | Export selection to PDF | Open the export window for the selected text (desktop only) |
 | Export note to PDF with last options | Export the active note without the window (desktop only) |
 | Open panel | Show the PDF panel |
