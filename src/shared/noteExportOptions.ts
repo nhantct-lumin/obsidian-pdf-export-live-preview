@@ -54,6 +54,7 @@ export const NOTE_PROPS = {
 	images: 'pdf_images',
 	layout: 'pdf_layout',
 	properties: 'pdf_properties',
+	longPage: 'pdf_long_page',
 	/** Not an export option: PDFs from the vault added after the note's pages. */
 	appendix: 'pdf_appendix',
 } as const;
@@ -186,6 +187,7 @@ export function optionsForNote(
 	set(NOTE_PROPS.title, readBool(fm[NOTE_PROPS.title]), (titleFromFileName) => ({ titleFromFileName }));
 	set(NOTE_PROPS.hideProperties, readBool(fm[NOTE_PROPS.hideProperties]), (hideFrontmatter) => ({ hideFrontmatter }));
 	set(NOTE_PROPS.properties, readPropertiesChoice(fm[NOTE_PROPS.properties]), (choice) => choice);
+	set(NOTE_PROPS.longPage, readBool(fm[NOTE_PROPS.longPage]), (longPage) => ({ longPage }));
 	set(NOTE_PROPS.breakBeforeH1, readBool(fm[NOTE_PROPS.breakBeforeH1]), (breakBeforeH1) => ({ breakBeforeH1 }));
 	set(NOTE_PROPS.bookmarks, readBool(fm[NOTE_PROPS.bookmarks]), (outline) => ({ outline }));
 	set(NOTE_PROPS.titlePage, readBool(fm[NOTE_PROPS.titlePage]), (titlePage) => ({ titlePage }));

@@ -35,6 +35,17 @@ export function zoomScale(zoom: Zoom, pages: readonly Size[], view: Size): numbe
 	return clamp(Math.min(byWidth, view.height / tallest));
 }
 
+/** The largest preview canvas: a long page at a high zoom would pass what the browser can draw, and show blank. */
+const MAX_CANVAS_SIDE = 32_000;
+const MAX_CANVAS_AREA = 64_000_000;
+
+/** Canvas pixels per CSS pixel: the screen's own ratio, or less when the canvas would be too large. */
+export function canvasRatio(page: Size, screenRatio: number): number {
+	const { width, height } = page;
+	if (width <= 0 || height <= 0) return screenRatio;
+	return Math.min(screenRatio, MAX_CANVAS_SIDE / Math.max(width, height), Math.sqrt(MAX_CANVAS_AREA / (width * height)));
+}
+
 /** A scale as the percentage shown to the reader, rounded. */
 export function zoomPercent(scale: number): number {
 	return Math.round((scale / PX_PER_PT) * 100);

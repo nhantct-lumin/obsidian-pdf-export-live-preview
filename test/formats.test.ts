@@ -19,6 +19,7 @@ describe('stable formats', () => {
 		expect(ids).toEqual([
 			'open-panel',
 			'export-to-pdf',
+			'export-linked-to-pdf',
 			'export-selection-to-pdf',
 			'export-to-pdf-last-options',
 			'connect-account',
@@ -94,6 +95,7 @@ describe('stable formats', () => {
 				'pdf_images',
 				'pdf_layout',
 				'pdf_properties',
+				'pdf_long_page',
 				'pdf_appendix',
 			].sort(),
 		);
@@ -166,6 +168,7 @@ describe('stable formats', () => {
 			'sheetLayout',
 			'propertiesStyle',
 			'propertyNames',
+			'longPage',
 		]);
 	});
 

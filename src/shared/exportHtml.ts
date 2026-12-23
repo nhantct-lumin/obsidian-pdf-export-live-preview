@@ -8,6 +8,7 @@ import { LONG_DOCUMENT_CSS } from './longDocuments';
 import { BASE_CSS } from './baseDocument';
 import { CANVAS_CSS } from './canvasDocument';
 import { PROPERTIES_CSS } from './noteProperties';
+import { longPageCss } from './longPage';
 
 export { escapeHtml };
 
@@ -270,7 +271,7 @@ ${BASE_CSS}
 ${PROPERTIES_CSS}
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
-${documentCss(o, s)}`;
+${documentCss(o, s)}${ctx.longPageMm === undefined ? '' : `\n${longPageCss(COVER_CLASS)}`}`;
 }
 
 /**
@@ -480,6 +481,8 @@ export interface PrintContext {
 	webImages?: boolean;
 	/** The note's properties as text, by lower-case name, for `{{prop:name}}`. */
 	properties?: Readonly<Record<string, string>>;
+	/** One long page of this height in mm, instead of the paper's (see longPage.ts). */
+	longPageMm?: number;
 }
 
 /** A date as `2026-12-04`, in local time. */
@@ -542,9 +545,13 @@ export function pageCss(o: ExportOptions, ctx: PrintContext = {}): string {
 	const boxes = BOXES.filter((b) => full[b])
 		.map((b) => `@${b} { content: ${full[b]!}; ${MARGIN_BOX_STYLE} }`)
 		.join(' ');
+	const look = watermarkLook(o, ctx.watermarkImage);
+	if (ctx.longPageMm !== undefined) {
+		const long = { width: paperOf(o).width, height: ctx.longPageMm };
+		return `@page { size: ${long.width}mm ${long.height}mm; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;${watermarkBox(look, long, m)} }`;
+	}
 	const size = o.pageSize;
 	const none = BOXES.map((b) => `@${b} { content: none; }`).join(' ');
-	const look = watermarkLook(o, ctx.watermarkImage);
 	const paper = paperOf(o);
 	const turned = (landscape: boolean): { width: number; height: number } => paperOf({ pageSize: size, landscape });
 	// Named pages take the default page's watermark; only a page of another shape needs its own.

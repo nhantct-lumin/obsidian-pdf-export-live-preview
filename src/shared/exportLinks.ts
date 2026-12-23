@@ -23,6 +23,10 @@ export interface ExportLink {
 	selection?: boolean;
 	/** A combined PDF: whether each note started with its name as a heading. */
 	headingPerNote?: boolean;
+	/** Made from an index note: its path. **Export again** follows the links the note has then. */
+	index?: string;
+	/** Made from an index note: whether the note itself is in the PDF. */
+	withIndex?: boolean;
 }
 
 /** What an export hands over to be remembered; `at` is added when it is stored. */
@@ -60,9 +64,10 @@ export function renameInExportLinks(links: readonly ExportLink[], from: string, 
 	const next = links.map((l) => {
 		const pdf = under(l.pdf, from) ? moved(l.pdf, from, to) : l.pdf;
 		const notes = l.notes.map((n) => (under(n, from) ? moved(n, from, to) : n));
-		if (pdf === l.pdf && notes.every((n, i) => n === l.notes[i])) return l;
+		const index = l.index !== undefined && under(l.index, from) ? moved(l.index, from, to) : l.index;
+		if (pdf === l.pdf && index === l.index && notes.every((n, i) => n === l.notes[i])) return l;
 		changed = true;
-		return { ...l, pdf, notes };
+		return { ...l, pdf, notes, ...(index === undefined ? {} : { index }) };
 	});
 	return changed ? next : null;
 }
@@ -105,6 +110,7 @@ export function sanitizeExportLinks(raw: unknown): ExportLink[] {
 		const notes = Array.isArray(r.notes) ? r.notes.map(cleanPath).filter((n): n is string => n !== null).slice(0, MAX_NOTES) : [];
 		if (notes.length === 0) continue;
 		seen.add(pdf);
+		const index = cleanPath(r.index);
 		out.push({
 			pdf,
 			notes,
@@ -113,6 +119,7 @@ export function sanitizeExportLinks(raw: unknown): ExportLink[] {
 			at: r.at,
 			...(r.selection === true ? { selection: true } : {}),
 			...(typeof r.headingPerNote === 'boolean' ? { headingPerNote: r.headingPerNote } : {}),
+			...(index === null ? {} : { index, withIndex: r.withIndex !== false }),
 		});
 	}
 	return out.slice(0, MAX_EXPORT_LINKS);
@@ -121,7 +128,7 @@ export function sanitizeExportLinks(raw: unknown): ExportLink[] {
 /** "Plan", or "3 notes" for a combined PDF. */
 export function sourceLabel(link: ExportLink): string {
 	if (link.notes.length === 1) return basename(link.notes[0]!).replace(/\.(md|canvas|base)$/i, '');
-	return `${link.notes.length} notes`;
+	return TEXT.panelLines.notes(link.notes.length);
 }
 
 export function canExportAgain(link: ExportLink | null): link is ExportLink {

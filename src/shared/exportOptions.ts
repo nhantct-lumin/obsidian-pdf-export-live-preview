@@ -107,6 +107,8 @@ export interface ExportOptions {
 	propertiesStyle: PropertiesStyle;
 	/** For the table: the property names to print, separated by commas, in that order. Empty prints all. */
 	propertyNames: string;
+	/** The whole document on one long page, as wide as the paper. Too long for one page: normal pages. */
+	longPage: boolean;
 }
 
 /**
@@ -197,6 +199,7 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	sheetLayout: 'single',
 	propertiesStyle: 'table',
 	propertyNames: '',
+	longPage: false,
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -281,6 +284,7 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		sheetLayout: choice(r.sheetLayout, SHEET_LAYOUTS, d.sheetLayout),
 		propertiesStyle: choice(r.propertiesStyle, PROPERTIES_STYLES, d.propertiesStyle),
 		propertyNames: text(r.propertyNames, d.propertyNames, 500).replace(/\s+/g, ' ').trim(),
+		longPage: bool(r.longPage, d.longPage),
 	};
 }
 
