@@ -17,11 +17,11 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `askUploadAfterExport` | 0.2.0 | Offer an upload after an export |
 | `exportFolder`, `openAfterExport` | 0.3.0 | Where PDFs are saved, and whether they open |
 | `webImages` | 1.5.0 | Whether exports may show images from the web (off by default) |
-| `exportOptions` | 0.1.0 | The last export options. Fields were added in 0.2.0, 0.3.0, 0.4.0, 0.6.0, 1.1.0, 1.3.0, 1.5.0 and 1.6.0; a missing one takes its default |
+| `exportOptions` | 0.1.0 | The last export options. Fields were added in 0.2.0, 0.3.0, 0.4.0, 0.6.0, 1.1.0, 1.3.0, 1.5.0, 1.6.0 and 1.7.0; a missing one takes its default |
 | `exportCss` | 0.3.0 | Custom CSS, up to 20,000 characters |
 | `exportPresets` | 0.3.0 | Up to 20 presets: `{ name, options }` |
 | `activity` | 0.1.0 | The Activity log, up to 200 entries: `{ at, kind, path, detail? }`. Never holds signer details |
-| `exports` | 0.7.0 | Which notes each exported PDF came from, up to 200: `{ pdf, notes, options, name, at, selection?, headingPerNote? }`, with only the options that differ from the defaults |
+| `exports` | 0.7.0 | Which notes each exported PDF came from, up to 200: `{ pdf, notes, options, name, at, selection?, headingPerNote?, index?, withIndex? }`, with only the options that differ from the defaults. `index` and `withIndex` (1.7.0): the index note it was made from, and whether that note is in the PDF |
 
 **Migrations.** `migrateSettings` in `src/settings.ts` brings older data up to `SETTINGS_VERSION`, one step at a time. A field that is renamed, removed or changes meaning needs a new version and a step; a new field with a default doesn't. Each step must also accept data that already has the newer fields, because a downgrade followed by an upgrade produces it.
 
@@ -44,6 +44,7 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `pdf_form_fields` | Fillable fields |
 | `pdf_heading_numbers`, `pdf_captions` | Numbered headings; captions and references |
 | `pdf_images`, `pdf_layout` | Image size; pages per sheet |
+| `pdf_long_page` | 1.7.0: the whole note on one long page |
 | `pdf_appendix` | PDFs from the vault added after the note's pages: a link or a list of links |
 
 The values each `pdf_` property accepts are in the README ("Options in a note's properties").
@@ -72,7 +73,7 @@ What the main properties mean: the README, under "Tracking notes". `lumin_url` o
 
 Hotkeys are saved against these IDs, so they don't change. Obsidian adds the plugin ID in front (`pdf-export-live-preview:`).
 
-`open-panel`, `export-to-pdf`, `export-selection-to-pdf`, `export-to-pdf-last-options`, `connect-account`, `disconnect-account`, `share-to-workspace`, `open-in-lumin`, `send-for-signature`, `cancel-signature-request`, `refresh-status`, `download-signed-copy`.
+`open-panel`, `export-to-pdf`, `export-linked-to-pdf` (1.7.0), `export-selection-to-pdf`, `export-to-pdf-last-options`, `connect-account`, `disconnect-account`, `share-to-workspace`, `open-in-lumin`, `send-for-signature`, `cancel-signature-request`, `refresh-status`, `download-signed-copy`.
 
 The signing commands exist only while signing is switched on (it is off in this version), and keep their IDs for when it is.
 
