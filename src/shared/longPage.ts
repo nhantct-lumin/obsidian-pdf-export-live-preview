@@ -23,7 +23,7 @@ export const LONG_PAGE_SLACK_MM = [2, 20] as const;
 
 /** The options for one long page: nothing that belongs to separate pages. */
 export function longPageOptions(o: ExportOptions): ExportOptions {
-	return { ...o, headerText: '', footerText: '', pageNumbers: false, tocPageNumbers: false, sheetLayout: 'single' };
+	return { ...o, headerText: '', headerImage: '', footerText: '', pageNumbers: false, tocPageNumbers: false, sheetLayout: 'single' };
 }
 
 /** The page's height in mm for content this many points high. At least the paper's own height. */

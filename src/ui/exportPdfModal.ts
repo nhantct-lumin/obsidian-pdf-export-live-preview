@@ -37,6 +37,8 @@ import { sizeNotes } from '../shared/imageBudget';
 import { IMAGE_QUALITIES, IMAGE_QUALITY_LABELS, type ImageQuality } from '../shared/imageQuality';
 import { SHEET_LAYOUTS, SHEET_LAYOUT_LABELS, type SheetLayout } from '../shared/sheetLayout';
 import type { PropertiesStyle } from '../shared/noteProperties';
+import { HEADER_IMAGE_PAGES, type HeaderImagePages } from '../shared/headerImage';
+import { MAX_FONT_NAME, TEXT_ALIGNS, type TextAlign, snippetChoices } from '../shared/look';
 import { type CaptionProblems, captionNotes } from '../shared/longDocuments';
 import { MAX_EXPORT_NAME_LENGTH, exportFileName } from '../shared/paths';
 import { type PageBox, pagesToDraw, scrollAnchor, scrollTopFor } from '../shared/previewScroll';
@@ -79,6 +81,11 @@ const TABS: ReadonlyArray<readonly [TabId, string]> = [
 	['doc', TEXT.exportWindow.tab.doc],
 	['marks', TEXT.exportWindow.tab.marks],
 ];
+
+/** The choices offered; a note's property can set any number between the limits. */
+const LINE_HEIGHTS = [1, 1.15, 1.35, 1.5, 1.75, 2];
+const PARAGRAPH_GAPS = [0, 0.25, 0.5, 0.75, 1, 1.5, 2];
+const PARAGRAPH_INDENTS = [0, 1, 1.5, 2, 3];
 
 const PREVIEW_DELAY_MS = 400;
 /** How long the preview waits after the window is resized before fitting the pages again. */
@@ -512,6 +519,73 @@ export class ExportPdfModal extends Modal {
 				.setValue(o.fontSize)
 				.onChange((v) => this.change({ fontSize: v })),
 		);
+		const font = (name: string, desc: string, key: 'bodyFont' | 'headingFont' | 'codeFont'): void => {
+			new Setting(el)
+				.setName(name)
+				.setDesc(desc)
+				.addText((t) => {
+					t.inputEl.maxLength = MAX_FONT_NAME;
+					t.setPlaceholder(TEXT.exportOptions.fontOfStyle).setValue(o[key]);
+					// Used when the field is left, so a half-typed path isn't looked for.
+					t.inputEl.addEventListener('change', () => {
+						this.change({ [key]: t.getValue() });
+						t.setValue(this.opts[key]);
+					});
+				});
+		};
+		font(TEXT.exportOptions.bodyFont, TEXT.exportOptions.bodyFontDesc, 'bodyFont');
+		font(TEXT.exportOptions.headingFont, '', 'headingFont');
+		font(TEXT.exportOptions.codeFont, '', 'codeFont');
+
+		new Setting(el).setName(TEXT.exportOptions.paragraphs).setHeading();
+		new Setting(el).setName(TEXT.exportOptions.textAlign).addDropdown((d) => {
+			for (const a of TEXT_ALIGNS) d.addOption(a, TEXT.labels.textAlign[a]);
+			d.setValue(o.textAlign).onChange((v) => this.change({ textAlign: v as TextAlign }));
+		});
+		/** A number to pick from a list, with the current one added when it isn't in it. `''` is the style's own. */
+		const numbers = (d: DropdownComponent, list: readonly number[], current: number | null, label: (n: number) => string): DropdownComponent => {
+			const all = current === null || list.includes(current) ? list : [...list, current].sort((a, b) => a - b);
+			for (const n of all) d.addOption(String(n), label(n));
+			return d.setValue(current === null ? '' : String(current));
+		};
+		new Setting(el).setName(TEXT.exportOptions.lineHeight).addDropdown((d) => {
+			d.addOption('', TEXT.exportOptions.ofStyle);
+			numbers(d, LINE_HEIGHTS, o.lineHeight, String).onChange((v) => this.change({ lineHeight: v === '' ? null : Number(v) }));
+		});
+		new Setting(el).setName(TEXT.exportOptions.paragraphGap).addDropdown((d) => {
+			d.addOption('', TEXT.exportOptions.ofStyle);
+			numbers(d, PARAGRAPH_GAPS, o.paragraphGap, (n) => (n === 0 ? TEXT.exportOptions.none : TEXT.exportOptions.lines(n))).onChange((v) => this.change({ paragraphGap: v === '' ? null : Number(v) }));
+		});
+		new Setting(el)
+			.setName(TEXT.exportOptions.paragraphIndent)
+			.setDesc(TEXT.exportOptions.paragraphIndentDesc)
+			.addDropdown((d) =>
+				numbers(d, PARAGRAPH_INDENTS, o.paragraphIndent, (n) => (n === 0 ? TEXT.exportOptions.noIndent : TEXT.exportOptions.letters(n))).onChange((v) => this.change({ paragraphIndent: Number(v) })),
+			);
+		const headingColour = new Setting(el).setName(TEXT.exportOptions.headingColour);
+		headingColour.addColorPicker((c) => {
+			c.setValue(o.headingColor || '#000000').onChange((v) => this.change({ headingColor: v }));
+			headingColour.addExtraButton((b) =>
+				b
+					.setIcon('rotate-ccw')
+					.setTooltip(TEXT.exportOptions.headingColourReset)
+					.onClick(() => {
+						c.setValue('#000000');
+						this.change({ headingColor: '' });
+					}),
+			);
+		});
+		new Setting(el)
+			.setName(TEXT.exportOptions.calloutColours)
+			.setDesc(TEXT.exportOptions.calloutColoursDesc)
+			.addText((t) =>
+				t
+					.setPlaceholder('note: #2f5bd3, tip: #00aa77')
+					.setValue(o.calloutColors)
+					.onChange((v) => this.change({ calloutColors: v })),
+			);
+
+		new Setting(el).setName(TEXT.exportOptions.content).setHeading();
 		new Setting(el)
 			.setName(TEXT.exportOptions.titleFromFileName)
 			.setDesc(TEXT.exportOptions.titleFromFileNameDesc)
@@ -545,6 +619,7 @@ export class ExportPdfModal extends Modal {
 			.setName(TEXT.exportOptions.codeLineNumbers)
 			.setDesc(TEXT.exportOptions.codeLineNumbersDesc)
 			.addToggle((t) => t.setValue(o.codeLineNumbers).onChange((v) => this.change({ codeLineNumbers: v })));
+		void this.renderSnippets(el.createDiv());
 
 		el = panels.doc;
 		new Setting(el)
@@ -617,6 +692,34 @@ export class ExportPdfModal extends Modal {
 					.onChange((v) => this.change({ headerText: v })),
 			);
 		position(TEXT.exportOptions.headerPosition, 'headerAlign');
+		// Position and pages show once there is an image.
+		const imageRows: Setting[] = [];
+		const showImageRows = (): void => {
+			for (const r of imageRows) r.settingEl.toggle(this.opts.headerImage !== '');
+		};
+		new Setting(el)
+			.setName(TEXT.exportOptions.headerImage)
+			.setDesc(TEXT.exportOptions.headerImageDesc)
+			.addText((t) => {
+				t.inputEl.maxLength = MAX_WATERMARK_IMAGE_PATH;
+				t.setPlaceholder(TEXT.exportOptions.none).setValue(o.headerImage);
+				t.inputEl.addEventListener('change', () => {
+					this.change({ headerImage: t.getValue() });
+					t.setValue(this.opts.headerImage);
+					showImageRows();
+				});
+			});
+		imageRows.push(
+			new Setting(el).setName(TEXT.exportOptions.headerImagePosition).addDropdown((d) => {
+				for (const a of ALIGNMENTS) d.addOption(a, ALIGNMENT_LABELS[a]);
+				d.setValue(o.headerImageAlign).onChange((v) => this.change({ headerImageAlign: v as Alignment }));
+			}),
+			new Setting(el).setName(TEXT.exportOptions.headerImagePages).addDropdown((d) => {
+				for (const p of HEADER_IMAGE_PAGES) d.addOption(p, TEXT.labels.headerImagePages[p]);
+				d.setValue(o.headerImagePages).onChange((v) => this.change({ headerImagePages: v as HeaderImagePages }));
+			}),
+		);
+		showImageRows();
 		new Setting(el).setName(TEXT.exportOptions.footer).addText((t) =>
 			t
 				.setPlaceholder(TEXT.exportOptions.none)
@@ -643,6 +746,32 @@ export class ExportPdfModal extends Modal {
 				for (const s of PAGE_NUMBER_STARTS) d.addOption(s, PAGE_NUMBER_START_LABELS[s]);
 				d.setValue(o.pageNumbersFrom).onChange((v) => this.change({ pageNumbersFrom: v as PageNumberStart }));
 			});
+	}
+
+	/** A toggle for each CSS snippet in the vault, and for chosen ones that are gone, so they can be turned off. */
+	private async renderSnippets(el: HTMLElement): Promise<void> {
+		new Setting(el).setName(TEXT.exportOptions.snippets).setDesc(TEXT.exportOptions.snippetsDesc).setHeading();
+		let found: string[] = [];
+		let note = TEXT.exportOptions.snippetsNone as string;
+		try {
+			found = await this.exporter.snippetNames();
+		} catch {
+			note = TEXT.exportOptions.snippetsFailed;
+		}
+		if (this.closed) return;
+		const choices = snippetChoices(found, this.opts.cssSnippets);
+		if (found.length === 0) el.createEl('p', { cls: 'setting-item-description', text: note });
+		for (const { name, missing } of choices) {
+			new Setting(el)
+				.setName(name)
+				.setDesc(missing ? TEXT.exportOptions.snippetMissing : '')
+				.addToggle((t) =>
+					t.setValue(this.opts.cssSnippets.includes(name)).onChange((on) => {
+						const others = this.opts.cssSnippets.filter((n) => n !== name);
+						this.change({ cssSnippets: on ? [...others, name] : others });
+					}),
+				);
+		}
 	}
 
 	private schedulePreview(delay: number): void {

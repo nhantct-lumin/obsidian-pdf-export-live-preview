@@ -2,6 +2,21 @@ import { TEXT } from './text';
 import { IMAGE_QUALITIES, type ImageQuality } from './imageQuality';
 import { SHEET_LAYOUTS, type SheetLayout } from './sheetLayout';
 import { PROPERTIES_STYLES, type PropertiesStyle } from './noteProperties';
+import { HEADER_IMAGE_PAGES, type HeaderImagePages } from './headerImage';
+import {
+	MAX_LINE_HEIGHT,
+	MAX_PARAGRAPH_GAP,
+	MAX_PARAGRAPH_INDENT,
+	MIN_LINE_HEIGHT,
+	TEXT_ALIGNS,
+	type TextAlign,
+	cleanCalloutColors,
+	cleanFont,
+	cleanSnippets,
+	hexColor,
+} from './look';
+
+export { hexColor };
 
 /**
  * Options for "Export to PDF". Pure data and validation, no Obsidian imports.
@@ -109,6 +124,32 @@ export interface ExportOptions {
 	propertyNames: string;
 	/** The whole document on one long page, as wide as the paper. Too long for one page: normal pages. */
 	longPage: boolean;
+	/** The body font: installed fonts by name, or a font file in the vault. Empty for the style's own. */
+	bodyFont: string;
+	/** The heading font, the same way. Empty for the style's own, or the body font when the style has one font. */
+	headingFont: string;
+	/** The font of code, the same way. */
+	codeFont: string;
+	/** How paragraphs line up. */
+	textAlign: TextAlign;
+	/** Line height, as a multiple of the font size. Null for the style's own. */
+	lineHeight: number | null;
+	/** Space between paragraphs, in em. Null for the style's own. */
+	paragraphGap: number | null;
+	/** Indent of the first line of a paragraph that follows another, in em. */
+	paragraphIndent: number;
+	/** The headings' colour, as `#rrggbb`. Empty for the style's own. */
+	headingColor: string;
+	/** Colours by callout type: `note: #2f5bd3, tip: #00aa77`. */
+	calloutColors: string;
+	/** CSS snippets from Obsidian's snippets folder, by file name without `.css`. */
+	cssSnippets: string[];
+	/** An image from the vault in the header, such as a logo. Empty for none. */
+	headerImage: string;
+	/** Where the header image sits in the top margin. */
+	headerImageAlign: Alignment;
+	/** Every page, or only the first. */
+	headerImagePages: HeaderImagePages;
 }
 
 /**
@@ -200,11 +241,29 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 	propertiesStyle: 'table',
 	propertyNames: '',
 	longPage: false,
+	bodyFont: '',
+	headingFont: '',
+	codeFont: '',
+	textAlign: 'style',
+	lineHeight: null,
+	paragraphGap: null,
+	paragraphIndent: 0,
+	headingColor: '',
+	calloutColors: '',
+	cssSnippets: [],
+	headerImage: '',
+	headerImageAlign: 'right',
+	headerImagePages: 'all',
 };
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
 	const v = typeof n === 'number' ? n : typeof n === 'string' && n.trim() !== '' ? Number(n) : NaN;
 	return Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v * 10) / 10)) : fallback;
+}
+
+/** A number from `min` to `max` with two decimals, or null when there is none. */
+function optional(v: unknown, min: number, max: number): number | null {
+	return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v * 100) / 100)) : null;
 }
 
 function text(v: unknown, fallback: string, max = 200): string {
@@ -221,15 +280,6 @@ function bool(v: unknown, fallback: boolean): boolean {
 
 function choice<T extends string>(v: unknown, choices: readonly T[], fallback: T): T {
 	return (choices as readonly unknown[]).includes(v) ? (v as T) : fallback;
-}
-
-/** A colour as `#rrggbb` in lower case (`#abc` is widened), or the fallback. */
-export function hexColor(v: unknown, fallback: string): string {
-	if (typeof v !== 'string') return fallback;
-	const t = v.trim().toLowerCase();
-	if (/^#[0-9a-f]{6}$/.test(t)) return t;
-	const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(t);
-	return short ? `#${short[1]!.repeat(2)}${short[2]!.repeat(2)}${short[3]!.repeat(2)}` : fallback;
 }
 
 /** A vault path as typed: trimmed, with forward slashes and no leading slash. */
@@ -285,6 +335,19 @@ export function sanitizeExportOptions(raw: unknown): ExportOptions {
 		propertiesStyle: choice(r.propertiesStyle, PROPERTIES_STYLES, d.propertiesStyle),
 		propertyNames: text(r.propertyNames, d.propertyNames, 500).replace(/\s+/g, ' ').trim(),
 		longPage: bool(r.longPage, d.longPage),
+		bodyFont: cleanFont(r.bodyFont),
+		headingFont: cleanFont(r.headingFont),
+		codeFont: cleanFont(r.codeFont),
+		textAlign: choice(r.textAlign, TEXT_ALIGNS, d.textAlign),
+		lineHeight: optional(r.lineHeight, MIN_LINE_HEIGHT, MAX_LINE_HEIGHT),
+		paragraphGap: optional(r.paragraphGap, 0, MAX_PARAGRAPH_GAP),
+		paragraphIndent: optional(r.paragraphIndent, 0, MAX_PARAGRAPH_INDENT) ?? d.paragraphIndent,
+		headingColor: hexColor(r.headingColor, d.headingColor),
+		calloutColors: cleanCalloutColors(r.calloutColors),
+		cssSnippets: cleanSnippets(r.cssSnippets),
+		headerImage: cleanVaultPath(r.headerImage),
+		headerImageAlign: align(r.headerImageAlign, d.headerImageAlign),
+		headerImagePages: choice(r.headerImagePages, HEADER_IMAGE_PAGES, d.headerImagePages),
 	};
 }
 
@@ -303,8 +366,9 @@ export function paperOf(o: Pick<ExportOptions, 'pageSize' | 'landscape'>): { wid
 	return o.landscape ? { width: p.height, height: p.width } : { ...p };
 }
 
+/** Whether the header needs room in the top margin. An image only on the title page doesn't: that page has no margins. */
 export function hasHeader(o: ExportOptions): boolean {
-	return o.headerText.trim() !== '';
+	return o.headerText.trim() !== '' || (o.headerImage !== '' && !(o.titlePage && o.headerImagePages === 'first'));
 }
 
 /** The watermark as printed: trimmed, or empty when there is none. */

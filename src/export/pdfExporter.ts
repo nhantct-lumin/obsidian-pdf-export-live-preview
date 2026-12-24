@@ -1,10 +1,13 @@
 import { TEXT } from '../shared/text';
-import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath, parseYaml } from 'obsidian';
+import { type App, type TFile, TFolder, arrayBufferToBase64, getLinkpath, normalizePath, parseYaml } from 'obsidian';
 import { type BodyLayout, type RenderedPart, type TitlePageInfo, assembleBody, frontOf, titlePageInfo } from '../shared/documentParts';
 import type { CaptionProblems } from '../shared/longDocuments';
 import { type PrintContext, buildDocument, localDate, printOptions } from '../shared/exportHtml';
 import { anchorHtml } from '../shared/longDocuments';
 import { END_ANCHOR, LONG_PAGE_SLACK_MM, MAX_LONG_PAGE_MM, START_ANCHOR, longPageHeight, longPageOptions } from '../shared/longPage';
+import type { HeaderImage } from '../shared/headerImage';
+import { FONT_ROLES, type FontRole, MAX_SNIPPET_CSS, fontFaceCss, fontFamily, fontNames, fontSiblings, isFontFile, snippetName, variableWeights } from '../shared/look';
+import { imageRatio } from './imageRatio';
 import { printerOptions } from '../shared/printing';
 import { prepareMarkdown } from '../shared/exportMarkdown';
 import { placeholderValues } from '../shared/noteProperties';
@@ -44,8 +47,11 @@ interface Source {
 /** How many levels of embeds inside embeds are checked for web content. */
 const MAX_EMBED_DEPTH = 5;
 
-/** The largest image file used as a watermark. */
+/** The largest image file used as a watermark or in the header. */
 export const MAX_WATERMARK_IMAGE_BYTES = 1024 * 1024;
+
+/** The largest font file put in a PDF. Fonts for Chinese, Japanese and Korean are this large. */
+export const MAX_FONT_BYTES = 25 * 1024 * 1024;
 
 /** The most PDF data appended to one export, all appendices together. */
 export const MAX_APPENDIX_BYTES = 200 * 1024 * 1024;
@@ -301,7 +307,11 @@ export class PdfExporter {
 		if (info.lang) ctx.lang = info.lang;
 		if (info.properties) ctx.properties = info.properties;
 		if (this.webImages()) ctx.webImages = true;
-		if (o.watermarkImage) ctx.watermarkImage = await this.watermarkImage(o.watermarkImage);
+		if (o.watermarkImage) ctx.watermarkImage = await this.imageUrl(o.watermarkImage, { missing: TEXT.errors.watermarkMissing, type: TEXT.errors.watermarkType, size: TEXT.errors.watermarkSize });
+		if (o.headerImage) ctx.headerImage = await this.headerImage(o.headerImage);
+		Object.assign(ctx, await this.fontsOf(o));
+		if (o.cssSnippets.length > 0) ctx.snippetCss = await this.snippetCss(o.cssSnippets);
+		stop();
 		const page = (layout: BodyLayout, total?: number): string => {
 			const body = assembleBody(parts, o, cover, layout);
 			problems = body.captionProblems;
@@ -399,13 +409,92 @@ export class PdfExporter {
 		return out;
 	}
 
-	/** The watermark image from the vault, as a data: URL. A path or a file name both work. */
-	private async watermarkImage(path: string): Promise<string> {
-		const file = this.app.vault.getFileByPath(path) ?? this.app.metadataCache.getFirstLinkpathDest(path, '');
-		if (!file) throw new Error(TEXT.errors.watermarkMissing(path));
+	/** A file from the vault, by its path or its name. */
+	private vaultFile(path: string): TFile | null {
+		return this.app.vault.getFileByPath(path) ?? this.app.metadataCache.getFirstLinkpathDest(path, '');
+	}
+
+	private async headerImage(path: string): Promise<HeaderImage> {
+		const url = await this.imageUrl(path, { missing: TEXT.errors.headerImageMissing, type: TEXT.errors.headerImageType, size: TEXT.errors.headerImageSize });
+		return { url, ratio: await imageRatio(url) };
+	}
+
+	/** The fonts the options name: installed ones by name, and files from the vault put in the page with their bold and italic. */
+	private async fontsOf(o: ExportOptions): Promise<Pick<PrintContext, 'fonts' | 'fontCss'>> {
+		const wanted: Record<FontRole, string> = { body: o.bodyFont, heading: o.headingFont, code: o.codeFont };
+		const fonts: Partial<Record<FontRole, string>> = {};
+		const css: string[] = [];
+		for (const role of FONT_ROLES) {
+			const font = wanted[role];
+			if (!isFontFile(font)) {
+				const names = fontNames(font);
+				if (names !== '') fonts[role] = names;
+				continue;
+			}
+			// The same file for two parts is put in the page once.
+			const same = FONT_ROLES.find((r) => r !== role && fonts[r] !== undefined && wanted[r] === font);
+			if (same) {
+				fonts[role] = fonts[same]!;
+				continue;
+			}
+			css.push(await this.fontFaces(role, font));
+			fonts[role] = `"${fontFamily(role)}"`;
+		}
+		return { fonts, ...(css.length > 0 ? { fontCss: css.join('\n') } : {}) };
+	}
+
+	private async fontFaces(role: FontRole, path: string): Promise<string> {
+		const file = this.vaultFile(path);
+		if (!file) throw new Error(TEXT.errors.fontMissing(path));
+		if (file.stat.size > MAX_FONT_BYTES) throw new Error(TEXT.errors.fontSize(file.path, formatBytes(MAX_FONT_BYTES)));
+		const data = await this.app.vault.readBinary(file);
+		const extension = file.extension.toLowerCase();
+		const weights = variableWeights(data);
+		const faces = [fontFaceCss(role, { weight: weights ?? '400', italic: false, extension, base64: arrayBufferToBase64(data) })];
+		const have = new Set<string>();
+		for (const s of fontSiblings(file.path)) {
+			const key = `${s.weight}${String(s.italic)}`;
+			if (have.has(key) || (weights && !s.italic)) continue;
+			const sibling = this.app.vault.getFileByPath(s.path);
+			if (!sibling || sibling.stat.size > MAX_FONT_BYTES) continue;
+			have.add(key);
+			faces.push(fontFaceCss(role, { weight: s.weight, italic: s.italic, extension, base64: arrayBufferToBase64(await this.app.vault.readBinary(sibling)) }));
+		}
+		return faces.join('\n');
+	}
+
+	/** Obsidian's snippets folder. */
+	private snippetsFolder(): string {
+		return normalizePath(`${this.app.vault.configDir}/snippets`);
+	}
+
+	/** The CSS snippets in the vault, by file name without `.css`, turned on in Obsidian or not. */
+	async snippetNames(): Promise<string[]> {
+		const folder = this.snippetsFolder();
+		if (!(await this.app.vault.adapter.exists(folder))) return [];
+		const { files } = await this.app.vault.adapter.list(folder);
+		return files.filter((f) => f.endsWith('.css')).map((f) => snippetName(f.slice(f.lastIndexOf('/') + 1))).filter((n) => n !== '');
+	}
+
+	private async snippetCss(names: readonly string[]): Promise<string> {
+		const parts: string[] = [];
+		for (const name of names) {
+			const path = `${this.snippetsFolder()}/${name}.css`;
+			if (!(await this.app.vault.adapter.exists(path))) throw new Error(TEXT.errors.snippetMissing(name));
+			parts.push(await this.app.vault.adapter.read(path));
+		}
+		const css = parts.join('\n');
+		if (css.length > MAX_SNIPPET_CSS) throw new Error(TEXT.errors.snippetsTooLarge);
+		return css;
+	}
+
+	/** An image from the vault as a data: URL. A path or a file name both work. `errors` says what is wrong with it. */
+	private async imageUrl(path: string, errors: Record<'missing' | 'type' | 'size', (path: string) => string>): Promise<string> {
+		const file = this.vaultFile(path);
+		if (!file) throw new Error(errors.missing(path));
 		const type = IMAGE_TYPES[file.extension.toLowerCase()];
-		if (!type) throw new Error(TEXT.errors.watermarkType(file.path));
-		if (file.stat.size > MAX_WATERMARK_IMAGE_BYTES) throw new Error(TEXT.errors.watermarkSize(file.path));
+		if (!type) throw new Error(errors.type(file.path));
+		if (file.stat.size > MAX_WATERMARK_IMAGE_BYTES) throw new Error(errors.size(file.path));
 		return `data:${type};base64,${arrayBufferToBase64(await this.app.vault.readBinary(file))}`;
 	}
 
