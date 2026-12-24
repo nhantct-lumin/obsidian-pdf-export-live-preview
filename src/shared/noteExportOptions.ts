@@ -4,6 +4,8 @@
  * note is exported; a value that isn't valid is ignored.
  */
 import {
+	ALIGNMENTS,
+	type Alignment,
 	CODE_WRAPS,
 	type CodeWrap,
 	EXPORT_STYLES,
@@ -21,6 +23,8 @@ import {
 import { type ExportPreset, findPreset } from './exportPresets';
 import { IMAGE_QUALITIES, type ImageQuality } from './imageQuality';
 import { SHEET_LAYOUTS, type SheetLayout } from './sheetLayout';
+import { HEADER_IMAGE_PAGES, type HeaderImagePages } from './headerImage';
+import { TEXT_ALIGNS, type TextAlign, cleanCalloutColors, cleanSnippets, hexColor } from './look';
 
 export const NOTE_PROPS = {
 	preset: 'pdf_preset',
@@ -55,6 +59,19 @@ export const NOTE_PROPS = {
 	layout: 'pdf_layout',
 	properties: 'pdf_properties',
 	longPage: 'pdf_long_page',
+	font: 'pdf_font',
+	headingFont: 'pdf_heading_font',
+	codeFont: 'pdf_code_font',
+	textAlign: 'pdf_text_align',
+	lineHeight: 'pdf_line_height',
+	paragraphSpacing: 'pdf_paragraph_spacing',
+	paragraphIndent: 'pdf_paragraph_indent',
+	headingColor: 'pdf_heading_color',
+	calloutColors: 'pdf_callout_colors',
+	cssSnippets: 'pdf_css_snippets',
+	headerImage: 'pdf_header_image',
+	headerImagePosition: 'pdf_header_image_position',
+	headerImagePages: 'pdf_header_image_pages',
 	/** Not an export option: PDFs from the vault added after the note's pages. */
 	appendix: 'pdf_appendix',
 } as const;
@@ -130,6 +147,28 @@ function readChoice<T extends string>(v: unknown, choices: readonly T[]): T | nu
 	return choices.find((c) => c.toLowerCase() === t) ?? null;
 }
 
+/** A file named as a path or a link: `Assets/logo.png` or `[[logo.png]]`. */
+function linkText(v: string): string {
+	return v.trim().replace(/^!?\[\[|\]\]$/g, '').split('|')[0]!;
+}
+
+/** A font: `Inter`, `Fonts/Lora.ttf`, `[[Lora.ttf]]`, or a list of names. */
+function readFont(v: unknown): string | null {
+	if (Array.isArray(v)) return (v as unknown[]).filter((n) => typeof n === 'string').join(', ');
+	return typeof v === 'string' ? linkText(v) : null;
+}
+
+/** `note: "#2f5bd3"` as a map, a list of `note #2f5bd3`, or text with commas. Null when no colour is valid. */
+export function readCalloutColors(v: unknown): string | null {
+	const text = (item: unknown): string => {
+		if (typeof item === 'string') return item;
+		if (Array.isArray(item)) return (item as unknown[]).map(text).join(', ');
+		if (!item || typeof item !== 'object') return '';
+		return Object.entries(item as Record<string, unknown>).map(([type, color]) => (typeof color === 'string' ? `${type}: ${color}` : '')).join(', ');
+	};
+	return cleanCalloutColors(text(v)) || null;
+}
+
 /** `narrow`, one number for every side, or four numbers: top, right, bottom, left (mm). */
 function readMargins(v: unknown): Margins | null {
 	if (typeof v === 'string' && MARGIN_PRESETS[v.trim().toLowerCase()]) return { ...MARGIN_PRESETS[v.trim().toLowerCase()]! };
@@ -203,7 +242,23 @@ export function optionsForNote(
 	set(NOTE_PROPS.watermarkColor, readText(fm[NOTE_PROPS.watermarkColor]), (watermarkColor) => ({ watermarkColor }));
 	set(NOTE_PROPS.watermarkOpacity, readNumber(fm[NOTE_PROPS.watermarkOpacity]), (watermarkOpacity) => ({ watermarkOpacity }));
 	set(NOTE_PROPS.watermarkAngle, readNumber(fm[NOTE_PROPS.watermarkAngle]), (watermarkAngle) => ({ watermarkAngle }));
-	set(NOTE_PROPS.watermarkImage, readText(fm[NOTE_PROPS.watermarkImage]), (watermarkImage) => ({ watermarkImage: watermarkImage.trim().replace(/^!?\[\[|\]\]$/g, '').split('|')[0]! }));
+	set(NOTE_PROPS.watermarkImage, readText(fm[NOTE_PROPS.watermarkImage]), (watermarkImage) => ({ watermarkImage: linkText(watermarkImage) }));
+	set(NOTE_PROPS.font, readFont(fm[NOTE_PROPS.font]), (bodyFont) => ({ bodyFont }));
+	set(NOTE_PROPS.headingFont, readFont(fm[NOTE_PROPS.headingFont]), (headingFont) => ({ headingFont }));
+	set(NOTE_PROPS.codeFont, readFont(fm[NOTE_PROPS.codeFont]), (codeFont) => ({ codeFont }));
+	set(NOTE_PROPS.textAlign, readChoice<TextAlign>(fm[NOTE_PROPS.textAlign], TEXT_ALIGNS), (textAlign) => ({ textAlign }));
+	set(NOTE_PROPS.lineHeight, readNumber(fm[NOTE_PROPS.lineHeight]), (lineHeight) => ({ lineHeight }));
+	set(NOTE_PROPS.paragraphSpacing, readNumber(fm[NOTE_PROPS.paragraphSpacing]), (paragraphGap) => ({ paragraphGap }));
+	set(NOTE_PROPS.paragraphIndent, readNumber(fm[NOTE_PROPS.paragraphIndent]), (paragraphIndent) => ({ paragraphIndent }));
+	set(NOTE_PROPS.headingColor, hexColor(fm[NOTE_PROPS.headingColor], '') || null, (headingColor) => ({ headingColor }));
+	set(NOTE_PROPS.calloutColors, readCalloutColors(fm[NOTE_PROPS.calloutColors]), (calloutColors) => ({ calloutColors }));
+	const snippets = fm[NOTE_PROPS.cssSnippets];
+	// An empty list turns off the ones used last time.
+	const names = typeof snippets === 'string' ? snippets.split(',') : Array.isArray(snippets) ? (snippets as unknown[]) : null;
+	set(NOTE_PROPS.cssSnippets, names, (list) => ({ cssSnippets: cleanSnippets(list) }));
+	set(NOTE_PROPS.headerImage, readText(fm[NOTE_PROPS.headerImage]), (headerImage) => ({ headerImage: linkText(headerImage) }));
+	set(NOTE_PROPS.headerImagePosition, readChoice<Alignment>(fm[NOTE_PROPS.headerImagePosition], ALIGNMENTS), (headerImageAlign) => ({ headerImageAlign }));
+	set(NOTE_PROPS.headerImagePages, readChoice<HeaderImagePages>(fm[NOTE_PROPS.headerImagePages], HEADER_IMAGE_PAGES), (headerImagePages) => ({ headerImagePages }));
 	set(NOTE_PROPS.code, readChoice<CodeWrap>(fm[NOTE_PROPS.code], CODE_WRAPS), (codeWrap) => ({ codeWrap }));
 	set(NOTE_PROPS.codeLineNumbers, readBool(fm[NOTE_PROPS.codeLineNumbers]), (codeLineNumbers) => ({ codeLineNumbers }));
 	set(NOTE_PROPS.formFields, readBool(fm[NOTE_PROPS.formFields]), (formFields) => ({ formFields }));

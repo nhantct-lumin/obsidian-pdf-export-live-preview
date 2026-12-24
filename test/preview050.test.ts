@@ -44,6 +44,19 @@ const OTHER: { [K in keyof ExportOptions]: ExportOptions[K] } = {
 	propertiesStyle: 'yaml',
 	propertyNames: 'client',
 	longPage: true,
+	bodyFont: 'Inter',
+	headingFont: 'Lora.ttf',
+	codeFont: 'Fira Code',
+	textAlign: 'justify',
+	lineHeight: 2,
+	paragraphGap: 0,
+	paragraphIndent: 2,
+	headingColor: '#c00000',
+	calloutColors: 'note: #c00000',
+	cssSnippets: ['print'],
+	headerImage: 'logo.png',
+	headerImageAlign: 'left',
+	headerImagePages: 'first',
 };
 
 /** Options that change the Markdown only while the properties are printed, so they are compared with properties on. */

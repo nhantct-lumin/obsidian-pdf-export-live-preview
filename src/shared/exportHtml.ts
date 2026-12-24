@@ -1,7 +1,7 @@
 import { PAGE_BREAK_CLASS } from './exportMarkdown';
 import { COVER_CLASS, TOC_CLASS } from './documentParts';
 import { ORIENT_CLASS } from './exportMarkdown';
-import { type Alignment, type ExportOptions, type ExportStyle, type Margins, effectiveMargins, hasHeader, paperOf, watermarkOf } from './exportOptions';
+import { type Alignment, type ExportOptions, type ExportStyle, type Margins, effectiveMargins, paperOf, watermarkOf } from './exportOptions';
 import { CODE_LINE_CLASS } from './codeBlocks';
 import { escapeHtml } from './html';
 import { LONG_DOCUMENT_CSS } from './longDocuments';
@@ -9,6 +9,8 @@ import { BASE_CSS } from './baseDocument';
 import { CANVAS_CSS } from './canvasDocument';
 import { PROPERTIES_CSS } from './noteProperties';
 import { longPageCss } from './longPage';
+import { type HeaderImage, coverImageCss, headerImageSize, headerImageUrl } from './headerImage';
+import { type FontRole, SNIPPET_BODY_CLASS, SNIPPET_NOTE_CLASS, lookCss, snippetVariablesCss } from './look';
 
 export { escapeHtml };
 
@@ -223,8 +225,33 @@ function styleExtras(style: ExportStyle, accent: string): string {
 .lumin-caption-number, .lumin-heading-number { color: ${accent}; }`;
 }
 
-export function buildCss(o: ExportOptions, ctx: PrintContext = {}): string {
+const HEADINGS = `h1, h2, h3, h4, h5, h6, .${EMBED_HEADING_CLASS}`;
+const TITLES = `.${COVER_CLASS}-title, .${TOC_CLASS}-title`;
+const CODE_FONT = "Menlo, Consolas, 'Courier New', monospace";
+
+/** The style with the export's own fonts, line height and alignment put in. Its fonts stay behind them, for characters they don't have. */
+function styleFor(o: ExportOptions, fonts: PrintContext['fonts'] = {}): StyleSpec {
 	const s = STYLES[o.style];
+	const before = (font: string | undefined, own: string): string => (font ? `${font}, ${own}` : own);
+	// In a style with one font for everything, the headings follow the body font.
+	const heading = fonts.heading ?? (s.headingFont === s.font ? fonts.body : undefined);
+	return {
+		...s,
+		font: before(fonts.body, s.font),
+		headingFont: before(heading, s.headingFont),
+		lineHeight: o.lineHeight ?? s.lineHeight,
+		justify: o.textAlign === 'style' ? s.justify : o.textAlign === 'justify',
+	};
+}
+
+/** The colour of each heading level, from the style or the export's own. */
+function headingColors(o: ExportOptions, s: StyleSpec): string[] {
+	return [1, 2, 3, 4, 5, 6].map((level) => (o.headingColor !== '' ? o.headingColor : level === 6 ? '#57606a' : o.style === 'report' && level <= 2 ? s.accent : 'inherit'));
+}
+
+export function buildCss(o: ExportOptions, ctx: PrintContext = {}): string {
+	const s = styleFor(o, ctx.fonts);
+	const codeFont = ctx.fonts?.code ? `${ctx.fonts.code}, ${CODE_FONT}` : CODE_FONT;
 	const h = (em: number): string => `${(em * s.headingScale).toFixed(2)}em`;
 	return `
 ${pageCss(o, ctx)}
@@ -232,7 +259,7 @@ html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; font-family: ${s.font}; font-size: ${Math.round(o.fontSize * s.fontScale * 10) / 10}px; line-height: ${s.lineHeight}; color: ${s.text}; background: #fff; overflow-wrap: break-word; }
 p, ul, ol, blockquote, table, pre, .callout { margin: 0 0 ${s.paragraphGap}; }
 p { text-align: ${s.justify ? 'justify' : 'start'}; orphans: 3; widows: 3; }
-h1, h2, h3, h4, h5, h6, .${EMBED_HEADING_CLASS} { font-family: ${s.headingFont}; font-weight: bold; line-height: 1.25; margin: 1.2em 0 0.5em; break-after: avoid; page-break-after: avoid; overflow: clip; }
+${HEADINGS} { font-family: ${s.headingFont}; font-weight: bold; line-height: 1.25; margin: 1.2em 0 0.5em; break-after: avoid; page-break-after: avoid; overflow: clip; }
 h1, .${EMBED_HEADING_CLASS}-1 { font-size: ${h(1.8)}; } h2, .${EMBED_HEADING_CLASS}-2 { font-size: ${h(1.45)}; } h3, .${EMBED_HEADING_CLASS}-3 { font-size: ${h(1.2)}; } h4, .${EMBED_HEADING_CLASS}-4 { font-size: ${h(1.1)}; } h5, .${EMBED_HEADING_CLASS}-5 { font-size: ${h(1)}; } h6, .${EMBED_HEADING_CLASS}-6 { font-size: ${h(0.95)}; color: #57606a; }
 body > :first-child, .lumin-export > :first-child, .lumin-export > .lumin-anchor:first-child + * { margin-top: 0; }
 .lumin-anchor { height: 0; margin: 0; } .lumin-anchor-link { position: absolute; width: 0; height: 0; overflow: hidden; }
@@ -246,11 +273,11 @@ blockquote, li:not(:has(ul, ol)), mjx-container[display="true"], .math-block, .l
 /* Right-to-left text. Obsidian marks blocks dir="auto"; lists and quotes stay left to right, so their marks move here. */
 li:dir(rtl) { margin-right: 1.5em; }
 blockquote:has(> :first-child:dir(rtl)) { border-left: 0; border-right: 3px solid #d0d7de; padding: 0.1em 1em 0.1em 0; }
-code { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.88em; background: rgba(31, 35, 40, 0.05); padding: 0.1em 0.3em; border-radius: 3px; }
+code { font-family: ${codeFont}; font-size: 0.88em; background: rgba(31, 35, 40, 0.05); padding: 0.1em 0.3em; border-radius: 3px; }
 pre { background: rgba(31, 35, 40, 0.04); padding: 0.8em 1em; border-radius: 4px; white-space: pre-wrap; break-inside: avoid; tab-size: 4; }
 pre code { background: none; padding: 0; }
 ${codeCss(o)}
-kbd { font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid #d0d7de; border-bottom-width: 2px; border-radius: 4px; background: rgba(31, 35, 40, 0.04); white-space: nowrap; }
+kbd { font-family: ${codeFont}; font-size: 0.85em; padding: 0.05em 0.4em; border: 1px solid #d0d7de; border-bottom-width: 2px; border-radius: 4px; background: rgba(31, 35, 40, 0.04); white-space: nowrap; }
 ${TOKEN_CSS}
 table { border-collapse: collapse; width: 100%; break-inside: auto; }
 tr { break-inside: avoid; }
@@ -271,7 +298,10 @@ ${BASE_CSS}
 ${PROPERTIES_CSS}
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
-${documentCss(o, s)}${ctx.longPageMm === undefined ? '' : `\n${longPageCss(COVER_CLASS)}`}`;
+${documentCss(o, s)}
+${coverHeaderImage(o, ctx)}
+${ctx.snippetCss === undefined ? '' : snippetVariablesCss(headingColors(o, s), s, EMBED_HEADING_CLASS)}
+${lookCss(o, HEADINGS, TITLES, CALLOUT_ALIASES)}${ctx.longPageMm === undefined ? '' : `\n${longPageCss(COVER_CLASS)}`}`;
 }
 
 /**
@@ -387,13 +417,15 @@ export function languageTag(v: unknown): string | null {
 /** Wraps rendered note HTML in a complete page that loads nothing from the network. */
 export function buildDocument(bodyHtml: string, title: string, o: ExportOptions, extraCss = '', customCss = '', ctx: PrintContext = {}): string {
 	const lang = languageTag(ctx.lang);
+	const style = (css: string | undefined): string => (css?.trim() ? `\n<style>${safeStyleText(css)}</style>` : '');
+	const snippets = ctx.snippetCss !== undefined;
 	return `<!doctype html>
 <html${lang ? ` lang="${lang}"` : ''}><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${ctx.webImages ? EXPORT_CSP_WEB_IMAGES : EXPORT_CSP}">
 <title>${escapeHtml(title)}</title>
-<style>${buildCss(o, { title, ...ctx })}</style>${extraCss.trim() ? `\n<style>${safeStyleText(extraCss)}</style>` : ''}${customCss.trim() ? `\n<style>${safeStyleText(customCss)}</style>` : ''}
-</head><body><div class="lumin-export">${bodyHtml}</div></body></html>`;
+<style>${buildCss(o, { title, ...ctx })}</style>${style(ctx.fontCss)}${style(extraCss)}${style(ctx.snippetCss)}${style(customCss)}
+</head><body${snippets ? ` class="${SNIPPET_BODY_CLASS}"` : ''}><div class="lumin-export${snippets ? ` ${SNIPPET_NOTE_CLASS}` : ''}">${bodyHtml}</div></body></html>`;
 }
 
 /** CSS text that can't close its <style> element early. */
@@ -483,6 +515,14 @@ export interface PrintContext {
 	properties?: Readonly<Record<string, string>>;
 	/** One long page of this height in mm, instead of the paper's (see longPage.ts). */
 	longPageMm?: number;
+	/** The export's own fonts as CSS `font-family` lists, for the parts that have one. */
+	fonts?: Partial<Record<FontRole, string>>;
+	/** The `@font-face` rules of fonts from the vault, with the files inside. */
+	fontCss?: string;
+	/** The chosen CSS snippets. Set (even to nothing) when any is chosen. */
+	snippetCss?: string;
+	/** The header image, loaded. */
+	headerImage?: HeaderImage;
 }
 
 /** A date as `2026-12-04`, in local time. */
@@ -562,6 +602,11 @@ export function pageCss(o: ExportOptions, ctx: PrintContext = {}): string {
 		`@page lumin-portrait { size: ${size} portrait;${o.landscape ? watermarkBox(look, turned(false), m) : ''} }`,
 		`@page lumin-cover { margin: 0;${reset} ${none}${watermarkBox(look, paper, NO_MARGINS)} }`,
 	];
+	// On the first page only. A title page shows it itself (coverHeaderImage).
+	if (ctx.headerImage && o.headerImagePages === 'first' && !o.titlePage) {
+		const box = `top-${o.headerImageAlign}` as const;
+		rules.push(`@page :first { @${box} { content: ${marginSlots(o, ctx, true, true)[box]!}; ${MARGIN_BOX_STYLE} } }`);
+	}
 	if (o.pageNumbersFrom === 'after-contents') {
 		const front = marginSlots(o, ctx, false);
 		const changed = BOXES.filter((b) => full[b] !== front[b])
@@ -572,14 +617,35 @@ export function pageCss(o: ExportOptions, ctx: PrintContext = {}): string {
 	return rules.join('\n');
 }
 
-/** The margin boxes' contents by box name, with or without the page number. */
-function marginSlots(o: ExportOptions, ctx: PrintContext, withNumber: boolean): Partial<Record<(typeof BOXES)[number], string>> {
+/** The header image at its printed size, or null when there is none. */
+function headerImageOf(o: ExportOptions, ctx: PrintContext): { url: string; size: { width: number; height: number } } | null {
+	if (!ctx.headerImage || o.headerImage === '') return null;
+	const size = headerImageSize(ctx.headerImage.ratio, effectiveMargins(o), paperOf(o).width);
+	return { url: headerImageUrl(ctx.headerImage, size), size };
+}
+
+/** The header image on the title page, when it is only for the first page. */
+function coverHeaderImage(o: ExportOptions, ctx: PrintContext): string {
+	const image = o.titlePage && o.headerImagePages === 'first' ? headerImageOf(o, ctx) : null;
+	return image ? coverImageCss(COVER_CLASS, image.url, o.headerImageAlign, effectiveMargins(o), image.size) : '';
+}
+
+/** The margin boxes' contents by box name, with or without the page number. `firstPage` adds an image that is only on that page. */
+function marginSlots(o: ExportOptions, ctx: PrintContext, withNumber: boolean, firstPage = false): Partial<Record<(typeof BOXES)[number], string>> {
 	const slots: Record<string, string[]> = {};
 	const put = (edge: 'top' | 'bottom', a: Alignment, content: string): void => {
 		const key = `${edge}-${a === 'center' ? 'center' : a}`;
 		(slots[key] ??= []).push(content);
 	};
-	if (hasHeader(o)) put('top', o.headerAlign, marginContent(o.headerText.trim(), ctx));
+	const image = o.headerImagePages === 'all' || firstPage ? headerImageOf(o, ctx) : null;
+	const text = o.headerText.trim() === '' ? '' : marginContent(o.headerText.trim(), ctx);
+	if (image && text && o.headerAlign === o.headerImageAlign) {
+		// On the same side: the image on the outside, the text next to it.
+		put('top', o.headerAlign, o.headerAlign === 'right' ? `${text} "\\2002" ${image.url}` : `${image.url} "\\2002" ${text}`);
+	} else {
+		if (image) put('top', o.headerImageAlign, image.url);
+		if (text) put('top', o.headerAlign, text);
+	}
 	if (o.footerText.trim()) put('bottom', o.footerAlign, marginContent(o.footerText.trim(), ctx));
 	if (o.pageNumbers && withNumber) put('bottom', o.pageNumberAlign, marginContent(o.pageNumberFormat, ctx));
 	const out: Partial<Record<(typeof BOXES)[number], string>> = {};
