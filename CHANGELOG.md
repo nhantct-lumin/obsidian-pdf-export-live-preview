@@ -4,6 +4,8 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-24
+
 Your own look: fonts, colours, a logo and your CSS snippets.
 
 ### Added
@@ -351,7 +353,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.7.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.8.0...main
+[1.8.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.7.0...1.8.0
 [1.7.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.6.0...1.7.0
 [1.6.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.5.1...1.6.0
 [1.5.1]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.5.0...1.5.1
