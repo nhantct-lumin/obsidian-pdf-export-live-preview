@@ -4,6 +4,15 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+Your own look: fonts, colours, a logo and your CSS snippets.
+
+### Added
+- **CSS snippets** on the Text tab: choose snippets from Obsidian's snippets folder to use in PDFs. All are off until you turn them on.
+- **Font**, **Heading font** and **Code font**: a font installed on the computer, or a font file in the vault with its bold and italic files.
+- **Alignment**, **Line height**, **Space between paragraphs**, **First line indent**, **Heading colour** and **Callout colours**.
+- **Header image**: a logo from the vault on the left, in the centre or on the right, on every page or only the first.
+- A `pdf_` property for each of them, such as `pdf_font`, `pdf_header_image` and `pdf_css_snippets`.
+
 ## [1.7.0] - 2026-12-23
 
 Documents from many notes, and one long page.

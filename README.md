@@ -30,9 +30,10 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Live preview** — the real PDF pages, redrawn as you change options. Zoom, fit to the width or the page, and jump to a page.
 - **Page setup** — A4, Letter, Legal, A5 or A3, portrait or landscape, with normal, narrow, wide or your own margins in millimetres.
 - **Mixed orientation** — `/// landscape` turns the pages that follow and `/// portrait` turns them back, for wide tables in a portrait document.
-- **Five styles** — clean, formal serif (good for contracts), compact, report or large print, with your choice of font size, plus your own CSS.
+- **Five styles** — clean, formal serif (good for contracts), compact, report or large print, with your choice of font size.
+- **Your own look** — fonts installed on your computer or kept in the vault, line height, paragraph spacing and indent, heading and callout colours, your Obsidian CSS snippets, or CSS you write in the settings.
 - **Page breaks** — type `///` on its own line, or start every level-1 heading on a new page.
-- **Header, footer and page numbers** — your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}`, `{{total}}` and any property, such as `{{prop:client}}`, filled in.
+- **Header, footer and page numbers** — your text on the left, in the centre or on the right, with `{{file}}`, `{{date}}`, `{{current}}`, `{{total}}` and any property, such as `{{prop:client}}`, filled in, and a logo from the vault.
 - **Properties** — the note's properties as a neat table under the title, all of them or only the ones you name.
 - **Title page and contents** — a title page from the note's properties, and a table of contents with links and page numbers.
 - **Bookmarks** — a PDF outline built from your headings.
@@ -87,6 +88,12 @@ gh attestation verify main.js -R nhantct-lumin/obsidian-pdf-export-live-preview
 **Write a longer document.** Turn on **Number headings** for 1, 1.1, 1.1.1. Turn on **Captions**, then write `Figure: Sales by region {#fig:sales}` on its own line under an image, or `Table: Prices {#tbl:prices}` above or under a table: they print as "Figure 1. Sales by region" and "Table 1. Prices". Write `@fig:sales` in the text for a link that reads "Figure 1". Footnotes (`[^1]`) print at the end of their note, with links both ways. Links to headings (`[[#Budget]]`) and, in a PDF of several notes, links to the other notes jump to that place; other links to notes print as plain text.
 
 **Mark fields to fill in or sign.** Write a field as inline code: `field: signature`, `field: initials`, `field: text`, `field: date` or `field: checkbox`. A number says who fills it in (`field: signature 2` is for the second signer), and words after it name the field (`field: text 2 Company name`). It prints as a blank line, or a box for a checkbox. With **Fillable fields** on, each becomes a PDF form field, and Lumin Sign finds them when you start an agreement with the PDF. More in the [user guide](docs/GUIDE.md#fields-to-fill-in-or-sign).
+
+**Add a logo.** Type the path or name of an image in your vault into **Header image** on the **Header and footer** tab, and pick its side and whether it is on every page or only the first. A larger top margin makes it larger.
+
+**Use your own fonts.** On the **Text** tab, type the name of a font installed on your computer into **Font**, or the path of a font file in the vault, such as `Fonts/Lora-Regular.ttf`. `Lora-Bold.ttf`, `Lora-Italic.ttf` and `Lora-BoldItalic.ttf` in the same folder are used for bold and italic text. A font that isn't installed prints in the style's font. A vault font travels with the vault, so the PDF looks the same on every computer.
+
+**Use your CSS snippets.** At the end of the **Text** tab, turn on the snippets to use in PDFs. All are off to start with, and it doesn't matter whether they are on in Obsidian. The PDF doesn't have your theme, so rules for the note's content work (`.markdown-rendered h2`, `.callout`, variables such as `--h1-color`), and rules for the rest of the app do nothing.
 
 **Add a watermark.** Type text such as `Draft` into **Watermark**, or pick an image from the vault, and set its colour, opacity and angle.
 
@@ -161,11 +168,19 @@ The options in the export window, by tab. Your last choices are saved and presel
 |--------|-------------|
 | Style | Clean (sans-serif), formal (serif, for contracts), compact (smaller, tighter), report (serif headings, numbered look) or large print (bigger text, more space). Default clean. |
 | Font size | 9 to 18 px. Default 12. |
+| Font, Heading font, Code font | Installed fonts by name (several separated by commas are tried in turn), or a TTF, OTF, WOFF or WOFF2 file in the vault, up to 25 MB. Headings follow **Font** in styles with one font. Default as the style. |
+| Alignment | As the style, left or justified. |
+| Line height | As the style, or 1 to 2 times the font size. |
+| Space between paragraphs | As the style, or none to 2 lines. |
+| First line indent | For paragraphs that follow another one. Default none. |
+| Heading colour | Also for the title page's title and the contents. Default as the style. |
+| Callout colours | Types and colours, such as `note: #2f5bd3, recipe: #00aa77`. Default as in Obsidian. |
 | Title from file name | Start with the note's name as a heading. Default off. |
 | Properties | Leave out the note's properties, print them as a table under the title, or as written (a YAML code block). Links print as their text and lists with commas; `pdf_` settings and empty values are left out. Default leave out. |
 | Only these properties | For the table: property names separated by commas, in the order to print them. Empty prints all. Default empty. |
 | Long code lines | Wrap onto the next line, or shrink the block's text until they fit. Default wrap. |
 | Code line numbers | Number the lines of code blocks. Default off. |
+| CSS snippets | One toggle for each snippet in the vault's snippets folder. They come after the built-in styles and before **Custom CSS** from the settings. Default all off. |
 
 ### Document
 
@@ -187,6 +202,8 @@ The options in the export window, by tab. Your last choices are saved and presel
 | Option | Description |
 |--------|-------------|
 | Header, Header position | Text at the top of every page, on the left, centre or right. Default none, left. |
+| Header image, Header image position | An image from the vault at the top of the page, up to 1 MB. It takes up to 60 percent of the top margin. Default none, right. |
+| Header image on | Every page except the title page, or the first page only (the title page, when there is one). Default every page. |
 | Footer, Footer position | Text at the bottom of every page, on the left, centre or right. Default none, left. |
 | Page numbers, Page number position | A toggle and a format. Default on, `Page {{current}} of {{total}}`, right. |
 | Page 1 is | The first page, the page after the title page, or the page after the contents. Pages before it show no number and aren't counted in `{{total}}`. Default after the title page. |
@@ -229,6 +246,17 @@ A note can carry its own export options. They're applied when that note is expor
 | `pdf_captions` | `true` or `false` |
 | `pdf_images` | `original`, `print` or `screen` |
 | `pdf_long_page` | `true` for one long page |
+| `pdf_font`, `pdf_heading_font`, `pdf_code_font` | A font name such as `Inter`, or a font file in the vault such as `[[Lora-Regular.ttf]]` |
+| `pdf_text_align` | `style`, `left` or `justify` |
+| `pdf_line_height` | 1 to 3, such as `1.5` |
+| `pdf_paragraph_spacing` | 0 to 3 (times the font size) |
+| `pdf_paragraph_indent` | 0 to 5 (times the font size) |
+| `pdf_heading_color` | A colour such as `"#1a5fb4"`, in quotes |
+| `pdf_callout_colors` | Types and colours, such as `"note #2f5bd3, tip #00aa77"`, in quotes |
+| `pdf_css_snippets` | A snippet's name, or a list. An empty list for none |
+| `pdf_header_image` | An image in the vault, such as `[[logo.png]]` |
+| `pdf_header_image_position` | `left`, `center` or `right` |
+| `pdf_header_image_pages` | `all` or `first` |
 | `pdf_layout` | `single`, `two-up` or `booklet` |
 | `pdf_appendix` | A PDF in the vault, such as `[[Terms.pdf]]`, or a list of them, added after the note's pages |
 

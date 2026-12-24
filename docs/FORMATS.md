@@ -17,7 +17,7 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `askUploadAfterExport` | 0.2.0 | Offer an upload after an export |
 | `exportFolder`, `openAfterExport` | 0.3.0 | Where PDFs are saved, and whether they open |
 | `webImages` | 1.5.0 | Whether exports may show images from the web (off by default) |
-| `exportOptions` | 0.1.0 | The last export options. Fields were added in 0.2.0, 0.3.0, 0.4.0, 0.6.0, 1.1.0, 1.3.0, 1.5.0, 1.6.0 and 1.7.0; a missing one takes its default |
+| `exportOptions` | 0.1.0 | The last export options. Fields were added in 0.2.0, 0.3.0, 0.4.0, 0.6.0, 1.1.0, 1.3.0, 1.5.0, 1.6.0, 1.7.0 and 1.8.0; a missing one takes its default |
 | `exportCss` | 0.3.0 | Custom CSS, up to 20,000 characters |
 | `exportPresets` | 0.3.0 | Up to 20 presets: `{ name, options }` |
 | `activity` | 0.1.0 | The Activity log, up to 200 entries: `{ at, kind, path, detail? }`. Never holds signer details |
@@ -45,6 +45,11 @@ What this plugin reads and writes that people and other tools rely on. From 1.0.
 | `pdf_heading_numbers`, `pdf_captions` | Numbered headings; captions and references |
 | `pdf_images`, `pdf_layout` | Image size; pages per sheet |
 | `pdf_long_page` | 1.7.0: the whole note on one long page |
+| `pdf_font`, `pdf_heading_font`, `pdf_code_font` | 1.8.0: fonts, by name or as a file in the vault |
+| `pdf_text_align`, `pdf_line_height`, `pdf_paragraph_spacing`, `pdf_paragraph_indent` | 1.8.0: paragraphs |
+| `pdf_heading_color`, `pdf_callout_colors` | 1.8.0: colours |
+| `pdf_css_snippets` | 1.8.0: CSS snippets from Obsidian's snippets folder, by name |
+| `pdf_header_image`, `pdf_header_image_position`, `pdf_header_image_pages` | 1.8.0: an image in the header |
 | `pdf_appendix` | PDFs from the vault added after the note's pages: a link or a list of links |
 
 The values each `pdf_` property accepts are in the README ("Options in a note's properties").
