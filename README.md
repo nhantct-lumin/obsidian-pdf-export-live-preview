@@ -40,6 +40,7 @@ Turn any note into a clean, print-ready PDF while you watch the real pages updat
 - **Longer documents** — numbered headings, numbered figure and table captions you can refer to, footnotes and links to other notes that jump inside the PDF.
 - **Print** — send the same pages to a printer from the export window.
 - **Canvas and Bases** — export a canvas as a document of its cards, and a base as full tables of every result.
+- **Content from other plugins** — Excalidraw drawings, Dataview, Tasks, Charts, Kanban, Table Extended and SQLSeal print as you see them.
 - **Lighter PDFs and printing layouts** — make large images smaller, put two pages on each sheet or make a booklet, and add PDFs from your vault at the end as an appendix.
 - **Fields to fill in or sign** — `field: signature 2` in inline code prints a line to sign on, or a form field any PDF reader can fill in. Lumin Sign picks the fields up.
 - **Watermark** — text such as "Draft", or an image from the vault, faint across every page.

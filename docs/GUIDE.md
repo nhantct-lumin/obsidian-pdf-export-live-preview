@@ -26,6 +26,20 @@ Open a canvas or a base, or right-click it in the file explorer, and export it l
 
 Bases need the **Bases** core plugin turned on. To print every row, the plugin adds a view called **Print table** to Bases; you can also pick it yourself to see a base the way it prints.
 
+### Content from other plugins
+
+Blocks that other plugins draw print as they look in reading view. Tried with these:
+
+| Plugin | What prints |
+|--------|-------------|
+| Excalidraw | Drawings in a note. Exporting a drawing's own file prints the drawing, then the notes on its back |
+| Dataview | Tables, lists, tasks, inline queries and DataviewJS |
+| Tasks | The results, without the filter box and the edit buttons |
+| Charts | Every chart, also those made with DataviewJS |
+| Kanban | Each list as a heading with its cards under it |
+| Table Extended | Tables in a `tx` code block. Tables marked with `-tx-` print as text |
+| SQLSeal | Results as a table. A long result prints the page of rows the plugin shows, and says how many there are; start the query with `HTML` to print them all |
+
 ### The preview
 
 - The bar above the pages shows the paper size and anything worth knowing about the PDF: content that was still loading, images left out because they were too large, or a PDF over the upload limit of free Lumin plans.
