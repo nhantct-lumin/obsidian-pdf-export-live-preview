@@ -321,8 +321,13 @@
 	top: 0;
 	left: -10000px;
 	width: 720px;
-	visibility: hidden;
+	opacity: 0;
 	pointer-events: none;
+	/* Charts take their colours from here. The page is white, whatever the app's theme. */
+	--text-normal: #1f2328;
+	--text-muted: #57606a;
+	--background-primary: #ffffff;
+	--background-modifier-border: #d0d7de;
 }
 
 .modal.lumin-export-modal {

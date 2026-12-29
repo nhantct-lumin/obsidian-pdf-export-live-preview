@@ -17,6 +17,15 @@ An embedded web page, video, or a note that loads something from the web can't b
 **The status line says "Some content was still loading when the pages were made".**
 A diagram, math or another plugin's block hadn't finished drawing. Wait a moment and change any option to make the preview again, or export again. If one plugin's blocks never print, report it with the plugin's name.
 
+**A block from another plugin prints empty.**
+Keep Obsidian's window visible while the PDF is made: some plugins, such as Tasks and Charts, only draw while it is. Then check the note in reading view. If the block is empty there too, the cause is the other plugin.
+
+**A table made with Table Extended prints as text.**
+Tables marked with `-tx-` only work in Obsidian's own reading view. Put the table in a `tx` code block instead.
+
+**An SQLSeal table says "Shows 20 of 60 rows".**
+The plugin shows long results in pages, and only the first page is there to print. Add a line with `HTML` before `SELECT` to get a plain table with every row.
+
 **"Turn on the Bases core plugin…" when exporting a base.**
 Bases is a core plugin. Turn it on under **Settings → Core plugins**, then export again. While it is off, bases embedded in notes print as Obsidian shows them, without their rows.
 

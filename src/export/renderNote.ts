@@ -12,6 +12,8 @@ import { LINK_HEADING_ATTR, LINK_TARGET_ATTR, prepareFootnotes, splitLinkHref } 
 import { readMathFonts } from './mathFonts';
 import { BASE_TOOLBAR, PENDING_BASES } from '../shared/baseDocument';
 import { type ImageQuality, imagePlan, isOpaque } from '../shared/imageQuality';
+import { PENDING_PLUGIN_BLOCKS, PLUGIN_CONTROLS, isBoard } from '../shared/pluginContent';
+import { drawnImage, keepFormState, printCanvases, printGrids, settleCanvases } from './pluginContent';
 
 /**
  * Renders Markdown to standalone HTML with Obsidian's own renderer.
@@ -56,6 +58,7 @@ const STRIP_SELECTORS = [
 	'.frontmatter-container',
 	'.metadata-container',
 	BASE_TOOLBAR,
+	PLUGIN_CONTROLS,
 	'button',
 ].join(',');
 
@@ -66,10 +69,10 @@ const PENDING_DIAGRAMS = 'pre > code.language-mermaid, .mermaid:not(:has(svg))';
 
 /**
  * Blocks still being filled in, waited for up to the render limit: diagrams,
- * bases without their results, and Dataview queries that haven't written
- * anything yet (Dataview fills them in once its index is ready).
+ * bases without their results, and other plugins' blocks that are still empty
+ * (Dataview and Tasks fill theirs in once their index is ready).
  */
-const PENDING_BLOCKS = [PENDING_DIAGRAMS, PENDING_BASES, '.block-language-dataview:empty', '.block-language-dataviewjs:empty'].join(', ');
+const PENDING_BLOCKS = [PENDING_DIAGRAMS, PENDING_BASES, PENDING_PLUGIN_BLOCKS].join(', ');
 
 /** Elements that actually draw something inside an SVG icon. */
 const SVG_SHAPES = 'svg path, svg circle, svg line, svg polyline, svg polygon, svg rect, svg ellipse, svg use';
@@ -87,7 +90,9 @@ export class NoteRenderer {
 	async render(markdown: string, sourcePath: string, idPrefix = '', budget = new ImageBudget(), images: ImageHandling = {}): Promise<RenderedPart> {
 		// Rendered inside the document, off screen: Mermaid measures text while it
 		// draws, which it can't do in a detached element (diagrams printed as code).
-		const host = activeDocument.body.createDiv({ cls: 'lumin-export-render-host' });
+		// Inert, so it is out of reach for the keyboard and screen readers. Not hidden with `visibility`:
+		// `innerText` is empty then, and Dataview reads its inline queries from it.
+		const host = activeDocument.body.createDiv({ cls: 'lumin-export-render-host', attr: { inert: '' } });
 		const el = host.createDiv({ cls: 'markdown-rendered' });
 		const component = new Component();
 		component.load();
@@ -99,10 +104,15 @@ export class NoteRenderer {
 			try {
 				await MarkdownRenderer.render(this.app, markdown, el, sourcePath, component);
 				settled = await this.settle(el, changes, deadline);
+				settled = (await settleCanvases(el, deadline)) && settled;
 			} finally {
 				changes.stop();
 			}
 			this.markUnrenderedDiagrams(el);
+			printGrids(el);
+			printCanvases(el);
+			this.dropBoardMarks(el, sourcePath);
+			keepFormState(el);
 			el.querySelectorAll(STRIP_SELECTORS).forEach((n) => n.remove());
 			this.dropEmbedTitles(el);
 			this.flattenEmbedHeadings(el);
@@ -219,6 +229,20 @@ export class NoteRenderer {
 			if (file) path = file.path;
 		}
 		return path;
+	}
+
+	/**
+	 * A Kanban list whose cards count as done starts with a bold word
+	 * ("Complete", in the language Kanban was in). It is a mark for the plugin,
+	 * which never shows it, so it isn't printed.
+	 */
+	private dropBoardMarks(el: HTMLElement, sourcePath: string): void {
+		for (const p of Array.from(el.querySelectorAll('h2 + p'))) {
+			const only = p.childNodes.length === 1 ? p.firstElementChild : null;
+			if (only?.tagName !== 'STRONG') continue;
+			const file = this.app.vault.getFileByPath(this.embedSource(p, el, sourcePath));
+			if (file && isBoard(this.app.metadataCache.getFileCache(file)?.frontmatter)) p.remove();
+		}
 	}
 
 	/** Records when anything in the rendered note last changed. */
@@ -359,6 +383,18 @@ export class NoteRenderer {
 				if (!img.hasAttribute('alt')) img.setAttribute('alt', file.basename);
 				continue;
 			}
+			const made = this.madeImage(img);
+			if (made) {
+				const fits = budget.take(made.src.length);
+				if (!fits.ok) {
+					img.replaceWith(createSpan({ cls: 'lumin-missing-image', text: TEXT.images.notIncluded(img.alt, fits.reason) }));
+					continue;
+				}
+				img.setAttribute('src', made.src);
+				if (made.width !== undefined) img.setAttribute('width', String(made.width));
+				img.removeAttribute('srcset');
+				continue;
+			}
 			if (images.webImages && WEB_IMAGE_SRC.test(img.getAttribute('src') ?? '')) {
 				img.removeAttribute('srcset');
 				continue;
@@ -367,6 +403,13 @@ export class NoteRenderer {
 			const note = createSpan({ cls: 'lumin-missing-image', text: `[Image not included${alt ? `: ${alt}` : ''}]` });
 			img.replaceWith(note);
 		}
+	}
+
+	/** An image that is already in the page: written into it (`data:`), or made by a plugin (`blob:`). */
+	private madeImage(img: HTMLImageElement): { src: string; width?: number } | null {
+		const src = img.getAttribute('src') ?? '';
+		if (/^data:image\//i.test(src)) return { src };
+		return src.startsWith('blob:') ? drawnImage(img) : null;
 	}
 
 	/** Finds the vault file behind an <img>, from an embed's link or the resource URL. */

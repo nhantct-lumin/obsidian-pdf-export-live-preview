@@ -7,6 +7,7 @@ import { escapeHtml } from './html';
 import { LONG_DOCUMENT_CSS } from './longDocuments';
 import { BASE_CSS } from './baseDocument';
 import { CANVAS_CSS } from './canvasDocument';
+import { PLUGIN_CSS } from './pluginContent';
 import { PROPERTIES_CSS } from './noteProperties';
 import { longPageCss } from './longPage';
 import { type HeaderImage, coverImageCss, headerImageSize, headerImageUrl } from './headerImage';
@@ -295,6 +296,7 @@ ${FIELD_CSS}
 ${LONG_DOCUMENT_CSS}
 ${CANVAS_CSS}
 ${BASE_CSS}
+${PLUGIN_CSS}
 ${PROPERTIES_CSS}
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
@@ -419,13 +421,26 @@ export function buildDocument(bodyHtml: string, title: string, o: ExportOptions,
 	const lang = languageTag(ctx.lang);
 	const style = (css: string | undefined): string => (css?.trim() ? `\n<style>${safeStyleText(css)}</style>` : '');
 	const snippets = ctx.snippetCss !== undefined;
+	const css = buildCss(o, { title, ...ctx });
 	return `<!doctype html>
 <html${lang ? ` lang="${lang}"` : ''}><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${ctx.webImages ? EXPORT_CSP_WEB_IMAGES : EXPORT_CSP}">
 <title>${escapeHtml(title)}</title>
-<style>${buildCss(o, { title, ...ctx })}</style>${style(ctx.fontCss)}${style(extraCss)}${style(ctx.snippetCss)}${style(customCss)}
+<style>${css}\n${marginImagesCss(css)}</style>${style(ctx.fontCss)}${style(extraCss)}${style(ctx.snippetCss)}${style(customCss)}
 </head><body${snippets ? ` class="${SNIPPET_BODY_CLASS}"` : ''}><div class="lumin-export${snippets ? ` ${SNIPPET_NOTE_CLASS}` : ''}">${bodyHtml}</div></body></html>`;
+}
+
+/**
+ * Loads the images of the page margins (the header image, the watermark) with
+ * the page itself. Chromium only asks for them when it lays out the printed
+ * pages, and Electron's `printToPDF` doesn't wait for them, so they were
+ * missing from the PDF. The box takes no room and isn't drawn.
+ */
+function marginImagesCss(css: string): string {
+	const urls = new Set<string>();
+	for (const rule of css.split('\n')) if (rule.startsWith('@page')) for (const m of rule.matchAll(/url\("data:[^"]*"\)/g)) urls.add(m[0]);
+	return urls.size === 0 ? '' : `html::before { content: ${Array.from(urls).join(' ')}; position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }`;
 }
 
 /** CSS text that can't close its <style> element early. */

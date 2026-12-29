@@ -4,6 +4,23 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-29
+
+Content from other plugins prints as you see it.
+
+### Added
+- Charts (the Charts plugin, and charts made with DataviewJS) print. They were blank.
+- Exporting an Excalidraw drawing prints the drawing and the notes on its back, instead of the plugin's data. Drawings shown as PNG or as an SVG image print too; they were left out.
+- SQLSeal results print as a table. When the plugin shows one page of a long result, a line under the table says how many rows there are.
+
+### Fixed
+- The export window works again in Obsidian 1.15: the preview failed with "body.split is not a function", for every note.
+- The header image and image watermarks were missing from the PDF.
+- Inline Dataview queries print their result instead of the query.
+- Tasks that are done keep their tick in Dataview and Tasks lists, and the filter box of a Tasks list is left out.
+- The export waits for Tasks, Charts and SQLSeal blocks that are still empty, and for charts that are still being drawn.
+- A Kanban list for finished cards no longer prints the word "Complete" under its name.
+
 ## [1.8.0] - 2026-12-24
 
 Your own look: fonts, colours, a logo and your CSS snippets.
@@ -353,7 +370,8 @@ First release.
 - The panel lists only documents uploaded from this vault.
 - Mobile hasn't been tested on a device. Export to PDF is desktop only.
 
-[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.8.0...main
+[Unreleased]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.9.0...main
+[1.9.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.8.0...1.9.0
 [1.8.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.7.0...1.8.0
 [1.7.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.6.0...1.7.0
 [1.6.0]: https://github.com/nhantct-lumin/obsidian-pdf-export-live-preview/compare/1.5.1...1.6.0

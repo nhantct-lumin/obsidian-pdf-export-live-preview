@@ -10,6 +10,7 @@ import { FONT_ROLES, type FontRole, MAX_SNIPPET_CSS, fontFaceCss, fontFamily, fo
 import { imageRatio } from './imageRatio';
 import { printerOptions } from '../shared/printing';
 import { prepareMarkdown } from '../shared/exportMarkdown';
+import { drawingMarkdown, isDrawing } from '../shared/pluginContent';
 import { placeholderValues } from '../shared/noteProperties';
 import { type ExportOptions, effectiveMargins, paperOf, renderKey } from '../shared/exportOptions';
 import { BODY_ANCHOR, needsSecondPass, numberingFrom, sameHeadingPages, skipsPages, usesTotal } from '../shared/pageNumbering';
@@ -233,7 +234,7 @@ export class PdfExporter {
 		return { ...(await this.renderer.render(offline, file.path, idPrefix, budget, { quality: o.imageQuality, webImages: allow.images })), path: file.path };
 	}
 
-	/** The Markdown to render for a note, a canvas (its cards in reading order) or a base (each view as a table). */
+	/** The Markdown to render for a note, an Excalidraw drawing, a canvas (its cards in reading order) or a base (each view as a table). */
 	private async sourceOf(file: TFile): Promise<Source> {
 		const text = await this.app.vault.cachedRead(file);
 		const ext = file.extension.toLowerCase();
@@ -246,7 +247,7 @@ export class PdfExporter {
 			if (!this.basesReady()) throw new Error(TEXT.errors.basesOff);
 			return { markdown: baseToMarkdown(this.readBase(text)) };
 		}
-		return { markdown: text };
+		return { markdown: isDrawing(this.frontmatter(file)) ? drawingMarkdown(text, file.path) : text };
 	}
 
 	/** A base file's settings. Throws when it isn't a base. */
