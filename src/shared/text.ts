@@ -543,6 +543,10 @@ export const TEXT = {
 	},
 
 	images: {
+		chart: 'Chart',
+		chartNotIncluded: '[Chart not included]',
+		gridRows: (shown: number, total: number) => `Shows ${shown} of ${total} rows.`,
+		gridColumns: (shown: number, total: number) => `Shows ${shown} of ${total} columns.`,
 		notIncluded: (name: string, reason: string) => `[Image not included: ${name}, ${reason}]`,
 		overOne: (size: string, max: string) => `${size}, over the ${max} limit for one image`,
 		overTotal: (max: string) => `the images in this export pass ${max}`,

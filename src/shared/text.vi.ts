@@ -529,6 +529,10 @@ export const VI = {
 	},
 
 	images: {
+		chart: 'Biểu đồ',
+		chartNotIncluded: '[Không gồm biểu đồ]',
+		gridRows: (shown: number, total: number) => `Hiện ${shown} trong ${total} dòng.`,
+		gridColumns: (shown: number, total: number) => `Hiện ${shown} trong ${total} cột.`,
 		notIncluded: (name: string, reason: string) => `[Không gồm ảnh: ${name}, ${reason}]`,
 		overOne: (size: string, max: string) => `${size}, vượt giới hạn ${max} cho một ảnh`,
 		overTotal: (max: string) => `tổng ảnh trong lần xuất này vượt ${max}`,

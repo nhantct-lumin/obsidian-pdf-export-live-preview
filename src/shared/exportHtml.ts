@@ -7,6 +7,7 @@ import { escapeHtml } from './html';
 import { LONG_DOCUMENT_CSS } from './longDocuments';
 import { BASE_CSS } from './baseDocument';
 import { CANVAS_CSS } from './canvasDocument';
+import { PLUGIN_CSS } from './pluginContent';
 import { PROPERTIES_CSS } from './noteProperties';
 import { longPageCss } from './longPage';
 import { type HeaderImage, coverImageCss, headerImageSize, headerImageUrl } from './headerImage';
@@ -295,6 +296,7 @@ ${FIELD_CSS}
 ${LONG_DOCUMENT_CSS}
 ${CANVAS_CSS}
 ${BASE_CSS}
+${PLUGIN_CSS}
 ${PROPERTIES_CSS}
 .${PAGE_BREAK_CLASS} { break-after: page; page-break-after: always; height: 0; margin: 0; }
 ${styleExtras(o.style, s.accent)}
