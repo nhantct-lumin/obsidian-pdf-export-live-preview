@@ -4,6 +4,10 @@ All notable changes to this plugin. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Fixed
+- The export window works again in Obsidian 1.15: the preview failed with "body.split is not a function", for every note.
+- The header image and image watermarks were missing from the PDF.
+
 ## [1.8.0] - 2026-12-24
 
 Your own look: fonts, colours, a logo and your CSS snippets.

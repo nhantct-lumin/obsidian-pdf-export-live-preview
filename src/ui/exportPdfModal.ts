@@ -171,7 +171,7 @@ export class ExportPdfModal extends Modal {
 	private readonly exportFolder: string;
 	private readonly presets: PresetAccess;
 	private readonly noteProperties: string[];
-	private readonly selection: string | null;
+	private readonly selectedText: string | null;
 	/** The name a PDF is saved under when the field is left empty. */
 	private readonly defaultName: string;
 
@@ -189,15 +189,15 @@ export class ExportPdfModal extends Modal {
 		this.exportFolder = ctx.exportFolder ?? '';
 		this.presets = ctx.presets ?? { list: () => [], set: () => undefined };
 		this.noteProperties = ctx.noteProperties ?? [];
-		this.selection = ctx.selection ?? null;
-		this.defaultName = this.selection === null ? file.basename : `${file.basename} (selection)`;
+		this.selectedText = ctx.selection ?? null;
+		this.defaultName = this.selectedText === null ? file.basename : `${file.basename} (selection)`;
 		this.fileName = this.defaultName;
 		this.opts = sanitizeExportOptions(initial);
 	}
 
 	onOpen(): void {
 		this.modalEl.addClass('lumin-export-modal');
-		this.setTitle(this.selection === null ? TEXT.exportOptions.title(this.file.basename) : TEXT.exportOptions.titleSelection(this.file.basename));
+		this.setTitle(this.selectedText === null ? TEXT.exportOptions.title(this.file.basename) : TEXT.exportOptions.titleSelection(this.file.basename));
 		const { contentEl } = this;
 		const layout = contentEl.createDiv({ cls: 'lumin-export-layout' });
 		const controls = layout.createDiv({ cls: 'lumin-export-controls' });
@@ -798,7 +798,7 @@ export class ExportPdfModal extends Modal {
 		if (this.building?.key === key) return this.building;
 		const entry: BuildEntry = { key, bytes: Promise.resolve(new ArrayBuffer(0)) };
 		const bytes = this.exporter.build(this.file, o, {
-			...(this.selection === null ? {} : { markdown: this.selection }),
+			...(this.selectedText === null ? {} : { markdown: this.selectedText }),
 			cache: this.renders,
 			stopped: () => this.closed,
 			onStage: (stage) => {
@@ -1093,7 +1093,7 @@ export class ExportPdfModal extends Modal {
 			if (this.closed) return;
 			const path = await this.exporter.save(this.file, bytes, { folder: this.exportFolder, name: this.fileName });
 			this.close();
-			this.onSaved(path, { options: { ...this.opts }, name: exportFileName(this.fileName, this.defaultName), selection: this.selection !== null });
+			this.onSaved(path, { options: { ...this.opts }, name: exportFileName(this.fileName, this.defaultName), selection: this.selectedText !== null });
 		} catch (e) {
 			if (this.closed || e instanceof ExportStoppedError) return;
 			this.statusEl.setText(TEXT.exportWindow.exportFailed(describeError(e)));
